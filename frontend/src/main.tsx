@@ -1,13 +1,15 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import App from './App'
 import './index.css'
+
+// Each screen starts at the top; the browser should not restore an old scroll position.
+history.scrollRestoration = 'manual'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
 createRoot(root).render(
   <StrictMode>
-    <main className="grid min-h-dvh place-items-center">
-      <h1 className="display text-5xl">Fogcast</h1>
-    </main>
+    <App />
   </StrictMode>,
 )

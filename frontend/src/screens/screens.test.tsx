@@ -1,0 +1,92 @@
+/** Each screen rendered against demo-mode data (no API URL is set under test). */
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { routeFromHash } from '../hooks/useHashRoute'
+import { ForecastProvider } from '../lib/forecastStore'
+import AssistantScreen from './AssistantScreen'
+import { ForecastScreen } from './ForecastScreen'
+import ReplayScreen from './ReplayScreen'
+import { TripScreen } from './TripScreen'
+
+describe('routes', () => {
+  it('maps hashes to screens and falls back to the forecast', () => {
+    expect(routeFromHash('#/trip')).toBe('trip')
+    expect(routeFromHash('#/replay?night=sample')).toBe('replay')
+    expect(routeFromHash('')).toBe('forecast')
+    expect(routeFromHash('#/nope')).toBe('forecast')
+  })
+})
+
+describe('forecast screen', () => {
+  it('shows the peak risk, freshness and an hourly table', async () => {
+    render(<ForecastProvider><ForecastScreen /></ForecastProvider>)
+    expect(await screen.findByRole('heading', { level: 1, name: /dense fog is/i })).toBeInTheDocument()
+    expect(screen.getByText(/updated 12 min ago/i)).toBeInTheDocument()
+    expect(screen.queryByText(/stale/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /fog risk for the next 48 hours/i })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /show as table/i }))
+    const table = screen.getByRole('table', { name: /hourly fog risk/i })
+    expect(within(table).getAllByRole('row')).toHaveLength(49)
+  })
+})
+
+describe('trip check', () => {
+  it('gives a leave-by time for departures only', async () => {
+    render(<ForecastProvider><TripScreen /></ForecastProvider>)
+    expect(await screen.findByRole('heading', { name: /will fog affect my flight/i })).toBeInTheDocument()
+    expect(await screen.findByText(/peak chance of dense fog/i)).toBeInTheDocument()
+    expect(screen.getByText('Leave by')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/wa\.me\/\?text=/))
+    await userEvent.click(screen.getByRole('radio', { name: 'Arriving' }))
+    await waitFor(() => expect(screen.queryByText('Leave by')).not.toBeInTheDocument())
+    expect(screen.getByText(/approach and landing/i)).toBeInTheDocument()
+  })
+})
+
+describe('assistant', () => {
+  it('signs in to the demo and answers with share and calendar actions', async () => {
+    render(<AssistantScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /continue to the demo assistant/i }))
+    await userEvent.type(await screen.findByLabelText(/your question/i), 'My flight leaves at 06:05{Enter}')
+    expect(
+      await screen.findByRole('button', { name: /add to calendar/i }, { timeout: 5000 }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(/leave by/i).length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toBeInTheDocument()
+    expect(screen.getByText(/based on the forecast issued/i)).toBeInTheDocument()
+  }, 15_000)
+})
+
+describe('replay', () => {
+  it('loads a night, scores the forecast and shows the track record', async () => {
+    const night = {
+      night: '2026-01-10',
+      station: 'VIDP',
+      issues: [0, 3].map((offset) => ({
+        issue_time: new Date(Date.UTC(2026, 0, 9, 12 + offset)).toISOString(),
+        hours: Array.from({ length: 12 }, (_, i) => ({
+          target_time: new Date(Date.UTC(2026, 0, 9, 13 + offset + i)).toISOString(),
+          p_low_vis: i + offset >= 6 ? 0.5 : 0.02,
+        })),
+      })),
+      observations: Array.from({ length: 12 }, (_, i) => ({
+        time: new Date(Date.UTC(2026, 0, 9, 12 + i)).toISOString(),
+        vis_m: i >= 8 ? 200 : 3000,
+        low_vis: i >= 8,
+      })),
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        new Response(JSON.stringify(url.endsWith('index.json') ? { nights: ['sample'] } : night)),
+      ),
+    )
+    render(<ReplayScreen />)
+    expect(await screen.findByText(/synthetic sample data/i)).toBeInTheDocument()
+    expect(screen.getByText(/forecast 1 of 2/i)).toBeInTheDocument()
+    expect(screen.getByText(/8 h before the fog set in/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /better than the two obvious guesses/i })).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+})
