@@ -1,0 +1,78 @@
+import json
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import boto3
+import pytest
+from conftest import FakeContext, import_handler
+
+
+def _event(path: str) -> dict:
+    return {
+        "version": "2.0",
+        "routeKey": f"GET {path}",
+        "rawPath": path,
+        "rawQueryString": "",
+        "headers": {},
+        "requestContext": {"http": {"method": "GET", "path": path}, "stage": "$default"},
+        "isBase64Encoded": False,
+    }
+
+
+@pytest.fixture
+def api(aws):
+    return import_handler("api")
+
+
+def _put_latest(age_minutes: float) -> None:
+    generated = datetime.now(UTC) - timedelta(minutes=age_minutes)
+    boto3.resource("dynamodb").Table("fogcast-test").put_item(
+        Item={
+            "pk": "VIDP",
+            "sk": "LATEST",
+            "issue_time": generated.isoformat(),
+            "generated_at": generated.isoformat(),
+            "model_version": "vtest",
+            "hours": [{"target_time": "x", "lead_h": 1, "p_low_vis": Decimal("0.25")}],
+        }
+    )
+
+
+def test_forecast_and_health_when_fresh(api) -> None:
+    _put_latest(age_minutes=10)
+    resp = api.handler(_event("/forecast"), FakeContext())
+    body = json.loads(resp["body"])
+    assert resp["statusCode"] == 200
+    assert body["stale"] is False and body["hours"][0]["p_low_vis"] == 0.25
+    assert "pk" not in body and "ttl" not in body
+    health = api.handler(_event("/health"), FakeContext())
+    assert health["statusCode"] == 200
+
+
+def test_stale_forecast_is_flagged_and_unhealthy(api) -> None:
+    _put_latest(age_minutes=200)
+    body = json.loads(api.handler(_event("/forecast"), FakeContext())["body"])
+    assert body["stale"] is True
+    assert api.handler(_event("/health"), FakeContext())["statusCode"] == 503
+
+
+def test_no_forecast_yet(api) -> None:
+    assert api.handler(_event("/forecast"), FakeContext())["statusCode"] == 503
+
+
+def test_observations_route(api) -> None:
+    now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    table = boto3.resource("dynamodb").Table("fogcast-test")
+    table.put_item(
+        Item={"pk": "VIDP#OBS", "sk": now.isoformat(), "vis_m": Decimal(300), "low_vis": True}
+    )
+    table.put_item(
+        Item={
+            "pk": "VIDP#OBS",
+            "sk": (now - timedelta(days=5)).isoformat(),
+            "vis_m": Decimal(5000),
+            "low_vis": False,
+        }
+    )
+    body = json.loads(api.handler(_event("/observations"), FakeContext())["body"])
+    assert len(body["observations"]) == 1 and body["observations"][0]["vis_m"] == 300

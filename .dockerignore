@@ -1,0 +1,7 @@
+# Only the files the forecast image needs are sent to Docker.
+*
+!ml/pyproject.toml
+!ml/uv.lock
+!ml/src/fogcast/**
+!backend/forecast/app.py
+**/__pycache__
