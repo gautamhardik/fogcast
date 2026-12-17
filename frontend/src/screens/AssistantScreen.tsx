@@ -1,7 +1,18 @@
 import { Words } from '../components/kinetic'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { AlertIcon, CalendarIcon, CheckIcon, CopyIcon, SendIcon, SignOutIcon } from '../components/icons'
+import {
+  AlertIcon,
+  ArrowIcon,
+  CalendarIcon,
+  CheckIcon,
+  ClockIcon,
+  CopyIcon,
+  FogIcon,
+  PlaneIcon,
+  SendIcon,
+  SignOutIcon,
+} from '../components/icons'
 import { cx } from '../components/cx'
 import { Badge, Button, Card, linkButtonClass, Segmented } from '../components/ui'
 import { api, ApiError, DAILY_QUESTION_LIMIT, MAX_MESSAGE_CHARS } from '../lib/api'
@@ -25,20 +36,28 @@ const SUGGESTIONS = [
 function Actions({ actions }: { actions: AgentAction[] }) {
   const [copied, setCopied] = useState(false)
   return (
-    <div className="mt-3 grid gap-2">
+    <div className="mt-4 grid gap-3">
       {actions.map((action, i) => {
+        const enter = {
+          initial: { opacity: 0, y: 14 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.7, delay: 0.5 + i * 0.14, ease: [0.22, 1, 0.36, 1] as const },
+        }
         if (action.type === 'calendar') {
           return (
-            <div key={i} className="glass-soft flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
-              <div className="min-w-0">
+            <motion.div key={i} {...enter} className="glass-soft flex flex-wrap items-center gap-4 rounded-2xl p-4">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-runway/15 text-runway">
+                <CalendarIcon width={20} height={20} />
+              </span>
+              <div className="min-w-0 flex-1">
                 <p className="eyebrow">Reminder</p>
-                <p className="truncate font-semibold text-mist-50">{action.title}</p>
+                <p className="truncate font-medium text-mist-50">{action.title}</p>
                 <p className="text-sm text-mist-300">{action.time}</p>
               </div>
               <button type="button" className={linkButtonClass} onClick={() => downloadTextFile('fogcast-reminder.ics', action.ics, 'text/calendar')}>
-                <CalendarIcon width={16} height={16} /> Add to calendar
+                Add to calendar
               </button>
-            </div>
+            </motion.div>
           )
         }
         const links = (['whatsapp', 'sms', 'email'] as const)
@@ -46,10 +65,12 @@ function Actions({ actions }: { actions: AgentAction[] }) {
           .filter((link): link is { kind: 'whatsapp' | 'sms' | 'email'; href: string } => link.href !== null)
         const labels = { whatsapp: 'WhatsApp', sms: 'SMS', email: 'Email' }
         return (
-          <div key={i} className="glass-soft rounded-2xl p-3">
+          <motion.div key={i} {...enter} className="glass-soft rounded-2xl p-4">
             <p className="eyebrow">Message draft · nothing is sent until you choose</p>
-            <p className="mt-1.5 whitespace-pre-wrap text-mist-100">{action.text}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <p className="display mt-3 whitespace-pre-wrap border-l-2 border-runway/70 pl-4 text-xl leading-snug text-mist-50">
+              {action.text}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
               {links.map((link) => (
                 <a key={link.kind} className={linkButtonClass} href={link.href} target={link.kind === 'whatsapp' ? '_blank' : undefined} rel="noopener noreferrer">
                   {labels[link.kind]}
@@ -69,10 +90,46 @@ function Actions({ actions }: { actions: AgentAction[] }) {
                 {copied ? 'Copied' : 'Copy'}
               </button>
             </div>
-          </div>
+          </motion.div>
         )
       })}
     </div>
+  )
+}
+
+/** The assistant's mark, shown beside each of its replies. */
+function Mark() {
+  return (
+    <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-mist-50/15 bg-night-800/70 text-runway">
+      <FogIcon width={17} height={17} />
+    </span>
+  )
+}
+
+/** A reply that arrives word by word, the way it would be spoken. */
+function Reply({ text }: { text: string }) {
+  const reduced = useReducedMotion() ?? false
+  const tokens = text.split(/(\s+)/)
+  // Long answers speed up so the whole reply lands within about two seconds.
+  const step = Math.min(0.035, 2 / Math.max(1, tokens.length))
+  return (
+    <p className="whitespace-pre-wrap text-[1.05rem] leading-relaxed text-mist-50">
+      {tokens.map((token, i) =>
+        token.trim() === '' ? (
+          token
+        ) : (
+          <motion.span
+            key={i}
+            className="inline-block"
+            initial={reduced ? false : { opacity: 0, y: 6, filter: 'blur(4px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ duration: 0.5, delay: i * step }}
+          >
+            {token}
+          </motion.span>
+        ),
+      )}
+    </p>
   )
 }
 
@@ -140,15 +197,14 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
     }
   }
 
+  const started = messages.length > 0
   return (
-    <Card index={0} aria-labelledby="assistant-heading" className="flex min-h-[70svh] flex-col">
+    <section aria-labelledby="assistant-heading" className="mx-auto flex min-h-[calc(100svh-12rem)] max-w-3xl flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="eyebrow">Trip assistant</p>
-          <h1 id="assistant-heading" className="display mt-1 text-3xl sm:text-4xl">
-            <Words text="Ask about *your trip*" delay={0.9} />
-          </h1>
-        </div>
+        <p className="eyebrow flex items-center gap-2.5">
+          <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-risk-low" />
+          Trip assistant
+        </p>
         <div className="flex items-center gap-2">
           {auth.mode === 'demo' && <Badge tone="warn">Demo replies</Badge>}
           <button
@@ -162,73 +218,106 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
         </div>
       </div>
 
-      <div className="mt-6 flex-1 space-y-4" role="log" aria-live="polite" aria-label="Conversation">
-        {messages.length === 0 && (
-          <div className="grid gap-3 py-4">
-            <p className="max-w-xl text-mist-200">
-              The assistant reads the live fog forecast, works out the risk around your flight and
-              can draft a message or a calendar reminder. It never sends anything itself.
-            </p>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              {SUGGESTIONS.map((suggestion, i) => (
-                <motion.button
-                  key={suggestion}
+      <motion.div layout transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} className={cx(started ? 'mt-4' : 'mt-[9svh] text-center')}>
+        <h1
+          id="assistant-heading"
+          className={cx('display transition-[font-size] duration-700 ease-out', started ? 'text-3xl' : 'text-6xl sm:text-7xl')}
+        >
+          <Words text="Ask about *your trip*" delay={0.9} />
+        </h1>
+        {!started && (
+          <motion.p
+            className="mx-auto mt-5 max-w-lg text-lg text-mist-200"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.9, delay: 1.3 }}
+          >
+            It reads the live fog forecast, works out the risk around your flight and can draft a
+            message or a calendar reminder. It never sends anything itself.
+          </motion.p>
+        )}
+      </motion.div>
+
+      <div className="mt-8 flex-1 space-y-7" role="log" aria-live="polite" aria-label="Conversation">
+        {!started && (
+          <ul className="mx-auto grid max-w-xl gap-2.5">
+            {SUGGESTIONS.map((suggestion, i) => (
+              <motion.li
+                key={suggestion}
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, delay: 1.5 + i * 0.12, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <button
                   type="button"
                   onClick={() => void send(suggestion)}
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.3 + i * 0.1 }}
-                  whileHover={{ y: -4 }}
-                  className="glass-soft rounded-2xl p-4 text-left text-sm font-medium text-mist-100 transition-colors hover:bg-white/10"
+                  className="group glass-soft flex w-full items-center gap-4 rounded-2xl px-5 py-4 text-left transition duration-500 hover:border-mist-50/25 hover:bg-mist-50/[0.07]"
                 >
-                  {suggestion}
-                </motion.button>
-              ))}
-            </div>
-          </div>
+                  <span className="display text-xl italic text-mist-400 transition-colors duration-500 group-hover:text-runway">
+                    0{i + 1}
+                  </span>
+                  <span className="flex-1 text-mist-100">{suggestion}</span>
+                  <ArrowIcon
+                    width={18}
+                    height={18}
+                    className="shrink-0 -translate-x-2 text-mist-50 opacity-0 transition duration-500 group-hover:translate-x-0 group-hover:opacity-100"
+                  />
+                </button>
+              </motion.li>
+            ))}
+          </ul>
         )}
         <AnimatePresence initial={false}>
-          {messages.map((message) => (
-            <motion.div
-              key={message.id}
-              initial={{ opacity: 0, y: 16, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-              className={cx('flex', message.role === 'user' ? 'justify-end' : 'justify-start')}
-            >
-              <div
-                className={cx(
-                  'max-w-[min(100%,38rem)] rounded-2xl px-4 py-3',
-                  message.role === 'user'
-                    ? 'rounded-br-lg bg-mist-50 text-night-950'
-                    : 'glass-soft rounded-bl-lg text-mist-50',
-                )}
+          {messages.map((message) =>
+            message.role === 'user' ? (
+              <motion.div
+                key={message.id}
+                initial={{ opacity: 0, y: 20, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+                className="flex justify-end"
               >
-                <span className="sr-only">{message.role === 'user' ? 'You: ' : 'Assistant: '}</span>
-                <p className="whitespace-pre-wrap leading-relaxed">{message.text}</p>
-                {message.actions && message.actions.length > 0 && <Actions actions={message.actions} />}
-                {message.forecast?.issue_time && (
-                  <p className="mt-2 text-xs text-mist-400">
-                    Based on the forecast issued {fmtIst(new Date(message.forecast.issue_time))}
+                <div className="max-w-[min(100%,32rem)] rounded-3xl rounded-br-md bg-mist-50 px-5 py-3 text-night-950">
+                  <span className="sr-only">You: </span>
+                  <p className="whitespace-pre-wrap leading-relaxed">{message.text}</p>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key={message.id}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.4 }}
+                className="flex gap-4"
+              >
+                <Mark />
+                <div className="min-w-0 flex-1">
+                  <p className="mb-1.5 text-xs text-mist-400">
+                    <span className="sr-only">Assistant: </span>
+                    <span aria-hidden="true">Fogcast</span>
                   </p>
-                )}
-              </div>
-            </motion.div>
-          ))}
+                  <Reply text={message.text} />
+                  {message.actions && message.actions.length > 0 && <Actions actions={message.actions} />}
+                  {message.forecast?.issue_time && (
+                    <p className="mt-3 text-xs text-mist-400">
+                      Based on the forecast issued {fmtIst(new Date(message.forecast.issue_time))}
+                    </p>
+                  )}
+                </div>
+              </motion.div>
+            ),
+          )}
         </AnimatePresence>
         {busy && (
-          <div className="flex justify-start" aria-label="The assistant is thinking">
-            <div className="glass-soft flex items-center gap-1.5 rounded-2xl rounded-bl-lg px-4 py-4">
-              {[0, 1, 2].map((i) => (
-                <motion.span
-                  key={i}
-                  className="h-2 w-2 rounded-xl bg-mist-200"
-                  animate={{ opacity: [0.3, 1, 0.3], y: [0, -4, 0] }}
-                  transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.16 }}
-                />
-              ))}
-            </div>
-          </div>
+          <motion.div
+            className="flex items-center gap-4"
+            aria-label="The assistant is thinking"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <Mark />
+            <span className="shimmer-text text-[1.05rem]">Reading the forecast</span>
+          </motion.div>
         )}
         <div ref={end} />
       </div>
@@ -240,34 +329,45 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
         </p>
       )}
 
-      <form onSubmit={onSubmit} className="mt-4">
+      <motion.form
+        onSubmit={onSubmit}
+        className="sticky bottom-24 z-10 mt-8 md:bottom-6"
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.9, delay: 1.1, ease: [0.22, 1, 0.36, 1] }}
+      >
         <label htmlFor={inputId} className="sr-only">
           Your question
         </label>
-        <div className="glass-soft flex items-end gap-2 rounded-2xl p-2 focus-within:border-runway/60">
+        <div className="glass flex items-end gap-2 !rounded-[1.75rem] p-2 pl-5 focus-within:!border-mist-50/35">
           <textarea
             id={inputId}
             value={draft}
             onChange={(event) => setDraft(event.target.value.slice(0, MAX_MESSAGE_CHARS))}
             onKeyDown={onKeyDown}
-            rows={2}
+            rows={1}
             maxLength={MAX_MESSAGE_CHARS}
             disabled={limitReached}
-            placeholder={limitReached ? 'Daily limit reached' : 'For example: my flight leaves at 06:05 tomorrow'}
-            className="min-h-12 flex-1 resize-none bg-transparent px-3 py-2 text-mist-50 placeholder:text-mist-400 focus:outline-none"
+            placeholder={limitReached ? 'Daily limit reached' : 'My flight leaves at 06:05 tomorrow…'}
+            className="max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-mist-50 [field-sizing:content] placeholder:text-mist-400 focus:outline-none"
           />
-          <Button type="submit" disabled={busy || limitReached || draft.trim() === ''} aria-label="Send question" className="!px-4">
-            <SendIcon />
-          </Button>
+          <button
+            type="submit"
+            disabled={busy || limitReached || draft.trim() === ''}
+            aria-label="Send question"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-mist-50 text-night-950 transition duration-500 hover:scale-105 hover:bg-white active:scale-95 disabled:scale-100 disabled:bg-mist-50/15 disabled:text-mist-400"
+          >
+            <SendIcon width={18} height={18} />
+          </button>
         </div>
-        <div className="mt-2 flex justify-between text-xs text-mist-400">
+        <div className="mt-2 flex justify-between px-2 text-xs text-mist-400">
           <span>Up to {DAILY_QUESTION_LIMIT} questions a day. Enter to send, Shift+Enter for a new line.</span>
           <span className={cx(draft.length > MAX_MESSAGE_CHARS - 100 && 'text-beacon')}>
             {draft.length}/{MAX_MESSAGE_CHARS}
           </span>
         </div>
-      </form>
-    </Card>
+      </motion.form>
+    </section>
   )
 }
 
@@ -337,10 +437,29 @@ function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (us
       <div>
         <p className="eyebrow">Trip assistant</p>
         <h1 className="display mt-3 text-5xl leading-[1.03] sm:text-6xl"><Words text="Plan around the fog, *in plain words*" delay={0.9} /></h1>
-        <p className="mt-4 text-lg text-mist-100">
-          Ask when to leave, whether a landing looks clear, or for a safer time to fly. Sign in so
-          each traveller gets a fair share of {DAILY_QUESTION_LIMIT} questions a day.
+        <p className="mt-5 text-lg text-mist-100">
+          Sign in so each traveller gets a fair share of {DAILY_QUESTION_LIMIT} questions a day.
         </p>
+        <ul className="mt-7 grid gap-4">
+          {[
+            { icon: ClockIcon, text: 'When to leave home for your flight' },
+            { icon: PlaneIcon, text: 'Whether a landing or pickup looks clear' },
+            { icon: CalendarIcon, text: 'A message or reminder, drafted but never sent for you' },
+          ].map((item, i) => (
+            <motion.li
+              key={item.text}
+              className="flex items-center gap-4 text-mist-100"
+              initial={{ opacity: 0, x: -16 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.8, delay: 1.3 + i * 0.12, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-mist-50/15 text-runway">
+                <item.icon width={18} height={18} />
+              </span>
+              {item.text}
+            </motion.li>
+          ))}
+        </ul>
       </div>
       <Card index={0} aria-labelledby={`${id}-title`}>
         <h2 id={`${id}-title`} className="text-xl font-semibold">
