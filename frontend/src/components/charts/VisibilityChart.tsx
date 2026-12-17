@@ -86,7 +86,7 @@ export function VisibilityChart({
             x={(d) => x(d.time)}
             y={(d) => y(d.visM)}
             curve={curveMonotoneX}
-            stroke="#d3c8b4"
+            stroke="#cbc9c3"
             strokeWidth="2"
             strokeLinecap="round"
           />
@@ -96,7 +96,7 @@ export function VisibilityChart({
               <circle key={p.time.getTime()} cx={x(p.time)} cy={y(p.visM)} r="3.5" fill={BAND_COLOR.high} />
             ))}
           {cursor && x(cursor) >= 0 && x(cursor) <= innerW && (
-            <line x1={x(cursor)} x2={x(cursor)} y1={-4} y2={innerH} stroke="#ffc233" strokeDasharray="2 4" />
+            <line x1={x(cursor)} x2={x(cursor)} y1={-4} y2={innerH} stroke="#e2b65c" strokeDasharray="2 4" />
           )}
           <text x={0} y={innerH + 22} className="fill-mist-300 text-[11px]">
             {fmtIstClock(start)}

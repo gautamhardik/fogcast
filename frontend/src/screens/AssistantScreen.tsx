@@ -1,3 +1,4 @@
+import { Words } from '../components/kinetic'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { AlertIcon, CalendarIcon, CheckIcon, CopyIcon, SendIcon, SignOutIcon } from '../components/icons'
@@ -145,7 +146,7 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
         <div>
           <p className="eyebrow">Trip assistant</p>
           <h1 id="assistant-heading" className="display mt-1 text-3xl sm:text-4xl">
-            Ask about your trip
+            <Words text="Ask about *your trip*" delay={0.9} />
           </h1>
         </div>
         <div className="flex items-center gap-2">
@@ -333,9 +334,9 @@ function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (us
   const field = 'glass-soft min-h-12 w-full rounded-2xl px-4 text-mist-50 placeholder:text-mist-400'
   return (
     <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-2 md:items-center">
-      <div className="[text-shadow:0_2px_30px_rgb(4_3_2/0.85)]">
+      <div>
         <p className="eyebrow">Trip assistant</p>
-        <h1 className="display mt-3 text-5xl leading-[1.03] sm:text-6xl">Plan around the fog, in plain words</h1>
+        <h1 className="display mt-3 text-5xl leading-[1.03] sm:text-6xl"><Words text="Plan around the fog, *in plain words*" delay={0.9} /></h1>
         <p className="mt-4 text-lg text-mist-100">
           Ask when to leave, whether a landing looks clear, or for a safer time to fly. Sign in so
           each traveller gets a fair share of {DAILY_QUESTION_LIMIT} questions a day.

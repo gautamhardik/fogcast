@@ -1,3 +1,4 @@
+import { Words } from '../components/kinetic'
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
@@ -120,7 +121,7 @@ function Replay() {
         <div>
           <p className="eyebrow">Replay · forecast against reality</p>
           <h1 id="replay-heading" className="display mt-2 text-4xl leading-[1.05] sm:text-5xl">
-            Watch a foggy night unfold
+            <Words text="Watch a foggy night *unfold*" delay={0.9} />
           </h1>
           <p className="mt-3 max-w-2xl text-mist-200">
             Step through the forecasts as they were issued. Pale bands mark the hours when dense
@@ -258,7 +259,7 @@ const LEAD_LABEL: Record<string, string> = {
 }
 
 const METHODS = [
-  { key: 'model', label: 'Fogcast', color: '#ff5a1f' },
+  { key: 'model', label: 'Fogcast', color: '#dcb97c' },
   { key: 'climatology', label: 'Typical for the date and hour', color: '#8399b2' },
   { key: 'persistence', label: 'Assume it stays as it is now', color: '#4d6480' },
 ] as const
@@ -277,7 +278,7 @@ function TrackRecord() {
       <Card index={1} aria-labelledby="skill-heading">
         <p className="eyebrow">Track record · winters {trackRecord.testSeasons.join(' and ')}</p>
         <h2 id="skill-heading" className="display mt-2 text-3xl sm:text-4xl">
-          Better than the two obvious guesses, at every range
+          <Words text="Better than the two obvious guesses, *at every range*" />
         </h2>
         <p className="mt-3 text-mist-200">
           Scored on two winters the model never saw, using weather forecasts as they were issued at
@@ -305,7 +306,7 @@ function TrackRecord() {
                       <div className="h-3 flex-1 overflow-hidden rounded-xl bg-white/[0.07]">
                         <motion.div
                           className="h-full rounded-xl"
-                          style={{ background: method.color, boxShadow: method.key === 'model' ? '0 0 18px rgb(255 90 31 / 0.7)' : undefined }}
+                          style={{ background: method.color }}
                           initial={reduced ? false : { width: 0 }}
                           whileInView={{ width: `${value * 100}%` }}
                           viewport={{ once: true, margin: '-40px' }}
@@ -392,8 +393,8 @@ function TrackRecord() {
                   cx={scale(bin.predicted)}
                   cy={size - scale(bin.observed)}
                   r="5"
-                  fill="#ff5a1f"
-                  stroke="#0c0907"
+                  fill="#dcb97c"
+                  stroke="#0a0d10"
                   strokeWidth="1.5"
                   initial={reduced ? false : { opacity: 0, scale: 0 }}
                   whileInView={{ opacity: 1, scale: 1 }}

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react'
 import { lazy, Suspense, useEffect } from 'react'
-import { Curtain, CursorGlow, Hud } from './components/effects'
+import { CursorRing, Veil } from './components/effects'
 import { Intro } from './components/Intro'
 import { Shell } from './components/Shell'
 import { useHashRoute, type Route } from './hooks/useHashRoute'
@@ -16,8 +16,8 @@ import { TripScreen } from './screens/TripScreen'
 const AssistantScreen = lazy(() => import('./screens/AssistantScreen'))
 const ReplayScreen = lazy(() => import('./screens/ReplayScreen'))
 
-/** Seconds after a route change at which the curtain fully covers the screen. */
-const CURTAIN_COVER_S = 0.55
+/** Seconds after a route change at which the veil fully covers the screen. */
+const CURTAIN_COVER_S = 0.8
 
 const TITLES: Record<Route, string> = {
   forecast: 'Fogcast · Delhi fog risk, 48 hours ahead',
@@ -47,9 +47,8 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <Backdrop />
       <Intro />
-      <Hud />
-      <Curtain route={route} />
-      <CursorGlow />
+      <Veil route={route} />
+      <CursorRing />
       <ForecastProvider>
         <Shell route={route}>
           <AnimatePresence mode="wait" initial={false}>

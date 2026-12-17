@@ -9,7 +9,7 @@ import {
   useTransform,
   useVelocity,
 } from 'motion/react'
-import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useRef, type CSSProperties, type ReactNode } from 'react'
 import { BAND_COLOR, fmtPercent, riskBand } from '../lib/risk'
 import { fmtIstClock } from '../lib/time'
 import type { HourRisk } from '../lib/trip'
@@ -34,12 +34,14 @@ export function Letters({
   return (
     <span aria-hidden="true" className={cx('block whitespace-nowrap', className)} style={style}>
       {[...text].map((char, i) => (
-        <span key={i} className="inline-block overflow-hidden align-bottom [padding-block:0.06em]">
+        // Padding gives descenders and italic overhangs room inside the mask; the negative
+        // margin gives the space back so the line still sets normally.
+        <span key={i} className="-my-[0.2em] -mr-[0.06em] inline-block overflow-hidden py-[0.2em] pr-[0.06em] align-bottom">
           <motion.span
             className="inline-block will-change-transform"
-            initial={reduced ? false : { y: '110%', rotate: 12, scaleY: 1.6 }}
-            animate={{ y: '0%', rotate: 0, scaleY: 1 }}
-            transition={{ duration: 1.15, delay: delay + i * 0.045, ease: [0.19, 1, 0.22, 1] }}
+            initial={reduced ? false : { y: '120%', rotate: 6, opacity: 0 }}
+            animate={{ y: '0%', rotate: 0, opacity: 1 }}
+            transition={{ duration: 1.4, delay: delay + i * 0.05, ease: [0.22, 1, 0.36, 1] }}
             style={{ transformOrigin: 'left bottom' }}
           >
             {char === ' ' ? '\u00a0' : char}
@@ -47,6 +49,46 @@ export function Letters({
         </span>
       ))}
     </span>
+  )
+}
+
+/**
+ * A heading whose words rise from behind a mask one after another when it comes into view.
+ * A word wrapped in asterisks is set in italics: "Will fog affect *my flight?*". The words
+ * are real text, so the heading reads and is found as one sentence.
+ */
+export function Words({ text, delay = 0 }: { text: string; delay?: number }) {
+  const reduced = useReducedMotion() ?? false
+  const words = splitEmphasis(text)
+  return (
+    <>
+      {words.map((item, i) => (
+        <Fragment key={i}>
+          <span className="-my-[0.18em] inline-block overflow-hidden py-[0.18em] align-bottom">
+            <motion.span
+              className={cx('inline-block will-change-transform', item.italic && 'italic')}
+              initial={reduced ? false : { y: '115%' }}
+              whileInView={{ y: '0%' }}
+              viewport={{ once: true }}
+              transition={{ duration: 1.1, delay: delay + i * 0.07, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {item.word}
+            </motion.span>
+          </span>
+          {i < words.length - 1 ? ' ' : null}
+        </Fragment>
+      ))}
+    </>
+  )
+}
+
+/** Splits "a *b c* d" into words, marking those between asterisks as italic. */
+function splitEmphasis(text: string): { word: string; italic: boolean }[] {
+  return text.split('*').flatMap((part, i) =>
+    part
+      .split(' ')
+      .filter((word) => word !== '')
+      .map((word) => ({ word, italic: i % 2 === 1 })),
   )
 }
 
@@ -119,14 +161,14 @@ export function Marquee({
   const x = useMotionValue(0)
   const { scrollY } = useScroll()
   const velocity = useSpring(useVelocity(scrollY), { stiffness: 300, damping: 60 })
-  const skew = useTransform(velocity, [-2500, 0, 2500], [14, 0, -14], { clamp: true })
+  const skew = useTransform(velocity, [-2500, 0, 2500], [6, 0, -6], { clamp: true })
 
   useAnimationFrame((_, delta) => {
     const half = (strip.current?.scrollWidth ?? 0) / 2
     if (reduced || half === 0) return
     const v = velocity.get()
     const direction = v < -40 ? -1 : 1
-    let next = x.get() - direction * (speed + Math.abs(v) * 0.45) * (delta / 1000)
+    let next = x.get() - direction * (speed + Math.abs(v) * 0.3) * (delta / 1000)
     if (next <= -half) next += half
     if (next > 0) next -= half
     x.set(next)
@@ -142,24 +184,20 @@ export function Marquee({
   )
 }
 
-/** The coming hours as a departure-board strip. The chart and table carry the same data. */
+/** The coming hours as a quiet moving strip. The chart and table carry the same data. */
 export function HourTicker({ hours, className }: { hours: HourRisk[]; className?: string }) {
   const items = hours.slice(0, 24)
   if (items.length === 0) return null
   return (
-    <Marquee speed={46} className={className}>
+    <Marquee speed={32} className={className}>
       {items.map((hour) => {
         const band = riskBand(hour.probability)
         return (
-          <span
-            key={hour.time.getTime()}
-            className="mono mr-2 flex items-center gap-3 border border-mist-50/15 bg-night-950/60 px-4 py-2 text-sm backdrop-blur-md"
-          >
-            <span className="text-mist-300">{fmtIstClock(hour.time)}</span>
-            <span className="font-bold" style={{ color: BAND_COLOR[band] }}>
-              {fmtPercent(hour.probability).padStart(3, '\u00a0')}
+          <span key={hour.time.getTime()} className="mono flex items-baseline gap-2.5 border-l border-mist-50/12 px-6 py-1">
+            <span className="text-sm text-mist-300">{fmtIstClock(hour.time)}</span>
+            <span className="display text-2xl" style={{ color: BAND_COLOR[band] }}>
+              {fmtPercent(hour.probability)}
             </span>
-            <span className="h-3 w-1.5" style={{ background: BAND_COLOR[band], boxShadow: `0 0 12px ${BAND_COLOR[band]}` }} />
           </span>
         )
       })}
@@ -167,16 +205,21 @@ export function HourTicker({ hours, className }: { hours: HourRisk[]; className?
   )
 }
 
-/** A band of very large outlined words that slides and leans with the scroll. */
+/** A band of very large words, alternately roman and italic, that drifts with the scroll. */
 export function WordBand({ words, className }: { words: string[]; className?: string }) {
   return (
-    <Marquee speed={70} className={className}>
+    <Marquee speed={48} className={className}>
       {words.map((word, i) => (
         <span key={i} className="flex items-center">
-          <span className={cx('display px-6 text-[22vw] leading-[0.95] sm:text-[11rem]', i % 2 === 0 ? 'outline-type' : 'text-runway')}>
+          <span
+            className={cx(
+              'display px-8 text-[19vw] leading-[1.1] sm:text-[9.5rem]',
+              i % 2 === 0 ? 'text-mist-50/90' : 'italic text-mist-50/35',
+            )}
+          >
             {word}
           </span>
-          <span className="h-4 w-4 rotate-45 bg-runway" />
+          <span className="h-2 w-2 rounded-full bg-runway/80" />
         </span>
       ))}
     </Marquee>

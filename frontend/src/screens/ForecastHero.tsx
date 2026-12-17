@@ -14,7 +14,7 @@ import { BAND_ADVICE, BAND_COLOR, BAND_LABEL, type RiskBand } from '../lib/risk'
 import { fmtAge, fmtIst, fmtIstClock, relativeIstDay } from '../lib/time'
 import type { HourRisk } from '../lib/trip'
 
-const VERDICT: Record<RiskBand, string> = { high: 'Likely', moderate: 'Possible', low: 'Unlikely' }
+const VERDICT: Record<RiskBand, string> = { high: 'likely', moderate: 'possible', low: 'unlikely' }
 
 export interface ForecastHeroProps {
   /** Full sentence used as the heading's accessible name. */
@@ -55,58 +55,59 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
           pin ? 'sticky top-20 h-[calc(100svh-5rem)] pb-24 md:pb-6' : 'gap-10 py-6',
         )}
       >
-        <div className="eyebrow flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 [text-shadow:0_1px_12px_rgb(4_3_2/0.9)]">
-          <span className="flex items-center gap-2 text-runway">
-            <span className="h-2 w-2 animate-blink bg-runway" />
-            Fog advisory
+        <div className="eyebrow flex flex-wrap items-center gap-x-6 gap-y-2 pt-3">
+          <span className="flex items-center gap-2.5 text-mist-100">
+            <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-runway" />
+            Fog outlook, next 48 hours
           </span>
-          <span>28.5665° N 77.1031° E</span>
           <span>Issued {fmtIstClock(issued)} IST</span>
         </div>
 
         <motion.div
-          className={cx(pin && 'absolute inset-x-0 top-[13%] sm:top-[11%]')}
+          className={cx(pin && 'absolute inset-x-0 top-[12%]')}
           style={pin ? { opacity: titleOpacity, filter: titleFilter } : undefined}
         >
-          <h1 id="forecast-heading" aria-label={headline} className="[filter:drop-shadow(0_6px_40px_rgb(4_3_2/0.8))]">
+          <h1 id="forecast-heading" aria-label={headline} className="[filter:drop-shadow(0_4px_30px_rgb(6_8_10/0.55))]">
             <motion.span className="block" style={pin ? { x: lineAX } : undefined}>
-              <Letters text="Dense fog" delay={0.15} className="display text-[min(17vw,13rem)]" />
+              <Letters text="Dense fog" delay={0.2} className="display text-[min(19vw,12.5rem)] leading-[0.92]" />
             </motion.span>
-            <motion.span className="block sm:pl-[12%]" style={pin ? { x: lineBX } : undefined}>
-              <Letters text={VERDICT[band]} delay={0.5} className="display outline-type text-[min(17vw,13rem)]" />
+            <motion.span className="block pl-[0.5em]" style={pin ? { x: lineBX } : undefined}>
+              <Letters
+                text={VERDICT[band]}
+                delay={0.65}
+                className="display italic text-[min(19vw,12.5rem)] leading-[0.92] text-mist-50/85"
+              />
             </motion.span>
           </h1>
           <motion.div
             initial={reduced ? false : { opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 1.2, duration: 0.9 }}
-            className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3"
+            transition={{ delay: 1.5, duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-8 max-w-md"
           >
-            <p className="mono border-l-2 border-runway pl-4 text-sm uppercase tracking-[0.18em] text-mist-50 sm:text-base">
-              {when}
-            </p>
-            <p className="max-w-sm text-base text-mist-100 [text-shadow:0_1px_14px_rgb(4_3_2/0.9)]">{BAND_ADVICE[band]}</p>
+            <p className="mono text-lg text-mist-50 first-letter:uppercase">{when}</p>
+            <p className="mt-2 text-base leading-relaxed text-mist-200">{BAND_ADVICE[band]}</p>
           </motion.div>
         </motion.div>
 
         {/* The figure that comes up out of the fog. */}
         <motion.div
-          className={cx('grid place-items-center', pin && 'pointer-events-none absolute inset-0')}
+          // On wider screens the figure sits left of centre, clear of the aircraft on the right.
+          className={cx('grid place-items-center', pin && 'pointer-events-none absolute inset-0 md:justify-items-start md:pl-[6%]')}
           style={pin ? { scale: figureScale, opacity: figureOpacity } : undefined}
         >
           <div className="text-center">
             <p className="eyebrow">Peak chance of dense fog</p>
             <p
-              className="display flex items-start justify-center text-[min(50vw,27rem)] leading-[0.8]"
-              // drop-shadow rather than text-shadow: the digit wheels clip a text-shadow.
-              style={{ color, filter: `drop-shadow(0 0 60px ${color}aa) drop-shadow(0 0 18px ${color}66)` }}
+              className="display mono flex items-start justify-center text-[min(46vw,20rem)] leading-[0.9]"
+              // A soft shadow lifts the figure off the fog. drop-shadow, not text-shadow:
+              // the digit wheels would clip a text-shadow.
+              style={{ color, filter: 'drop-shadow(0 10px 50px rgb(6 8 10 / 0.55))' }}
             >
               <Roll value={String(Math.round(peak.probability * 100))} />
-              <span className="mt-[0.08em] text-[0.3em]">%</span>
+              <span className="mt-[0.12em] text-[0.28em] italic">%</span>
             </p>
-            <p className="mono mt-3 text-sm uppercase tracking-[0.2em] text-mist-50 [text-shadow:0_1px_12px_rgb(4_3_2/0.9)]">
-              {fmtIst(peak.time)}
-            </p>
+            <p className="mt-2 text-base text-mist-100">{fmtIst(peak.time)}</p>
           </div>
         </motion.div>
 
@@ -137,25 +138,28 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
           <div className="flex items-end justify-between gap-6">
             <motion.a
               href="#timeline-heading"
-              className="mono flex items-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-mist-50"
+              className="flex items-center gap-3 text-sm font-medium text-mist-100"
               style={pin ? { opacity: cueOpacity } : undefined}
             >
-              <span className="grid h-11 w-11 animate-bob place-items-center border border-runway bg-night-950/60 text-runway">
-                <ArrowIcon width={18} height={18} className="rotate-90" />
+              <span className="grid h-11 w-11 animate-bob place-items-center rounded-full border border-mist-50/25">
+                <ArrowIcon width={16} height={16} className="rotate-90" />
               </span>
-              Scroll to descend
+              Scroll to begin the descent
             </motion.a>
-            <ul className="mono hidden gap-5 text-[10px] font-bold uppercase tracking-[0.16em] text-mist-200 sm:flex">
-              <li className="text-mist-400">Runway lights = hours ahead</li>
+            <motion.ul
+              className="hidden items-center gap-5 text-xs text-mist-200 sm:flex"
+              style={pin ? { opacity: cueOpacity } : undefined}
+            >
+              <li className="text-mist-400">Each pair of runway lights is one hour ahead</li>
               {(['low', 'moderate', 'high'] as const).map((key) => (
                 <li key={key} className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5" style={{ background: BAND_COLOR[key], boxShadow: `0 0 12px ${BAND_COLOR[key]}` }} />
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: BAND_COLOR[key] }} />
                   {BAND_LABEL[key]}
                 </li>
               ))}
-            </ul>
+            </motion.ul>
           </div>
-          <HourTicker hours={hours} className="-mx-4 mt-5 sm:-mx-6" />
+          <HourTicker hours={hours} className="-mx-5 mt-6 border-y border-mist-50/10 py-3 sm:-mx-8" />
         </div>
       </div>
     </section>

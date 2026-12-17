@@ -241,7 +241,7 @@ export function RiskChart({
             const left = Math.max(0, x(new Date(time.getTime() - HOUR_MS / 2)))
             const right = Math.min(innerW, x(new Date(time.getTime() + HOUR_MS / 2)))
             return right > left ? (
-              <rect key={time.getTime()} x={left} y={0} width={right - left} height={innerH} fill="#f6f0e4" opacity="0.2" />
+              <rect key={time.getTime()} x={left} y={0} width={right - left} height={innerH} fill="#f5f2eb" opacity="0.2" />
             ) : null
           })}
 
@@ -253,9 +253,9 @@ export function RiskChart({
                 width={Math.max(2, Math.min(innerW, x(highlight.end)) - Math.max(0, x(highlight.start)))}
                 height={innerH + 6}
                 rx="8"
-                fill="#ff5a1f"
+                fill="#dcb97c"
                 opacity="0.1"
-                stroke="#ff5a1f"
+                stroke="#dcb97c"
                 strokeOpacity="0.9"
               />
               <text x={(x(highlight.start) + x(highlight.end)) / 2} y={-24} textAnchor="middle" className="fill-runway text-[11px] font-semibold">
@@ -304,7 +304,7 @@ export function RiskChart({
 
           {marker && x(marker.time) >= 0 && x(marker.time) <= innerW && (
             <g transform={`translate(${x(marker.time)},0)`}>
-              <line y1={-4} y2={innerH} stroke="#ffc233" strokeOpacity="0.9" strokeDasharray="2 4" />
+              <line y1={-4} y2={innerH} stroke="#e2b65c" strokeOpacity="0.9" strokeDasharray="2 4" />
               <text y={-10} textAnchor="middle" className="fill-beacon text-[10px] font-semibold tracking-[0.14em]">
                 {marker.label}
               </text>
@@ -314,7 +314,7 @@ export function RiskChart({
           {showPeak && !activeHour && (
             <g transform={`translate(${x(peak.time)},${y(peak.probability)})`}>
               <circle r="11" fill={BAND_COLOR[riskBand(peak.probability)]} opacity="0.25" className="animate-pulse-soft [transform-box:fill-box] [transform-origin:center]" />
-              <circle r="4.5" fill={BAND_COLOR[riskBand(peak.probability)]} stroke="#0c0907" strokeWidth="2" />
+              <circle r="4.5" fill={BAND_COLOR[riskBand(peak.probability)]} stroke="#0a0d10" strokeWidth="2" />
             </g>
           )}
 

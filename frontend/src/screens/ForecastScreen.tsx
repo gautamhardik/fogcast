@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
 import { VisibilityChart } from '../components/charts/VisibilityChart'
 import { ArrowIcon, TableIcon } from '../components/icons'
-import { Roll, WordBand } from '../components/kinetic'
+import { Roll, WordBand, Words } from '../components/kinetic'
 import { Card, ErrorNote, linkButtonClass } from '../components/ui'
 import { useNow } from '../hooks/useNow'
 import { forecastAgeMinutes, STALE_AFTER_MIN, useForecast } from '../lib/forecastStore'
@@ -88,8 +88,8 @@ export function ForecastScreen() {
       />
 
       <WordBand
-        className="-mx-4 my-6 sm:-mx-6"
-        words={[`Peak ${fmtPercent(peak.probability)}`, 'Delhi IGI', `${fmtIstClock(peak.time)} IST`, 'Next 48 hours']}
+        className="-mx-5 my-10 sm:-mx-8"
+        words={['Forty-eight hours', 'hour by hour', 'Delhi', 'before you fly']}
       />
 
       <Card index={1} aria-labelledby="timeline-heading">
@@ -191,12 +191,12 @@ export function ForecastScreen() {
         <Card tilt index={6} className="flex flex-col justify-between">
           <div>
             <p className="eyebrow">Flying soon?</p>
-            <h2 className="display mt-2 text-3xl">Check your flight and get a leave-by time</h2>
+            <h2 className="display mt-2 text-3xl"><Words text="Check your flight and get a *leave-by time*" /></h2>
             <p className="mt-3 text-mist-200">
               Enter your flight time to see the risk around it and when to set off.
             </p>
           </div>
-          <a href="#/trip" className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-2xl bg-mist-50 px-5 text-sm font-semibold text-night-950 shadow-[0_0_30px_rgb(255_90_31/0.25)] transition duration-300 hover:shadow-[0_0_44px_rgb(255_90_31/0.55)]">
+          <a href="#/trip" className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-full bg-mist-50 px-6 text-sm font-medium text-night-950 transition duration-500 hover:bg-white">
             Check a trip <ArrowIcon width={16} height={16} />
           </a>
           <p className="mt-6 text-xs text-mist-400">

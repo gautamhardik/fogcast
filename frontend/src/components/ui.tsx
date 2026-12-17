@@ -33,7 +33,7 @@ export function Card({ children, className, tilt = false, index = 0, ...rest }: 
   const rotateY = useSpring(0, { stiffness: 160, damping: 18 })
   const glowX = useMotionValue(50)
   const glowY = useMotionValue(0)
-  const glow = useMotionTemplate`radial-gradient(520px circle at ${glowX}% ${glowY}%, rgb(255 140 70 / 0.12), transparent 55%)`
+  const glow = useMotionTemplate`radial-gradient(520px circle at ${glowX}% ${glowY}%, rgb(245 242 235 / 0.06), transparent 55%)`
   const interactive = tilt && !reduced
 
   function onPointerMove(event: PointerEvent<HTMLElement>) {
@@ -44,8 +44,8 @@ export function Card({ children, className, tilt = false, index = 0, ...rest }: 
     glowX.set(px * 100)
     glowY.set(py * 100)
     if (interactive) {
-      rotateY.set((px - 0.5) * 5)
-      rotateX.set((0.5 - py) * 5)
+      rotateY.set((px - 0.5) * 2.4)
+      rotateX.set((0.5 - py) * 2.4)
     }
   }
   function onPointerLeave() {
@@ -57,14 +57,14 @@ export function Card({ children, className, tilt = false, index = 0, ...rest }: 
     <motion.section
       // No filter here: a filter on a card or its ancestors would stop backdrop-filter from
       // seeing the scene behind it.
-      initial={reduced ? false : { opacity: 0, y: 70, scale: 0.94, rotateX: 9 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
-      viewport={{ once: true, margin: '0px 0px -8% 0px' }}
-      transition={{ duration: 1.1, delay: Math.min(index, 3) * 0.08, ease: [0.19, 1, 0.22, 1] }}
+      initial={reduced ? false : { opacity: 0, y: 48 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: '0px 0px -6% 0px' }}
+      transition={{ duration: 1.2, delay: Math.min(index, 3) * 0.09, ease: [0.22, 1, 0.36, 1] }}
       style={interactive ? { rotateX, rotateY, transformPerspective: 1100 } : { transformPerspective: 1100 }}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
-      className={cx('glass group/card min-w-0 p-5 sm:p-8', className)}
+      className={cx('glass group/card min-w-0 p-6 sm:p-9', className)}
       {...rest}
     >
       <motion.div
@@ -81,13 +81,13 @@ export function RiskPill({ band, className }: { band: RiskBand; className?: stri
   return (
     <span
       className={cx(
-        'mono inline-flex items-center gap-2 border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em]',
+        'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium',
         className,
       )}
       style={{
         color: BAND_COLOR[band],
-        borderColor: `${BAND_COLOR[band]}99`,
-        background: `${BAND_COLOR[band]}14`,
+        borderColor: `${BAND_COLOR[band]}55`,
+        background: `${BAND_COLOR[band]}12`,
       }}
     >
       <span className="relative flex h-2 w-2">
@@ -114,14 +114,14 @@ export function Badge({
   className?: string
 }) {
   const tones = {
-    neutral: 'border-mist-50/20 bg-night-950/50 text-mist-200',
+    neutral: 'border-mist-50/12 bg-night-950/40 text-mist-200',
     warn: 'border-beacon/40 bg-beacon/15 text-beacon',
     info: 'border-runway/35 bg-runway/10 text-runway',
   }
   return (
     <span
       className={cx(
-        'mono inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em]',
+        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium',
         tones[tone],
         className,
       )}
@@ -144,14 +144,14 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   return (
     <fieldset>
       <legend className="eyebrow mb-2">{label}</legend>
-      <div className="glass-soft relative grid auto-cols-fr grid-flow-col p-1">
+      <div className="glass-soft relative grid auto-cols-fr grid-flow-col !rounded-full p-1">
         {options.map((option) => {
           const selected = option.value === value
           return (
             <label
               key={option.value}
               className={cx(
-                'mono relative cursor-pointer px-3 py-3 text-center text-xs font-bold uppercase tracking-[0.14em] transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-runway',
+                'relative cursor-pointer rounded-full px-3 py-2.5 text-center text-sm font-medium transition-colors duration-500 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-runway',
                 selected ? 'text-night-950' : 'text-mist-200 hover:text-mist-50',
               )}
             >
@@ -166,7 +166,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
               {selected && (
                 <motion.span
                   layoutId={`${id}-pill`}
-                  className="absolute inset-0 bg-mist-50 shadow-[0_0_30px_rgb(255_90_31/0.5)]"
+                  className="absolute inset-0 rounded-full bg-mist-50"
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                 />
               )}
@@ -187,10 +187,10 @@ export function Button({ variant = 'primary', className, children, ...rest }: Bu
   return (
     <button
       className={cx(
-        'mono btn-sweep inline-flex min-h-12 items-center justify-center gap-2 px-6 text-xs font-bold uppercase tracking-[0.16em] transition duration-300 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45',
+        'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-medium transition duration-500 ease-out active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40',
         variant === 'primary'
-          ? 'bg-mist-50 text-night-950'
-          : 'glass-soft text-mist-100 hover:text-night-950',
+          ? 'bg-mist-50 text-night-950 hover:bg-white'
+          : 'border border-mist-50/15 text-mist-100 hover:border-mist-50/40 hover:bg-mist-50/5',
         className,
       )}
       {...rest}
@@ -201,7 +201,7 @@ export function Button({ variant = 'primary', className, children, ...rest }: Bu
 }
 
 export const linkButtonClass =
-  'mono btn-sweep glass-soft inline-flex min-h-11 items-center justify-center gap-2 px-4 text-[11px] font-bold uppercase tracking-[0.14em] text-mist-100 transition duration-300 hover:text-night-950 active:scale-[0.97]'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-mist-50/12 px-4 text-sm font-medium text-mist-100 transition duration-500 ease-out hover:border-mist-50/40 hover:bg-mist-50/5 active:scale-[0.98]'
 
 /** Counts up to a value when it changes; shows the final value at once with reduced motion. */
 export function AnimatedNumber({

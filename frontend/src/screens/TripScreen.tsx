@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
 import { ArrowIcon, CalendarIcon, ChatIcon, CheckIcon, CopyIcon, ShareIcon } from '../components/icons'
 import { cx } from '../components/cx'
-import { Roll } from '../components/kinetic'
+import { Roll, Words } from '../components/kinetic'
 import { Card, ErrorNote, linkButtonClass, RiskPill, Segmented } from '../components/ui'
 import { useNow } from '../hooks/useNow'
 import { useForecast } from '../lib/forecastStore'
@@ -120,7 +120,7 @@ export function TripScreen() {
       <Card index={0} aria-labelledby="trip-heading" className="lg:sticky lg:top-24">
         <p className="eyebrow">Trip check · no sign-in</p>
         <h1 id="trip-heading" className="display mt-3 text-4xl leading-[1.05] sm:text-5xl">
-          Will fog affect my flight?
+          <Words text="Will fog affect *my flight?*" delay={0.9} />
         </h1>
         <form className="mt-7 grid gap-6" onSubmit={(event) => event.preventDefault()}>
           <div>
@@ -211,7 +211,7 @@ export function TripScreen() {
                 <div className="mt-6 flex flex-wrap items-end gap-x-10 gap-y-4">
                   <div>
                     <p className="eyebrow">Peak chance of dense fog</p>
-                    <p className="display flex items-start text-8xl leading-none" style={{ color: BAND_COLOR[covered.band], filter: `drop-shadow(0 0 30px ${BAND_COLOR[covered.band]}88)` }}>
+                    <p className="display flex items-start text-8xl leading-none" style={{ color: BAND_COLOR[covered.band] }}>
                       <Roll value={String(Math.round(covered.peakProbability * 100))} />
                       <span className="text-[0.45em]">%</span>
                     </p>
@@ -264,8 +264,8 @@ export function TripScreen() {
                     <Breakdown
                       parts={[
                         { label: 'Fog margin', minutes: plan.breakdownMinutes.fogMargin, color: BAND_COLOR[covered.band] },
-                        { label: 'On the road', minutes: plan.breakdownMinutes.travel, color: '#ff5a1f' },
-                        { label: 'At the airport', minutes: plan.breakdownMinutes.airportBuffer, color: '#d3c8b4' },
+                        { label: 'On the road', minutes: plan.breakdownMinutes.travel, color: '#dcb97c' },
+                        { label: 'At the airport', minutes: plan.breakdownMinutes.airportBuffer, color: '#cbc9c3' },
                       ]}
                     />
                   </div>
