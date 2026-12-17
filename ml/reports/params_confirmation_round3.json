@@ -1,0 +1,80 @@
+{
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "folds": [
+    [
+      "2015-16",
+      "2016-17"
+    ],
+    [
+      "2017-18",
+      "2018-19"
+    ],
+    [
+      "2019-20",
+      "2020-21"
+    ],
+    [
+      "2021-22",
+      "2022-23"
+    ]
+  ],
+  "current": {
+    "params": {
+      "learning_rate": 0.04127181177578376,
+      "num_leaves": 326,
+      "min_data_in_leaf": 3217,
+      "feature_fraction": 0.7278014590671701,
+      "bagging_fraction": 0.3283156994043921,
+      "lambda_l2": 0.004578361706976281,
+      "min_gain_to_split": 0.2582699183749656
+    },
+    "cv_logloss_by_seed": [
+      0.23534984555259902,
+      0.23560360584211862,
+      0.23480414981689157
+    ],
+    "mean": 0.2352525337372031,
+    "std": 0.0003335512715507657
+  },
+  "candidate": {
+    "params": {
+      "learning_rate": 0.11053559433300432,
+      "num_leaves": 242,
+      "min_data_in_leaf": 9633,
+      "feature_fraction": 0.30256485873750094,
+      "bagging_fraction": 0.9051206096030694,
+      "lambda_l2": 0.15185058244141875,
+      "min_gain_to_split": 0.7197356496372673
+    },
+    "cv_logloss_by_seed": [
+      0.2362332861700691,
+      0.23534345825868924,
+      0.23840351465380727
+    ],
+    "mean": 0.23666008636085523,
+    "std": 0.0012851990993530845
+  },
+  "improvement_pct": -0.6,
+  "adopt_candidate": false,
+  "honest_test_candidate": {
+    "note": "Trained with the candidate params (train winters, early stop on 2023-24), scored on the test winters with forecast inputs and cross-fitted calibration.",
+    "pr_auc": {
+      "1-6h": 0.684,
+      "7-12h": 0.569,
+      "13-24h": 0.547,
+      "25-48h": 0.452,
+      "1-48h": 0.522
+    },
+    "released_model_v20261217-2157": {
+      "1-6h": 0.728,
+      "7-12h": 0.579,
+      "13-24h": 0.549,
+      "25-48h": 0.455,
+      "1-48h": 0.532
+    }
+  }
+}

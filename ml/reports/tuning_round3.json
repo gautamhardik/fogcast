@@ -1,0 +1,89 @@
+{
+  "method": "Optuna TPE (seed 42) + median pruning; 4-fold leave-winters-out CV on train winters; objective = mean held-out log loss; early stopping 100 per fold",
+  "folds": [
+    [
+      "2015-16",
+      "2016-17"
+    ],
+    [
+      "2017-18",
+      "2018-19"
+    ],
+    [
+      "2019-20",
+      "2020-21"
+    ],
+    [
+      "2021-22",
+      "2022-23"
+    ]
+  ],
+  "trials": {
+    "PRUNED": 64,
+    "COMPLETE": 16
+  },
+  "elapsed_s": 811,
+  "default": {
+    "params": {
+      "learning_rate": 0.03,
+      "num_leaves": 63,
+      "min_data_in_leaf": 200,
+      "feature_fraction": 0.8,
+      "bagging_fraction": 0.8,
+      "lambda_l2": 1.0,
+      "min_gain_to_split": 0.0
+    },
+    "cv_logloss": 0.24568200225702214,
+    "fold_logloss": [
+      0.41612153204063346,
+      0.169173121958556,
+      0.22838468531077588,
+      0.16904866971812324
+    ]
+  },
+  "previous": {
+    "params": {
+      "learning_rate": 0.04127181177578376,
+      "num_leaves": 326,
+      "min_data_in_leaf": 3217,
+      "feature_fraction": 0.7278014590671701,
+      "bagging_fraction": 0.3283156994043921,
+      "lambda_l2": 0.004578361706976281,
+      "min_gain_to_split": 0.2582699183749656
+    },
+    "cv_logloss": 0.23460109248864294,
+    "fold_logloss": [
+      0.38889213137404877,
+      0.16689712102424054,
+      0.22068711386097475,
+      0.1619280036953078
+    ]
+  },
+  "best": {
+    "trial": 25,
+    "params": {
+      "learning_rate": 0.11053559433300432,
+      "num_leaves": 242,
+      "min_data_in_leaf": 9633,
+      "feature_fraction": 0.30256485873750094,
+      "bagging_fraction": 0.9051206096030694,
+      "lambda_l2": 0.15185058244141875,
+      "min_gain_to_split": 0.7197356496372673
+    },
+    "cv_logloss": 0.23232194965223602,
+    "fold_logloss": [
+      0.3773942767199163,
+      0.16831065650117033,
+      0.22122411390789548,
+      0.16235875147996198
+    ],
+    "rounds": [
+      30,
+      321,
+      87,
+      71
+    ]
+  },
+  "improvement_pct": 5.44,
+  "chosen": "best"
+}
