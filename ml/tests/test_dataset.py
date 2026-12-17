@@ -1,0 +1,39 @@
+import numpy as np
+import pandas as pd
+
+from fogcast.dataset import FEATURES, build_dataset, day_of_season, season_of
+
+
+def test_season_labels_span_new_year() -> None:
+    ts = pd.DatetimeIndex(["2024-11-01", "2025-02-28", "2025-03-01"], tz="UTC")
+    labels = season_of(ts)
+    assert list(labels[:2]) == ["2024-25", "2024-25"]
+    assert pd.isna(labels.iloc[2])
+    assert list(day_of_season(ts[:2])) == [0.0, 119.0]
+
+
+def test_label_is_observed_low_vis_at_target_time(hourly_obs, era5) -> None:
+    data = build_dataset(hourly_obs, era5, issue_every_h=1, max_lead_h=6)
+    expected = hourly_obs["low_vis"].reindex(pd.DatetimeIndex(data["target_time"])).to_numpy()
+    assert np.array_equal(data["label"].to_numpy(), expected)
+    assert (data["target_time"] - data["issue_time"] == pd.to_timedelta(data["lead_h"], "h")).all()
+
+
+def test_observation_features_do_not_leak_from_the_future(hourly_obs, era5) -> None:
+    base = build_dataset(hourly_obs, era5, issue_every_h=1, max_lead_h=3)
+    future = hourly_obs.copy()
+    cutoff = pd.Timestamp("2024-12-05 12:00", tz="UTC")
+    future.loc[future.index > cutoff, ["vis_m", "dew_c"]] = 1.0  # change only the future
+    changed = build_dataset(future, era5, issue_every_h=1, max_lead_h=3)
+    mask = base["issue_time"] <= cutoff
+    obs_cols = [c for c in FEATURES if not c.startswith(("wx_", "lead", "target", "day_"))]
+    pd.testing.assert_frame_equal(
+        base.loc[mask, obs_cols].reset_index(drop=True),
+        changed.loc[mask, obs_cols].reset_index(drop=True),
+    )
+
+
+def test_all_features_present_and_float32(hourly_obs, era5) -> None:
+    data = build_dataset(hourly_obs, era5, max_lead_h=4)
+    assert set(FEATURES) <= set(data.columns)
+    assert all(data[c].dtype == np.float32 for c in FEATURES)

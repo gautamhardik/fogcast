@@ -1,0 +1,149 @@
+"""Build the supervised dataset: one row per (issue time t, lead h).
+
+Leakage rules:
+- Observation features use only data at or before the issue time t.
+- Weather features at the target time t+h come from ERA5 in training and from the weather
+  forecast at inference, so they describe the expected weather, never the observed fog.
+- The label is the observed low-visibility flag at t+h.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+IST_OFFSET_H = 5.5
+SEASON_MONTHS = (11, 12, 1, 2)
+MAX_LEAD_H = 48
+
+OBS_FEATURES = [
+    "vis_now_log",
+    "spread_now",
+    "rh_now",
+    "wind_now",
+    "wind_dir_sin",
+    "wind_dir_cos",
+    "d_spread_3h",
+    "d_spread_6h",
+    "d_temp_6h",
+    "d_vis_log_3h",
+    "low_vis_hours_24h",
+    "min_vis_log_24h",
+    "fog_code_now",
+    "obs_missing",
+]
+WX_FEATURES = [
+    "wx_temp",
+    "wx_spread",
+    "wx_rh",
+    "wx_wind",
+    "wx_cloud",
+    "wx_cloud_low",
+    "wx_blh",
+    "wx_pressure",
+    "wx_precip",
+    "wx_swrad",
+    "wx_d_temp_3h",
+]
+CAL_FEATURES = ["lead_h", "target_hour_ist_sin", "target_hour_ist_cos", "day_of_season"]
+FEATURES = OBS_FEATURES + WX_FEATURES + CAL_FEATURES
+
+
+def season_of(ts: pd.DatetimeIndex) -> pd.Series:
+    """Winter label like '2024-25' for Nov–Feb timestamps, else None."""
+    year = np.where(ts.month >= 11, ts.year, ts.year - 1)
+    in_season = np.isin(ts.month, SEASON_MONTHS)
+    labels = [
+        f"{y}-{(y + 1) % 100:02d}" if s else None for y, s in zip(year, in_season, strict=True)
+    ]
+    return pd.Series(labels, index=ts)
+
+
+def day_of_season(ts: pd.DatetimeIndex) -> np.ndarray:
+    """Days since 1 Nov of the winter the timestamp belongs to."""
+    year = np.where(ts.month >= 11, ts.year, ts.year - 1)
+    start = pd.to_datetime([f"{y}-11-01" for y in year], utc=True)
+    return np.asarray((ts - start).days, dtype="float64")
+
+
+def observation_features(hourly: pd.DataFrame) -> pd.DataFrame:
+    """Features known at each hour from observations up to and including that hour."""
+    vis_log = np.log10(hourly["vis_m"].clip(lower=50, upper=10_000))
+    spread = hourly["temp_c"] - hourly["dew_c"]
+    rad = np.deg2rad(hourly["wind_dir"])
+    low = hourly["low_vis"]
+    feats = pd.DataFrame(index=hourly.index)
+    feats["vis_now_log"] = vis_log
+    feats["spread_now"] = spread
+    feats["rh_now"] = hourly["rh"]
+    feats["wind_now"] = hourly["wind_kt"]
+    feats["wind_dir_sin"] = np.sin(rad)
+    feats["wind_dir_cos"] = np.cos(rad)
+    feats["d_spread_3h"] = spread - spread.shift(3)
+    feats["d_spread_6h"] = spread - spread.shift(6)
+    feats["d_temp_6h"] = hourly["temp_c"] - hourly["temp_c"].shift(6)
+    feats["d_vis_log_3h"] = vis_log - vis_log.shift(3)
+    feats["low_vis_hours_24h"] = low.rolling(24, min_periods=12).sum()
+    feats["min_vis_log_24h"] = vis_log.rolling(24, min_periods=12).min()
+    feats["fog_code_now"] = hourly["fog_code"]
+    feats["obs_missing"] = (hourly["n_obs"] == 0).astype("float64")
+    return feats
+
+
+def weather_features(wx: pd.DataFrame) -> pd.DataFrame:
+    """Weather fields valid at a given hour (ERA5 for training, forecast for inference)."""
+    feats = pd.DataFrame(index=wx.index)
+    feats["wx_temp"] = wx["temperature_2m"]
+    feats["wx_spread"] = wx["temperature_2m"] - wx["dew_point_2m"]
+    feats["wx_rh"] = wx["relative_humidity_2m"]
+    feats["wx_wind"] = wx["wind_speed_10m"]
+    feats["wx_cloud"] = wx["cloud_cover"]
+    feats["wx_cloud_low"] = wx["cloud_cover_low"]
+    feats["wx_blh"] = wx["boundary_layer_height"]
+    feats["wx_pressure"] = wx["surface_pressure"]
+    feats["wx_precip"] = wx["precipitation"]
+    feats["wx_swrad"] = wx["shortwave_radiation"]
+    feats["wx_d_temp_3h"] = wx["temperature_2m"] - wx["temperature_2m"].shift(3)
+    return feats
+
+
+def build_dataset(
+    hourly: pd.DataFrame,
+    wx: pd.DataFrame,
+    *,
+    issue_every_h: int = 3,
+    max_lead_h: int = MAX_LEAD_H,
+) -> pd.DataFrame:
+    """Join issue-time observation features with target-time weather features and labels."""
+    obs_f = observation_features(hourly)
+    wx_f = weather_features(wx).reindex(hourly.index)
+    index = pd.DatetimeIndex(hourly.index)
+    issue_times = index[index.hour % issue_every_h == 0]
+    issue_times = issue_times[np.isin(issue_times.month, SEASON_MONTHS)]
+
+    parts = []
+    for lead in range(1, max_lead_h + 1):
+        target_times = issue_times + pd.Timedelta(hours=lead)
+        valid = target_times <= index.max()
+        it, tt = issue_times[valid], target_times[valid]
+        part = obs_f.loc[it].reset_index(drop=True)
+        part = pd.concat([part, wx_f.loc[tt].reset_index(drop=True)], axis=1)
+        hour_ist = (tt.hour + tt.minute / 60 + IST_OFFSET_H) % 24
+        part["lead_h"] = float(lead)
+        part["target_hour_ist_sin"] = np.sin(2 * np.pi * hour_ist / 24)
+        part["target_hour_ist_cos"] = np.cos(2 * np.pi * hour_ist / 24)
+        part["day_of_season"] = day_of_season(tt)
+        part["target_hour_ist"] = np.floor(hour_ist)
+        part["issue_time"] = it
+        part["target_time"] = tt
+        part["label"] = hourly["low_vis"].reindex(tt).to_numpy()
+        part["target_vis_m"] = hourly["vis_m"].reindex(tt).to_numpy()
+        parts.append(part)
+
+    data = pd.concat(parts, ignore_index=True)
+    data["season"] = season_of(pd.DatetimeIndex(data["target_time"])).to_numpy()
+    data = data.dropna(subset=["label", "season"])
+    data["label"] = data["label"].astype("int8")
+    float_cols = [c for c in FEATURES if c in data.columns]
+    data[float_cols] = data[float_cols].astype("float32")
+    return data.reset_index(drop=True)
