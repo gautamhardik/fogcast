@@ -40,11 +40,12 @@ def read_iem_csv(path: Path) -> pd.DataFrame:
     return obs
 
 
-def load_observations(folder: Path) -> pd.DataFrame:
-    """Load every vidp_*.csv in a folder, de-duplicated and time-sorted."""
-    files = sorted(Path(folder).glob("vidp_*.csv"))
+def load_observations(folder: Path, station: str = "VIDP") -> pd.DataFrame:
+    """Load every <station>_*.csv in a folder, de-duplicated and time-sorted."""
+    pattern = f"{station.lower()}_*.csv"
+    files = sorted(Path(folder).glob(pattern))
     if not files:
-        raise FileNotFoundError(f"No vidp_*.csv files in {folder}")
+        raise FileNotFoundError(f"No {pattern} files in {folder}")
     obs = pd.concat((read_iem_csv(f) for f in files), ignore_index=True)
     obs = obs.drop_duplicates(subset="time", keep="last").sort_values("time")
     return obs.set_index("time")

@@ -98,11 +98,13 @@ def _get_json(url: str, params: Mapping[str, Any], *, timeout: float, retries: i
     raise RuntimeError(f"GET {url} failed after {retries} attempts") from last_err
 
 
-def fetch_metars(hours: int = 30, *, timeout: float = 10, retries: int = 3) -> pd.DataFrame:
-    """Recent VIDP METAR/SPECI reports as observation rows (UTC index)."""
+def fetch_metars(
+    hours: int = 30, *, station: str = "VIDP", timeout: float = 10, retries: int = 3
+) -> pd.DataFrame:
+    """Recent METAR/SPECI reports for one airport as observation rows (UTC index)."""
     payload = _get_json(
         METAR_URL,
-        {"ids": "VIDP", "format": "json", "hours": hours},
+        {"ids": station, "format": "json", "hours": hours},
         timeout=timeout,
         retries=retries,
     )
