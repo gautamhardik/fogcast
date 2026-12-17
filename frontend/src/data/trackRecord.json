@@ -10,55 +10,55 @@
       "hours": 11420,
       "baseRate": 0.0823,
       "prAuc": {
-        "model": 0.7312,
+        "model": 0.7217,
         "climatology": 0.3147,
         "persistence": 0.3589
       },
-      "brierSkill": 0.5043
+      "brierSkill": 0.4887
     },
     {
       "bucket": "7-12h",
       "hours": 11396,
       "baseRate": 0.0825,
       "prAuc": {
-        "model": 0.5573,
+        "model": 0.55,
         "climatology": 0.3149,
         "persistence": 0.0941
       },
-      "brierSkill": 0.3371
+      "brierSkill": 0.3474
     },
     {
       "bucket": "13-24h",
       "hours": 22720,
       "baseRate": 0.0827,
       "prAuc": {
-        "model": 0.5075,
+        "model": 0.5024,
         "climatology": 0.315,
         "persistence": 0.1396
       },
-      "brierSkill": 0.2908
+      "brierSkill": 0.3156
     },
     {
       "bucket": "25-48h",
       "hours": 45152,
       "baseRate": 0.0833,
       "prAuc": {
-        "model": 0.4534,
+        "model": 0.4414,
         "climatology": 0.3156,
         "persistence": 0.1135
       },
-      "brierSkill": 0.2223
+      "brierSkill": 0.2532
     },
     {
       "bucket": "1-48h",
       "hours": 90688,
       "baseRate": 0.0829,
       "prAuc": {
-        "model": 0.5211,
+        "model": 0.5107,
         "climatology": 0.3152,
         "persistence": 0.1343
       },
-      "brierSkill": 0.289
+      "brierSkill": 0.31
     }
   ],
   "alert": {
