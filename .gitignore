@@ -1,0 +1,29 @@
+# Private project notes (not part of the product)
+docs/
+
+# Data (reproducible via ml/scripts/fetch_*.py)
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Build / deploy
+.aws-sam/
+node_modules/
+dist/
+build/
+.env
+.env.*
+samconfig.local.toml
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
