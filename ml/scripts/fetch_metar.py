@@ -21,11 +21,20 @@ def fetch_year(year: int, out: Path, *, retries: int = 3) -> int:
     params: list[tuple[str, str | int]] = [("station", "VIDP")]
     params += [("data", f) for f in FIELDS]
     params += [
-        ("year1", year), ("month1", 1), ("day1", 1),
-        ("year2", end.year), ("month2", end.month), ("day2", end.day),
-        ("tz", "Etc/UTC"), ("format", "onlycomma"), ("latlon", "no"),
-        ("missing", "M"), ("trace", "T"), ("report_type", 3), ("report_type", 4),
-    ]  # fmt: skip
+        ("year1", year),
+        ("month1", 1),
+        ("day1", 1),
+        ("year2", end.year),
+        ("month2", end.month),
+        ("day2", end.day),
+        ("tz", "Etc/UTC"),
+        ("format", "onlycomma"),
+        ("latlon", "no"),
+        ("missing", "M"),
+        ("trace", "T"),
+        ("report_type", 3),
+        ("report_type", 4),
+    ]
     for attempt in range(retries):
         try:
             resp = requests.get(IEM_URL, params=params, timeout=600)

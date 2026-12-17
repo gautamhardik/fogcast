@@ -74,7 +74,8 @@ def reliability(y_true: ArrayLike, prob: ArrayLike, bins: int = 10) -> pd.DataFr
     """Mean forecast probability vs observed frequency per probability bin (calibration)."""
     frame = pd.DataFrame({"y": np.asarray(y_true, dtype=float), "p": np.asarray(prob, float)})
     frame["bin"] = pd.cut(frame["p"], list(np.linspace(0, 1, bins + 1)), include_lowest=True)
-    table = frame.groupby("bin", observed=True).agg(n=("y", "size"), mean_prob=("p", "mean"),
-                                                   observed=("y", "mean"))  # fmt: skip
+    table = frame.groupby("bin", observed=True).agg(
+        n=("y", "size"), mean_prob=("p", "mean"), observed=("y", "mean")
+    )
     table.index = table.index.astype(str)
     return table
