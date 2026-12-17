@@ -1,7 +1,13 @@
 import numpy as np
 import pandas as pd
 
-from fogcast.dataset import FEATURES, build_dataset, day_of_season, season_of
+from fogcast.dataset import (
+    FEATURES,
+    build_dataset,
+    build_forecast_input_dataset,
+    day_of_season,
+    season_of,
+)
 
 
 def test_season_labels_span_new_year() -> None:
@@ -37,3 +43,13 @@ def test_all_features_present_and_float32(hourly_obs, era5) -> None:
     data = build_dataset(hourly_obs, era5, max_lead_h=4)
     assert set(FEATURES) <= set(data.columns)
     assert all(data[c].dtype == np.float32 for c in FEATURES)
+
+
+def test_forecast_input_dataset_uses_day1_then_day2(hourly_obs, era5) -> None:
+    day1, day2 = era5 + 100.0, era5 + 200.0
+    data = build_forecast_input_dataset(hourly_obs, day1, day2, issue_every_h=6)
+    short = data[data["lead_h"] <= 24]
+    long = data[data["lead_h"] > 24]
+    assert (short["wx_temp"] > 50).all() and (short["wx_temp"] < 150).all()
+    assert (long["wx_temp"] > 150).all()
+    assert data["lead_h"].max() == 48

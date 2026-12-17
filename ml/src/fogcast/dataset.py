@@ -4,6 +4,8 @@ Leakage rules:
 - Observation features use only data at or before the issue time t.
 - Weather features at the target time t+h come from ERA5 in training and from the weather
   forecast at inference, so they describe the expected weather, never the observed fog.
+- Only weather fields that the archived/live forecast feed also provides are used (low cloud
+  cover and boundary-layer height are absent from Open-Meteo previous runs, so they are excluded).
 - The label is the observed low-visibility flag at t+h.
 """
 
@@ -38,8 +40,6 @@ WX_FEATURES = [
     "wx_rh",
     "wx_wind",
     "wx_cloud",
-    "wx_cloud_low",
-    "wx_blh",
     "wx_pressure",
     "wx_precip",
     "wx_swrad",
@@ -98,8 +98,6 @@ def weather_features(wx: pd.DataFrame) -> pd.DataFrame:
     feats["wx_rh"] = wx["relative_humidity_2m"]
     feats["wx_wind"] = wx["wind_speed_10m"]
     feats["wx_cloud"] = wx["cloud_cover"]
-    feats["wx_cloud_low"] = wx["cloud_cover_low"]
-    feats["wx_blh"] = wx["boundary_layer_height"]
     feats["wx_pressure"] = wx["surface_pressure"]
     feats["wx_precip"] = wx["precipitation"]
     feats["wx_swrad"] = wx["shortwave_radiation"]
@@ -147,3 +145,22 @@ def build_dataset(
     float_cols = [c for c in FEATURES if c in data.columns]
     data[float_cols] = data[float_cols].astype("float32")
     return data.reset_index(drop=True)
+
+
+def build_forecast_input_dataset(
+    hourly: pd.DataFrame,
+    forecast_day1: pd.DataFrame,
+    forecast_day2: pd.DataFrame,
+    *,
+    issue_every_h: int = 3,
+) -> pd.DataFrame:
+    """Rows whose weather features come from archived forecasts instead of reanalysis.
+
+    Leads 1-24 h use the forecast issued ~1 day earlier and leads 25-48 h the one issued
+    ~2 days earlier. A live forecast for short leads is fresher than that, so this
+    evaluation is deliberately pessimistic.
+    """
+    short = build_dataset(hourly, forecast_day1, issue_every_h=issue_every_h, max_lead_h=24)
+    long = build_dataset(hourly, forecast_day2, issue_every_h=issue_every_h, max_lead_h=48)
+    long = long[long["lead_h"] > 24]
+    return pd.concat([short, long], ignore_index=True)

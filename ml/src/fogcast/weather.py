@@ -31,6 +31,7 @@ HOURLY_VARS = (
 )
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+PREVIOUS_RUNS_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
 
 
 def fetch_era5(start: str, end: str, *, timeout: int = 120, retries: int = 3) -> pd.DataFrame:
@@ -55,6 +56,38 @@ def fetch_era5(start: str, end: str, *, timeout: int = 120, retries: int = 3) ->
             last_err = err
             time.sleep(2**attempt)
     raise RuntimeError(f"ERA5 fetch failed for {start}..{end}") from last_err
+
+
+def fetch_previous_run(
+    start: str, end: str, days_ahead: int, *, timeout: int = 120, retries: int = 3
+) -> pd.DataFrame:
+    """Archived forecasts as issued `days_ahead` days before each hour (Open-Meteo Previous Runs).
+
+    Columns are returned under the standard HOURLY_VARS names, so the same feature code applies.
+    Used to measure honest skill: live predictions see forecasts, not reanalysis.
+    """
+    suffix = f"_previous_day{days_ahead}"
+    params: dict[str, str | float] = {
+        "latitude": VIDP_LAT,
+        "longitude": VIDP_LON,
+        "start_date": start,
+        "end_date": end,
+        "hourly": ",".join(v + suffix for v in HOURLY_VARS),
+        "timezone": "GMT",
+        "wind_speed_unit": "kn",
+    }
+    last_err: Exception | None = None
+    for attempt in range(retries):
+        try:
+            resp = requests.get(PREVIOUS_RUNS_URL, params=params, timeout=timeout)
+            resp.raise_for_status()
+            payload = resp.json()
+            payload["hourly"] = {k.removesuffix(suffix): v for k, v in payload["hourly"].items()}
+            return hourly_json_to_frame(payload)
+        except (requests.RequestException, ValueError) as err:
+            last_err = err
+            time.sleep(2**attempt)
+    raise RuntimeError(f"Previous-runs fetch failed for {start}..{end}") from last_err
 
 
 def hourly_json_to_frame(payload: dict) -> pd.DataFrame:
