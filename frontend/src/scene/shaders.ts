@@ -137,10 +137,12 @@ void main() {
 export const lightsVertex = /* glsl */ `
 attribute float aSize;
 attribute float aPhase;
+attribute float aHour;
 uniform float uTime;
 uniform float uDensity;
 uniform float uFog;
 uniform float uScale;
+uniform float uActive;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vHalo;
@@ -150,22 +152,33 @@ void main() {
   // Point lights punch through fog further than surfaces do.
   vAlpha = exp(-pow(uDensity * d * 0.62, 2.0));
   float flash = 1.0;
+  float grow = 1.0;
   if (aPhase >= 0.0) {
     // Sequenced approach strobes: the "rabbit" running towards the threshold.
     float t = fract(uTime * 1.7 - aPhase * 0.08);
-    flash = 0.1 + 7.0 * exp(-t * 16.0);
+    flash = 0.1 + 3.2 * exp(-t * 16.0);
   } else if (aPhase < -1.5) {
     // Slow beacon.
     flash = 0.15 + 1.6 * smoothstep(0.75, 1.0, sin(uTime * 2.2 + aPhase * 3.0));
   }
+  if (aHour >= 0.0) {
+    // A slow pulse runs down the runway through the hours; the inspected hour flares.
+    float wave = fract(uTime * 0.22 - aHour / 48.0);
+    flash *= 1.0 + 1.1 * exp(-wave * 9.0);
+    if (abs(aHour - uActive) < 0.5) {
+      flash *= 2.4 + 0.8 * sin(uTime * 9.0);
+      grow = 2.2;
+    }
+  }
   vHalo = uFog;
   vColor = color * flash;
-  float size = aSize * uScale * (1.0 + uFog * 4.5) / d;
-  gl_PointSize = clamp(size, 1.5, 260.0);
+  float size = aSize * grow * uScale * (1.0 + uFog * 3.2) / d;
+  gl_PointSize = clamp(size, 1.5, 280.0);
   gl_Position = projectionMatrix * mv;
 }
 `
 
+// Output is HDR: the bright cores go far above 1 so the bloom pass picks up coloured lights too.
 export const lightsFragment = /* glsl */ `
 precision highp float;
 varying vec3 vColor;
@@ -173,12 +186,94 @@ varying float vAlpha;
 varying float vHalo;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
-  float core = exp(-r * r * mix(34.0, 120.0, vHalo));
-  float glow = exp(-r * mix(7.0, 3.4, vHalo)) * mix(0.3, 0.5, vHalo);
-  float a = (core + glow) * vAlpha * smoothstep(1.0, 0.65, r);
-  gl_FragColor = vec4(vColor * a, a);
+  // In fog each light is dimmer at its core and spread into a wide, faint halo.
+  float core = exp(-r * r * mix(34.0, 160.0, vHalo)) * mix(3.6, 1.5, vHalo);
+  float glow = exp(-r * mix(7.0, 4.2, vHalo)) * mix(0.1, 0.07, vHalo);
+  float intensity = (core + glow) * vAlpha * smoothstep(1.0, 0.65, r);
+  gl_FragColor = vec4(vColor * intensity, 1.0);
 }
 `
+
+// Light shafts are only visible because fog scatters them: clear air shows almost nothing.
+export const beamVertex = /* glsl */ `
+varying vec2 vUv;
+varying float vEdge;
+varying float vDist;
+void main() {
+  vUv = uv;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec3 n = normalize(normalMatrix * normal);
+  vEdge = abs(dot(n, normalize(-mv.xyz)));
+  vDist = -mv.z;
+  gl_Position = projectionMatrix * mv;
+}
+`
+
+export const beamFragment = /* glsl */ `
+precision highp float;
+uniform float uFog;
+uniform float uDensity;
+uniform float uTime;
+uniform vec3 uBeamColor;
+uniform float uBeamPower;
+varying vec2 vUv;
+varying float vEdge;
+varying float vDist;
+void main() {
+  // uv.y is 1 at the lamp and 0 at the far end of the cone.
+  float along = pow(vUv.y, 1.6);
+  float soft = pow(vEdge, 1.8);
+  float shimmer = 0.85 + 0.15 * sin(vUv.y * 40.0 - uTime * 3.0 + vUv.x * 12.0);
+  float scatter = 0.04 + 0.96 * smoothstep(0.05, 0.8, uFog);
+  float through = exp(-pow(uDensity * vDist * 0.55, 2.0));
+  float a = along * soft * shimmer * scatter * through * uBeamPower;
+  gl_FragColor = vec4(uBeamColor * a, 1.0);
+}
+`
+
+// Final screen pass: lens fringing, soft highlight roll-off, vignette and film grain.
+export const finalShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+    uBurst: { value: 0 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform float uBurst;
+    varying vec2 vUv;
+    float hash(vec2 p) {
+      p = fract(p * vec2(443.897, 441.423));
+      p += dot(p, p.yx + 19.19);
+      return fract((p.x + p.y) * p.x);
+    }
+    void main() {
+      vec2 centred = vUv - 0.5;
+      float r2 = dot(centred, centred);
+      vec2 shift = centred * r2 * (0.012 + 0.03 * uBurst);
+      vec3 col = vec3(
+        texture2D(tDiffuse, vUv - shift).r,
+        texture2D(tDiffuse, vUv).g,
+        texture2D(tDiffuse, vUv + shift).b
+      );
+      // Roll highlights off gently instead of clipping them.
+      vec3 over = max(col - 0.82, 0.0);
+      col = min(col, 0.82) + 0.18 * (1.0 - exp(-over * 2.2));
+      col *= 1.0 - 0.55 * smoothstep(0.12, 0.62, r2);
+      col += (hash(vUv * 1000.0 + fract(uTime) * 91.7) - 0.5) * 0.035;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+}
 
 export const fogVertex = /* glsl */ `
 varying vec2 vUv;

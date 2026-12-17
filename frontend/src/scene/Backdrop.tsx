@@ -52,9 +52,8 @@ export function Backdrop() {
           </Suspense>
         </div>
       )}
-      {/* Darken the edges and the top so text stays readable over bright fog. */}
-      <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_40%,transparent_40%,rgb(3_7_14/0.72)_100%)]" />
-      <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-night-950/80 to-transparent" />
+      {/* Darken the top so the header stays readable over bright fog. */}
+      <div className="absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-night-950/75 to-transparent" />
     </div>
   )
 }
