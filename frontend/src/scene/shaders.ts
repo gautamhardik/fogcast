@@ -1,10 +1,16 @@
 /** GLSL for the backdrop. Every surface applies the same exponential-squared fog. */
 
 const NOISE = /* glsl */ `
+// An exact integer hash. A float hash such as fract(p.x * p.y) is chaotic, so a rounding
+// difference of one bit between two call sites gives two unrelated values for the same
+// lattice point, and the noise tears along its grid lines. Integers leave no room for that.
 float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
+  ivec2 q = ivec2(floor(p + 0.5));
+  uint n = (uint(q.x) * 1597334677u) ^ (uint(q.y) * 3812015801u);
+  n = (n ^ (n >> 16u)) * 2246822519u;
+  n = (n ^ (n >> 13u)) * 3266489917u;
+  n ^= n >> 16u;
+  return float(n) * (1.0 / 4294967296.0);
 }
 float vnoise(vec2 p) {
   vec2 i = floor(p);
@@ -26,6 +32,44 @@ float fbm(vec2 p) {
   }
   return v;
 }
+// Smooth gradient noise for the fog: no grid-shaped blotches, and each octave is turned so
+// nothing lines up with the screen.
+float gnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float a0 = hash21(i) * 6.2831853;
+  float a1 = hash21(i + vec2(1.0, 0.0)) * 6.2831853;
+  float a2 = hash21(i + vec2(0.0, 1.0)) * 6.2831853;
+  float a3 = hash21(i + vec2(1.0, 1.0)) * 6.2831853;
+  float n0 = dot(vec2(cos(a0), sin(a0)), f);
+  float n1 = dot(vec2(cos(a1), sin(a1)), f - vec2(1.0, 0.0));
+  float n2 = dot(vec2(cos(a2), sin(a2)), f - vec2(0.0, 1.0));
+  float n3 = dot(vec2(cos(a3), sin(a3)), f - vec2(1.0, 1.0));
+  return mix(mix(n0, n1, u.x), mix(n2, n3, u.x), u.y) * 0.75 + 0.5;
+}
+float cloud(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  float total = 0.0;
+  mat2 turn = mat2(0.8, -0.6, 0.6, 0.8);
+  for (int i = 0; i < OCTAVES; i++) {
+    v += a * gnoise(p);
+    total += a;
+    p = turn * p * 2.03 + vec2(17.1, 9.2);
+    a *= 0.5;
+  }
+  return v / total;
+}
+// How much a horizontal direction faces the dawn (east is -Z, the far end of the runway).
+float eastward(vec2 dir) {
+  return pow(max(dot(normalize(dir + 1e-4), vec2(0.0, -1.0)), 0.0), 2.0);
+}
+// Fog near the horizon in the east picks up the first warm light.
+vec3 dawnFog(vec3 fogColor, float east, float height) {
+  vec3 warm = fogColor * vec3(1.05, 0.95, 0.82) + vec3(0.30, 0.14, 0.04);
+  return mix(fogColor, warm, east * exp(-max(height, 0.0) * 5.5) * 0.85);
+}
 `
 
 export const skyVertex = /* glsl */ `
@@ -37,6 +81,8 @@ void main() {
 }
 `
 
+// Blue hour: indigo overhead, violet lower down, and a band of rose and peach where the sun
+// will come up beyond the far end of the runway.
 export const skyFragment = /* glsl */ `
 precision highp float;
 #define OCTAVES 3
@@ -48,36 +94,33 @@ ${NOISE}
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
-  vec3 top = vec3(0.010, 0.016, 0.026);
-  vec3 mid = vec3(0.040, 0.062, 0.090);
-  vec3 col = mix(mid, top, smoothstep(0.0, 0.65, h));
+  float up = max(h, 0.0);
+  float east = eastward(d.xz);
+  vec3 top = vec3(0.008, 0.020, 0.075);
+  vec3 mid = vec3(0.030, 0.085, 0.240);
+  vec3 low = mix(vec3(0.110, 0.200, 0.420), vec3(0.420, 0.340, 0.470), east);
+  vec3 glow = mix(low, vec3(1.000, 0.680, 0.420), east);
+  vec3 col = mix(mid, top, smoothstep(0.04, 0.7, h));
+  col = mix(col, low, exp(-up * 6.5));
+  col = mix(col, glow, exp(-up * 26.0) * (0.25 + 0.75 * east));
 
-  // Stars, hidden as the fog thickens.
+  // Stars, hidden as the fog thickens and near the dawn.
   vec2 g = vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0))) * 70.0;
   vec2 cell = floor(g);
   float star = hash21(cell);
   vec2 offset = fract(g) - 0.5 - (vec2(hash21(cell + 3.1), hash21(cell + 7.7)) - 0.5) * 0.6;
-  float twinkle = 0.65 + 0.35 * sin(uTime * (0.6 + star * 2.0) + star * 40.0);
-  float point = smoothstep(0.09, 0.0, length(offset)) * step(0.93, star) * twinkle;
-  col += vec3(0.85, 0.92, 1.0) * point * pow(1.0 - uFog, 2.5) * smoothstep(0.04, 0.35, h);
+  float point = smoothstep(0.09, 0.0, length(offset)) * step(0.93, star);
+  col += vec3(0.85, 0.92, 1.0) * point * 0.8 * pow(1.0 - uFog, 2.5) * smoothstep(0.1, 0.45, h);
 
-  // Moon with a halo that spreads in fog.
+  // A small steady moon.
   vec3 moonDir = normalize(vec3(-0.42, 0.36, -0.83));
   float m = max(dot(d, moonDir), 0.0);
-  float disc = smoothstep(0.9993, 0.9996, m) * (1.0 - uFog * 0.85);
-  float halo = pow(m, mix(900.0, 28.0, uFog)) * mix(0.35, 0.5, uFog);
-  col += vec3(0.86, 0.91, 1.0) * (disc + halo);
+  col += vec3(0.86, 0.91, 1.0) * (smoothstep(0.9993, 0.9996, m) * (1.0 - uFog * 0.9) + pow(m, 600.0) * 0.12);
 
-  // First light: a thin warm band low in the east, beyond the far end of the runway. It is
-  // the only warm thing in the sky, and it dims as the fog closes in.
-  float east = pow(max(dot(normalize(d.xz + 1e-4), vec2(0.0, -1.0)), 0.0), 3.0);
-  float dawn = exp(-abs(h - 0.015) * 16.0) * east;
-  col += vec3(0.80, 0.46, 0.26) * dawn * 0.5 * (1.0 - 0.55 * uFog);
-
-  // Horizon haze rising with the fog.
-  float haze = exp(-max(h, 0.0) * mix(10.0, 1.3, uFog));
-  col = mix(col, uFogColor, clamp(haze * mix(0.8, 1.0, uFog), 0.0, 1.0));
-  if (h < 0.0) col = uFogColor;
+  // Haze rises from the horizon as the fog thickens.
+  float haze = exp(-up * mix(10.0, 1.5, uFog));
+  col = mix(col, dawnFog(uFogColor, east, h), clamp(haze * mix(0.55, 1.0, uFog), 0.0, 1.0));
+  if (h < 0.0) col = dawnFog(uFogColor, east, 0.0);
   gl_FragColor = vec4(col, 1.0);
 }
 `
@@ -108,10 +151,10 @@ void main() {
   float dist = length(vWorld - cameraPosition);
   float aa = 0.004 * dist + 0.01;
 
-  vec3 col = vec3(0.016, 0.020, 0.024) + 0.012 * vnoise(vWorld.xz * 0.6);
+  vec3 col = vec3(0.012, 0.016, 0.034) + 0.012 * vnoise(vWorld.xz * 0.6);
   float halfW = 2.6;
   float onRunway = band(x, halfW, aa) * step(z, 0.0) * step(-320.0, z);
-  vec3 asphalt = vec3(0.044, 0.048, 0.054) + 0.02 * fbm(vWorld.xz * 1.7);
+  vec3 asphalt = vec3(0.036, 0.042, 0.066) + 0.02 * fbm(vWorld.xz * 1.7);
   // Tyre marks darken the touchdown zone.
   asphalt *= 1.0 - 0.35 * band(abs(x) - 0.9, 0.5, 0.3) * smoothstep(-90.0, -30.0, z) * smoothstep(-4.0, -20.0, z);
 
@@ -136,15 +179,17 @@ void main() {
   // Fog overhead scatters the airfield lighting back onto the ground.
   col += uFogColor * 0.16 * uFog;
   float f = 1.0 - exp(-pow(uDensity * dist, 2.0));
-  gl_FragColor = vec4(mix(col, uFogColor, f), 1.0);
+  // The far ground meets the sky in the same dawn-tinted fog, so there is no seam.
+  vec3 fogColor = dawnFog(uFogColor, eastward(vWorld.xz - cameraPosition.xz), 0.0);
+  gl_FragColor = vec4(mix(col, fogColor, f), 1.0);
 }
 `
 
+// Every light is steady. Nothing in the scene strobes, pulses or sweeps: sudden changes in
+// brightness are uncomfortable to look at.
 export const lightsVertex = /* glsl */ `
 attribute float aSize;
-attribute float aPhase;
 attribute float aHour;
-uniform float uTime;
 uniform float uDensity;
 uniform float uFog;
 uniform float uScale;
@@ -155,39 +200,24 @@ varying float vHalo;
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   float d = max(-mv.z, 0.5);
-  // Point lights punch through fog further than surfaces do.
-  vAlpha = exp(-pow(uDensity * d * 0.62, 2.0));
-  float flash = 1.0;
+  // Point lights punch through fog further than surfaces do. They also fade out as the
+  // camera reaches them, so none can swell into a bright blob on its way past.
+  vAlpha = exp(-pow(uDensity * d * 0.62, 2.0)) * smoothstep(2.0, 11.0, d);
   float grow = 1.0;
-  if (aPhase >= 0.0) {
-    // The approach lights breathe in sequence towards the threshold. This is a slow swell,
-    // never a flash: sudden bright light is hard on the eyes.
-    float t = fract(uTime * 0.35 - aPhase * 0.07);
-    flash = 0.55 + 0.45 * sin(t * 3.14159);
-  } else if (aPhase < -1.5) {
-    // Slow beacon.
-    flash = 0.6 + 0.4 * sin(uTime * 1.1 + aPhase * 3.0);
-  }
-  if (aHour >= 0.0) {
-    // A slow pulse runs down the runway through the hours; the inspected hour flares.
-    // A gentle swell travels down the runway through the hours; the inspected hour stands
-    // a little brighter and larger.
-    float wave = fract(uTime * 0.12 - aHour / 48.0);
-    flash *= 1.0 + 0.3 * sin(wave * 3.14159);
-    if (abs(aHour - uActive) < 0.5) {
-      flash *= 1.6;
-      grow = 1.7;
-    }
+  float gain = 1.0;
+  if (aHour >= 0.0 && abs(aHour - uActive) < 0.5) {
+    // The hour being inspected in a chart stands a little larger.
+    gain = 1.3;
+    grow = 1.4;
   }
   vHalo = uFog;
-  vColor = color * flash;
-  float size = aSize * grow * uScale * (1.0 + uFog * 3.2) / d;
-  gl_PointSize = clamp(size, 1.5, 120.0);
+  vColor = color * gain;
+  float size = aSize * grow * uScale * (1.0 + uFog * 2.4) / d;
+  gl_PointSize = clamp(size, 1.5, 64.0);
   gl_Position = projectionMatrix * mv;
 }
 `
 
-// Output is HDR: the bright cores go far above 1 so the bloom pass picks up coloured lights too.
 export const lightsFragment = /* glsl */ `
 precision highp float;
 varying vec3 vColor;
@@ -196,170 +226,119 @@ varying float vHalo;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
   // In fog each light is dimmer at its core and spread into a wide, faint halo.
-  float core = exp(-r * r * mix(34.0, 160.0, vHalo)) * mix(2.4, 1.2, vHalo);
-  float glow = exp(-r * mix(7.0, 4.4, vHalo)) * mix(0.08, 0.05, vHalo);
+  float core = exp(-r * r * mix(34.0, 120.0, vHalo)) * mix(1.9, 1.1, vHalo);
+  // The halo is what makes a light look like it is standing in fog.
+  float glow = exp(-r * mix(7.0, 3.4, vHalo)) * mix(0.08, 0.2, vHalo);
   float intensity = (core + glow) * vAlpha * smoothstep(1.0, 0.65, r);
   gl_FragColor = vec4(vColor * intensity, 1.0);
 }
 `
 
-// Light shafts are only visible because fog scatters them: clear air shows almost nothing.
-export const beamVertex = /* glsl */ `
-varying vec2 vUv;
-varying float vEdge;
-varying float vDist;
-void main() {
-  vUv = uv;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vec3 n = normalize(normalMatrix * normal);
-  vEdge = abs(dot(n, normalize(-mv.xyz)));
-  vDist = -mv.z;
-  gl_Position = projectionMatrix * mv;
+/**
+ * Final screen pass. The fog is drawn here, in screen space, as three layers of slowly
+ * drifting noise hugging the horizon. Being a property of the picture and not of objects in
+ * the world, it cannot pop or flash as the camera moves. Then a light grade, vignette and
+ * film grain.
+ */
+export function createFinalShader(octaves: number) {
+  return {
+    uniforms: {
+      tDiffuse: { value: null },
+      uTime: { value: 0 },
+      uFog: { value: 0 },
+      uFogColor: { value: null as unknown },
+      uHorizon: { value: 0.5 },
+      uAspect: { value: 1.6 },
+      uEast: { value: 1 },
+      uAdvance: { value: 0 },
+      uSway: { value: 0 },
+      uPointer: { value: null as unknown },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      #define OCTAVES ${octaves}
+      uniform sampler2D tDiffuse;
+      uniform float uTime;
+      uniform float uFog;
+      uniform vec3 uFogColor;
+      uniform float uHorizon;
+      uniform float uAspect;
+      uniform float uEast;
+      uniform float uAdvance;
+      uniform float uSway;
+      uniform vec2 uPointer;
+      varying vec2 vUv;
+      ${NOISE}
+      float grain(vec2 p) {
+        p = fract(p * vec2(443.897, 441.423));
+        p += dot(p, p.yx + 19.19);
+        return fract((p.x + p.y) * p.x);
+      }
+      // One sheet of fog. Nearer sheets (higher depth) drift faster, shift more with the
+      // camera and grow as the camera advances, which reads as flying into them.
+      float sheet(float scale, float speed, float seed, float depth) {
+        float zoom = scale / (1.0 + uAdvance * depth);
+        vec2 p = vec2(
+          (vUv.x - 0.5) * uAspect * zoom + uTime * speed + uSway * depth + seed,
+          (vUv.y - uHorizon) * zoom * 1.9 + seed * 1.7
+        );
+        vec2 warp = vec2(cloud(p * 0.6 + vec2(uTime * 0.016, 0.0)), cloud(p * 0.8 - vec2(0.0, uTime * 0.012)));
+        return cloud(p + 1.1 * (warp - 0.5));
+      }
+      void main() {
+        vec2 centred = vUv - 0.5;
+        float r2 = dot(centred, centred);
+        vec2 shift = centred * r2 * 0.004;
+        vec3 col = vec3(
+          texture2D(tDiffuse, vUv - shift).r,
+          texture2D(tDiffuse, vUv).g,
+          texture2D(tDiffuse, vUv + shift).b
+        );
+
+        // Fog: thickest along the horizon, reaching higher as it gets denser, thinner over
+        // the near ground so the closest runway lights stay sharp.
+        float y = vUv.y - uHorizon;
+        float up = max(y, 0.0);
+        float reach = mix(0.06, 0.7, pow(uFog, 1.2));
+        float profile = exp(-up / reach) * (1.0 - 0.72 * smoothstep(0.0, 0.42, -y));
+        float n = 0.5 * sheet(1.1, 0.010, 3.1, 0.35) + 0.3 * sheet(2.1, -0.016, 11.7, 0.8);
+        #if OCTAVES > 3
+        n += 0.2 * sheet(3.1, 0.026, 23.3, 1.5);
+        #else
+        n *= 1.25;
+        #endif
+        // Smooth noise keeps close to its mean, so stretch it: distinct banks with gaps.
+        n = clamp((n - 0.5) * 2.6 + 0.5, 0.0, 1.0);
+        float cover = smoothstep(0.7 - 0.6 * uFog, 1.05 - 0.4 * uFog, n);
+        float amount = cover * profile * (0.25 + 0.75 * uFog);
+        // The fog thins a little around the pointer, as if brushed aside.
+        vec2 toPointer = vec2((vUv.x - uPointer.x) * uAspect, vUv.y - uPointer.y);
+        amount *= mix(0.45, 1.0, smoothstep(0.02, 0.24, length(toPointer)));
+        amount = min(amount, 0.7);
+        // Brighter where the sheet is thick and towards the horizon, where light gathers.
+        vec3 fogColor = dawnFog(uFogColor * 1.1, uEast, up * 1.4) * (0.66 + 0.6 * n) * (1.0 + 0.25 * exp(-up * 6.0));
+        // Lights behind the fog still glow through it.
+        col = mix(col, fogColor, amount) + col * amount * 0.22;
+
+        // Roll highlights off gently instead of clipping them.
+        vec3 over = max(col - 0.8, 0.0);
+        col = min(col, 0.8) + 0.2 * (1.0 - exp(-over * 2.0));
+        // Grade: a little more contrast and colour, blue in the shadows, warm highlights.
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        col = clamp(mix(vec3(lum), col, 1.1), 0.0, 1.0);
+        col = mix(col * vec3(0.92, 1.0, 1.08), col * vec3(1.04, 1.0, 0.96), smoothstep(0.0, 0.6, lum));
+        col = col * col * (3.0 - 2.0 * col) * 0.35 + col * 0.65;
+        col *= 1.0 - 0.55 * smoothstep(0.1, 0.62, r2);
+        col += (grain(vUv * 1000.0 + fract(uTime) * 91.7) - 0.5) * 0.02;
+        gl_FragColor = vec4(max(col, 0.0), 1.0);
+      }
+    `,
+  }
 }
-`
-
-export const beamFragment = /* glsl */ `
-precision highp float;
-uniform float uFog;
-uniform float uDensity;
-uniform float uTime;
-uniform vec3 uBeamColor;
-uniform float uBeamPower;
-varying vec2 vUv;
-varying float vEdge;
-varying float vDist;
-void main() {
-  // uv.y is 1 at the lamp and 0 at the far end of the cone.
-  float along = pow(vUv.y, 1.6);
-  float soft = pow(vEdge, 1.8);
-  float shimmer = 0.92 + 0.08 * sin(vUv.y * 30.0 - uTime * 1.2 + vUv.x * 9.0);
-  float scatter = 0.04 + 0.96 * smoothstep(0.05, 0.8, uFog);
-  float through = exp(-pow(uDensity * vDist * 0.55, 2.0));
-  float a = along * soft * shimmer * scatter * through * uBeamPower;
-  gl_FragColor = vec4(uBeamColor * a, 1.0);
-}
-`
-
-// Final screen pass: lens fringing, soft highlight roll-off, vignette and film grain.
-export const finalShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uTime: { value: 0 },
-  },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    precision highp float;
-    uniform sampler2D tDiffuse;
-    uniform float uTime;
-    varying vec2 vUv;
-    float hash(vec2 p) {
-      p = fract(p * vec2(443.897, 441.423));
-      p += dot(p, p.yx + 19.19);
-      return fract((p.x + p.y) * p.x);
-    }
-    void main() {
-      vec2 centred = vUv - 0.5;
-      float r2 = dot(centred, centred);
-      vec2 shift = centred * r2 * 0.006;
-      vec3 col = vec3(
-        texture2D(tDiffuse, vUv - shift).r,
-        texture2D(tDiffuse, vUv).g,
-        texture2D(tDiffuse, vUv + shift).b
-      );
-      // Roll highlights off gently instead of clipping them.
-      vec3 over = max(col - 0.82, 0.0);
-      col = min(col, 0.82) + 0.18 * (1.0 - exp(-over * 2.2));
-      // Grade: push shadows towards teal, keep highlights warm.
-      float lum = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(col * vec3(0.93, 1.0, 1.06), col, smoothstep(0.0, 0.35, lum));
-      col *= 1.0 - 0.5 * smoothstep(0.1, 0.62, r2);
-      col += (hash(vUv * 1000.0 + fract(uTime) * 91.7) - 0.5) * 0.022;
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `,
-}
-
-export const fogVertex = /* glsl */ `
-varying vec2 vUv;
-varying vec3 vWorld;
-void main() {
-  vUv = uv;
-  vec4 world = modelMatrix * vec4(position, 1.0);
-  vWorld = world.xyz;
-  gl_Position = projectionMatrix * viewMatrix * world;
-}
-`
-
-export const fogFragment = (octaves: number): string => /* glsl */ `
-precision highp float;
-#define OCTAVES ${octaves}
-uniform float uTime;
-uniform float uFog;
-uniform float uBurst;
-uniform vec3 uFogColor;
-uniform vec2 uPointer;
-uniform float uPixelRatio;
-uniform float uSeed;
-uniform float uSpeed;
-uniform float uAlpha;
-varying vec2 vUv;
-varying vec3 vWorld;
-${NOISE}
-void main() {
-  // World-space noise, stretched sideways so the fog reads as long low wisps.
-  vec2 p = vec2(vWorld.x * 0.045 + uSeed * 13.7 + uTime * uSpeed, vWorld.y * 0.17 + uSeed * 4.1 - uTime * 0.006);
-  float n = fbm(p + 0.5 * vec2(fbm(p * 0.6 + uTime * 0.015), fbm(p * 0.8 - uTime * 0.01)));
-  float shape = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.25, vUv.y)
-    * smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
-  float amount = clamp(0.04 + pow(uFog, 1.4) * 0.96 + uBurst * 0.2, 0.0, 1.2);
-  float a = smoothstep(0.5 - 0.38 * amount, 1.0 - 0.2 * amount, n) * shape * uAlpha * amount;
-  // Thin out towards the ground so banks never end in a hard line where they meet it.
-  a *= smoothstep(-0.5, 4.5, vWorld.y);
-
-  // Fade banks out as the camera passes through them.
-  float d = length(vWorld - cameraPosition);
-  a *= smoothstep(1.5, 12.0, d);
-
-  // The pointer clears a patch of fog.
-  float pd = distance(gl_FragCoord.xy, uPointer);
-  a *= mix(0.12, 1.0, smoothstep(40.0 * uPixelRatio, 300.0 * uPixelRatio, pd));
-
-  // Silver where the bank is thick, with the dark of the night behind the thin parts.
-  vec3 col = mix(uFogColor * 0.85, vec3(0.78, 0.82, 0.87), n * 0.5);
-  gl_FragColor = vec4(col, a);
-}
-`
-
-export const motesVertex = /* glsl */ `
-attribute float aSeed;
-uniform float uTime;
-uniform float uScale;
-uniform float uFog;
-varying float vAlpha;
-void main() {
-  vec3 p = position;
-  p.x = mod(p.x + uTime * (0.25 + aSeed * 0.5) + 30.0, 60.0) - 30.0;
-  p.y += sin(uTime * 0.4 + aSeed * 30.0) * 0.4;
-  vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  float d = max(-mv.z, 0.5);
-  vAlpha = (0.12 + 0.3 * uFog) * smoothstep(60.0, 8.0, d) * smoothstep(0.6, 3.0, d);
-  gl_PointSize = clamp((0.035 + aSeed * 0.05) * uScale / d, 1.0, 9.0);
-  gl_Position = projectionMatrix * mv;
-}
-`
-
-export const motesFragment = /* glsl */ `
-precision highp float;
-varying float vAlpha;
-void main() {
-  float r = length(gl_PointCoord - 0.5) * 2.0;
-  float a = smoothstep(1.0, 0.0, r) * vAlpha;
-  gl_FragColor = vec4(vec3(0.88, 0.92, 1.0) * a, a);
-}
-`

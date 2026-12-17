@@ -13,39 +13,35 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { buildAirliner } from './airliner'
 import {
-  beamFragment,
-  beamVertex,
-  finalShader,
-  fogFragment,
-  fogVertex,
+  createFinalShader,
   groundFragment,
   groundVertex,
   lightsFragment,
   lightsVertex,
-  motesFragment,
-  motesVertex,
   skyFragment,
   skyVertex,
 } from './shaders'
 import { sceneTargets, type SceneView } from './store'
 
-// Clear air is the dark of the night; dense fog is silver.
-const CLEAR_FOG = new THREE.Color('#0c1219')
-const DENSE_FOG = new THREE.Color('#8a96a3')
+// Clear air is the deep blue of the hour before sunrise; dense fog is a luminous periwinkle.
+const CLEAR_FOG = new THREE.Color('#0a1536')
+const DENSE_FOG = new THREE.Color('#7f9ac8')
 const HOUR_COUNT = 48
 const HOUR_SPACING = 6.5
 const HOUR_START_Z = -6
 const TOWER: [number, number, number] = [26, 12, -78]
+const FORWARD = new THREE.Vector3()
+const HORIZON = new THREE.Vector3()
 
 /** Uniform objects shared by every material so one update per frame drives the whole scene. */
 function createUniforms() {
   return {
     uTime: { value: 0 },
     uFog: { value: sceneTargets.fog },
-    uBurst: { value: 0 },
     uDensity: { value: 0.01 },
     uFogColor: { value: new THREE.Color() },
-    uPointer: { value: new THREE.Vector2(-9999, -9999) },
+    /** Pointer position as a share of the screen, origin bottom-left; far away when absent. */
+    uPointer: { value: new THREE.Vector2(-9, -9) },
     uPixelRatio: { value: 1 },
     uScale: { value: 800 },
     uActive: { value: -1 },
@@ -68,6 +64,15 @@ const POSES: Record<SceneView, ViewPose> = {
   replay: { position: [4.4, 1.9, -8], target: [-1.2, 3.6, 60], travel: [-2.5, 0.6, -10] },
 }
 
+/**
+ * The view actually on show. A screen change is not flown: the camera would pass through the
+ * aircraft and the runway lights on its way, filling the screen for an instant. It is cut
+ * instead, once the curtain between screens has closed, and `cut` counts those cuts.
+ */
+const stage = { view: sceneTargets.view, cut: 0 }
+/** Milliseconds after a screen change at which the curtain fully covers the page. */
+const CUT_AFTER_MS = 800
+
 function damp(current: number, target: number, lambda: number, dt: number): number {
   return current + (target - current) * (1 - Math.exp(-lambda * dt))
 }
@@ -81,6 +86,7 @@ function Driver({ uniforms, still }: { uniforms: Uniforms; still: boolean }) {
   const pointer = useRef(pointerState)
   const look = useRef(new THREE.Vector3(...POSES[sceneTargets.view].target))
   const scroll = useRef(sceneTargets.scroll)
+  const pendingSince = useRef<number | null>(null)
   const fog = useMemo(() => new THREE.FogExp2(0x000000, 0.01), [])
 
   useEffect(() => {
@@ -92,19 +98,18 @@ function Driver({ uniforms, still }: { uniforms: Uniforms; still: boolean }) {
 
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
-      const ratio = gl.getPixelRatio()
       pointer.current.x = (event.clientX / window.innerWidth) * 2 - 1
       pointer.current.y = (event.clientY / window.innerHeight) * 2 - 1
-      uniforms.uPointer.value.set(event.clientX * ratio, (window.innerHeight - event.clientY) * ratio)
+      uniforms.uPointer.value.set(event.clientX / window.innerWidth, 1 - event.clientY / window.innerHeight)
     }
-    const onLeave = () => uniforms.uPointer.value.set(-9999, -9999)
+    const onLeave = () => uniforms.uPointer.value.set(-9, -9)
     window.addEventListener('pointermove', onMove, { passive: true })
     document.addEventListener('pointerleave', onLeave)
     return () => {
       window.removeEventListener('pointermove', onMove)
       document.removeEventListener('pointerleave', onLeave)
     }
-  }, [gl, uniforms])
+  }, [uniforms])
 
   useEffect(() => {
     const perspective = camera as THREE.PerspectiveCamera
@@ -118,23 +123,45 @@ function Driver({ uniforms, still }: { uniforms: Uniforms; still: boolean }) {
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.1)
     if (!still) uniforms.uTime.value += dt
-    sceneTargets.burst *= Math.exp(-dt * 1.4)
-    uniforms.uBurst.value = damp(uniforms.uBurst.value, sceneTargets.burst, 5, dt)
     uniforms.uActive.value = sceneTargets.activeHour
-    const amount = damp(uniforms.uFog.value, sceneTargets.fog, still ? 50 : 1.1, dt)
-    uniforms.uFog.value = amount
-    const effective = amount
+    // The fog always eases to its new level; it never jumps.
+    const effective = damp(uniforms.uFog.value, sceneTargets.fog, still ? 50 : 0.45, dt)
+    uniforms.uFog.value = effective
     // Visibility falls from about 600 units when clear to about 30 in dense fog.
     uniforms.uDensity.value = 0.0029 * Math.pow(20, Math.pow(effective, 0.75))
     uniforms.uFogColor.value.copy(CLEAR_FOG).lerp(DENSE_FOG, Math.pow(effective, 0.8))
     fog.color.copy(uniforms.uFogColor.value)
-    fog.density = uniforms.uDensity.value
+    // Solid objects are fogged a little less than the lights, so the aircraft stays readable.
+    fog.density = uniforms.uDensity.value * 0.6
 
-    const pose = POSES[sceneTargets.view]
+    let cut = false
+    if (sceneTargets.view !== stage.view) {
+      pendingSince.current ??= performance.now()
+      if (still || performance.now() - pendingSince.current >= CUT_AFTER_MS) {
+        stage.view = sceneTargets.view
+        stage.cut += 1
+        pendingSince.current = null
+        cut = true
+      }
+    } else {
+      pendingSince.current = null
+    }
+
+    const pose = POSES[stage.view]
     const t = uniforms.uTime.value
     const lambda = still ? 50 : 1.5
-    scroll.current = damp(scroll.current, still ? 0 : sceneTargets.scroll, 3, dt)
+    scroll.current = cut ? sceneTargets.scroll : damp(scroll.current, still ? 0 : sceneTargets.scroll, 3, dt)
     const s = scroll.current
+    if (cut) {
+      // Start a little short of the new position, so the view eases in as it is revealed.
+      look.current.set(pose.target[0], pose.target[1], pose.target[2] + pose.travel[2] * s)
+      camera.position.set(
+        pose.position[0] + pose.travel[0] * s,
+        pose.position[1] + pose.travel[1] * s,
+        pose.position[2] + pose.travel[2] * s,
+      )
+      camera.position.addScaledVector(FORWARD.subVectors(camera.position, look.current).normalize(), 3)
+    }
     const parallaxX = still ? 0 : pointer.current.x * 0.9
     const parallaxY = still ? 0 : -pointer.current.y * 0.35
     camera.position.x = damp(
@@ -160,18 +187,24 @@ function Driver({ uniforms, still }: { uniforms: Uniforms; still: boolean }) {
   return null
 }
 
-/** Bloom on the HDR lights, then a lens pass. Replaces the default render call. */
+/** Bloom on the brightest lights, then the fog and grade pass. Replaces the default render. */
 function Effects({ uniforms, lite }: { uniforms: Uniforms; lite: boolean }) {
   const { gl, scene, camera, size } = useThree()
   const stack = useMemo(() => {
     const composer = new EffectComposer(gl)
     composer.addPass(new RenderPass(scene, camera))
-    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.55, 1.0)
+    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.24, 0.5, 1.0)
     composer.addPass(bloom)
-    const final = new ShaderPass(finalShader)
-    composer.addPass(final)
-    return { composer, bloom, final }
-  }, [gl, scene, camera])
+    const shader = createFinalShader(lite ? 3 : 4)
+    const pass = new ShaderPass(shader)
+    // ShaderPass copies the uniforms it is given, so the shared colour and pointer objects
+    // are put in afterwards; the plain numbers are copied over each frame.
+    const passUniforms = pass.uniforms as Record<keyof typeof shader.uniforms, { value: unknown }>
+    passUniforms.uFogColor.value = uniforms.uFogColor.value
+    passUniforms.uPointer.value = uniforms.uPointer.value
+    composer.addPass(pass)
+    return { composer, numbers: passUniforms as Record<keyof typeof shader.uniforms, { value: number }> }
+  }, [gl, scene, camera, lite, uniforms])
 
   useEffect(() => {
     stack.composer.setPixelRatio(gl.getPixelRatio())
@@ -180,10 +213,21 @@ function Effects({ uniforms, lite }: { uniforms: Uniforms; lite: boolean }) {
   useEffect(() => () => stack.composer.dispose(), [stack])
 
   useFrame(() => {
-    const u = stack.final.uniforms as { uTime: { value: number } }
+    const u = stack.numbers
     u.uTime.value = uniforms.uTime.value
-    // Fog scatters light, so the glow spreads as it thickens.
-    stack.bloom.strength = (lite ? 0.22 : 0.28) + uniforms.uFog.value * 0.12
+    u.uFog.value = uniforms.uFog.value
+    u.uAspect.value = size.width / size.height
+    // Where the horizon falls on screen, how far the view faces the dawn, and how far the
+    // camera has turned and travelled: the fog sheets are anchored to these.
+    camera.getWorldDirection(FORWARD)
+    FORWARD.y = 0
+    FORWARD.normalize()
+    HORIZON.copy(camera.position).addScaledVector(FORWARD, 600).project(camera)
+    u.uHorizon.value = HORIZON.y * 0.5 + 0.5
+    u.uEast.value = Math.max(0, -FORWARD.z)
+    // Sideways component of the view direction: continuous whichever way the camera faces.
+    u.uSway.value = FORWARD.x * 1.6 + camera.position.x * 0.02
+    u.uAdvance.value = stage.view === 'forecast' ? (58 - camera.position.z) / 150 : 0
     stack.composer.render()
   }, 1)
   return null
@@ -232,8 +276,6 @@ interface LightSpec {
   position: [number, number, number]
   color: Rgb
   size: number
-  /** >= 0: sequenced strobe; -1: steady; <= -2: slow beacon. */
-  phase: number
   /** Forecast hour this light stands for; absent for ordinary lights. */
   hour?: number
 }
@@ -271,8 +313,8 @@ function riskColor(probability: number): Rgb {
 /** Approach, centreline, taxiway and distant terminal lights, laid out like a real airfield. */
 function airfieldLights(): LightSpec[] {
   const lights: LightSpec[] = []
-  const add = (x: number, y: number, z: number, color: Rgb, size: number, phase = -1) =>
-    lights.push({ position: [x, y, z], color, size, phase })
+  const add = (x: number, y: number, z: number, color: Rgb, size: number) =>
+    lights.push({ position: [x, y, z], color, size })
 
   for (let z = -3, i = 0; z >= -320; z -= 3, i++) {
     add(0, 0.05, z, z < -230 && i % 2 === 0 ? RED : COOL, 0.24)
@@ -287,7 +329,7 @@ function airfieldLights(): LightSpec[] {
       add(-x, 0.04, z, WHITE, 0.18)
     }
   }
-  // Approach lighting: centreline bars, a wide crossbar, red side rows and sequenced strobes.
+  // Approach lighting: centreline bars, a wide crossbar and red side rows. All steady.
   for (let z = 6; z <= 84; z += 6) {
     for (let x = -0.8; x <= 0.81; x += 0.4) add(x, 0.25 + z * 0.012, z, WHITE, 0.42)
     if (z <= 30) {
@@ -296,7 +338,6 @@ function airfieldLights(): LightSpec[] {
         add(-x, 0.25, z, RED, 0.4)
       }
     }
-    if (z >= 30) add(0, 0.4 + z * 0.012, z, COOL, 1.5, (84 - z) / 6)
   }
   for (let x = -4.4; x <= 4.41; x += 0.55) add(x, 0.55, 30, WHITE, 0.42)
   // PAPI: two white, two red means on the glide path.
@@ -321,9 +362,9 @@ function airfieldLights(): LightSpec[] {
   }
   // Tower and obstruction lights.
   add(TOWER[0], TOWER[1] - 2.5, TOWER[2], WHITE, 0.9)
-  add(TOWER[0], TOWER[1] + 1.2, TOWER[2], RED, 1.8, -2)
-  add(-70, 9, -210, RED, 1.6, -3)
-  add(120, 11, -260, RED, 1.6, -4)
+  add(TOWER[0], TOWER[1] + 1.2, TOWER[2], RED, 1.1)
+  add(-70, 9, -210, RED, 1)
+  add(120, 11, -260, RED, 1)
   return lights
 }
 
@@ -332,8 +373,8 @@ function hourLights(): LightSpec[] {
   const lights: LightSpec[] = []
   for (let hour = 0; hour < HOUR_COUNT; hour++) {
     const z = HOUR_START_Z - hour * HOUR_SPACING
-    lights.push({ position: [-2.75, 0.14, z], color: WHITE, size: 0.55, phase: -1, hour })
-    lights.push({ position: [2.75, 0.14, z], color: WHITE, size: 0.55, phase: -1, hour })
+    lights.push({ position: [-2.75, 0.14, z], color: WHITE, size: 0.55, hour })
+    lights.push({ position: [2.75, 0.14, z], color: WHITE, size: 0.55, hour })
   }
   return lights
 }
@@ -344,19 +385,16 @@ function lightGeometry(lights: LightSpec[]): THREE.BufferGeometry {
   const position = new Float32Array(n * 3)
   const color = new Float32Array(n * 3)
   const size = new Float32Array(n)
-  const phase = new Float32Array(n)
   const hour = new Float32Array(n)
   lights.forEach((light, i) => {
     position.set(light.position, i * 3)
     color.set(light.color, i * 3)
     size[i] = light.size
-    phase[i] = light.phase
     hour[i] = light.hour ?? -1
   })
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
   geometry.setAttribute('color', new THREE.BufferAttribute(color, 3))
   geometry.setAttribute('aSize', new THREE.BufferAttribute(size, 1))
-  geometry.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1))
   geometry.setAttribute('aHour', new THREE.BufferAttribute(hour, 1))
   return geometry
 }
@@ -414,199 +452,96 @@ function HourLights({ uniforms }: { uniforms: Uniforms }) {
   return <points geometry={geometry} material={material} frustumCulled={false} renderOrder={6} />
 }
 
-function FogBanks({ uniforms, count, octaves }: { uniforms: Uniforms; count: number; octaves: number }) {
-  const banks = useMemo(() => {
-    const random = seeded(21)
-    const fragmentShader = fogFragment(octaves)
-    return Array.from({ length: count }, (_, i) => {
-      const s = i / Math.max(1, count - 1)
-      const z = 58 - s * 290
-      const material = new THREE.ShaderMaterial({
-        vertexShader: fogVertex,
-        fragmentShader,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        uniforms: {
-          ...uniforms,
-          uSeed: { value: random() * 10 },
-          uSpeed: { value: (0.012 + random() * 0.022) * (i % 2 === 0 ? 1 : -1) },
-          uAlpha: { value: 0.5 + random() * 0.3 },
-        },
-      })
-      return { z, y: 2.6 + random() * 2.4, height: 10 + random() * 7, material }
-    })
-  }, [uniforms, count, octaves])
-  useEffect(() => () => banks.forEach((bank) => bank.material.dispose()), [banks])
-  return (
-    <>
-      {banks.map((bank, i) => (
-        <mesh key={i} position={[0, bank.y, bank.z]} material={bank.material} renderOrder={i + 10}>
-          <planeGeometry args={[190, bank.height]} />
-        </mesh>
-      ))}
-    </>
-  )
-}
-
-function Motes({ uniforms, count }: { uniforms: Uniforms; count: number }) {
-  const geometry = useMemo(() => {
-    const random = seeded(99)
-    const position = new Float32Array(count * 3)
-    const seed = new Float32Array(count)
-    for (let i = 0; i < count; i++) {
-      position[i * 3] = (random() - 0.5) * 60
-      position[i * 3 + 1] = random() * 9
-      position[i * 3 + 2] = 60 - random() * 260
-      seed[i] = random()
-    }
-    const buffer = new THREE.BufferGeometry()
-    buffer.setAttribute('position', new THREE.BufferAttribute(position, 3))
-    buffer.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1))
-    return buffer
-  }, [count])
-  useDispose(geometry)
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: motesVertex,
-        fragmentShader: motesFragment,
-        uniforms,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    [uniforms],
-  )
-  useDispose(material)
-  return <points geometry={geometry} material={material} frustumCulled={false} renderOrder={40} />
-}
-
-/** A cone of light with its tip at the origin, pointing along -Z. */
-function useBeam(uniforms: Uniforms, length: number, radius: number, color: string, power: number) {
-  const geometry = useMemo(() => {
-    const cone = new THREE.ConeGeometry(radius, length, 28, 1, true)
-    cone.translate(0, -length / 2, 0)
-    cone.rotateX(Math.PI / 2)
-    return cone
-  }, [length, radius])
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: beamVertex,
-        fragmentShader: beamFragment,
-        uniforms: {
-          ...uniforms,
-          uBeamColor: { value: new THREE.Color(color) },
-          uBeamPower: { value: power },
-        },
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-      }),
-    [uniforms, color, power],
-  )
-  useDispose(geometry)
-  useDispose(material)
-  return { geometry, material }
-}
-
-/** The airport beacon: a white and a green shaft sweeping round, visible only in fog. */
-function Beacon({ uniforms }: { uniforms: Uniforms }) {
-  const group = useRef<THREE.Group>(null)
-  const white = useBeam(uniforms, 110, 6, '#dfeaff', 0.1)
-  const green = useBeam(uniforms, 110, 6, '#9dffc4', 0.08)
-  useFrame(() => {
-    if (group.current) group.current.rotation.y = uniforms.uTime.value * 0.18
-  })
-  return (
-    <group ref={group} position={TOWER}>
-      <mesh geometry={white.geometry} material={white.material} rotation={[0.05, 0, 0]} renderOrder={30} />
-      <mesh
-        geometry={green.geometry}
-        material={green.material}
-        rotation={[0.05, Math.PI, 0]}
-        renderOrder={30}
-      />
-    </group>
-  )
-}
-
 /** Where the mouse is, -1..1 on each axis; shared by the camera and the aircraft. */
 const pointerState = { x: 0, y: 0 }
 
-function cabinLights(): LightSpec[] {
-  const lights: LightSpec[] = [
-    // Navigation lights: small and steady. Nothing on the aircraft strobes.
-    { position: [-3.38, 0.14, 0.72], color: [0.42, 0.05, 0.04], size: 0.07, phase: -1 },
-    { position: [3.38, 0.14, 0.72], color: [0.06, 0.4, 0.18], size: 0.07, phase: -1 },
-    { position: [0, 1.6, 3.4], color: [0.3, 0.33, 0.36], size: 0.06, phase: -1 },
-  ]
-  // A row of lit cabin windows down each side.
-  for (let z = -2.1; z <= 1.75; z += 0.17) {
-    // Dim: seen end-on the row overlaps itself and would add up to a bright blob.
-    lights.push({ position: [-0.373, 0.09, z], color: [0.09, 0.075, 0.05], size: 0.035, phase: -1 })
-    lights.push({ position: [0.373, 0.09, z], color: [0.09, 0.075, 0.05], size: 0.035, phase: -1 })
-  }
-  return lights
-}
+/** Navigation lights: small and steady. Nothing on the aircraft flashes. */
+const NAV_LIGHTS: LightSpec[] = [
+  { position: [-3.55, 0.75, 1.5], color: [0.5, 0.06, 0.05], size: 0.07 },
+  { position: [3.55, 0.75, 1.5], color: [0.06, 0.45, 0.2], size: 0.07 },
+  { position: [0, 0.3, 3.62], color: [0.3, 0.33, 0.38], size: 0.06 },
+]
+
+/** How far ahead of the camera the aircraft flies on the forecast screen. */
+const leadAhead = (s: number) => 16.5 + 6 * s
 
 /** Aircraft position and attitude for a view, given scroll progress and time. */
 function aircraftPose(view: SceneView, s: number, t: number) {
-  const bob = Math.sin(t * 0.6) * 0.12
+  const bob = Math.sin(t * 0.6) * 0.12 + Math.sin(t * 0.23 + 1.3) * 0.08
   if (view === 'forecast') {
     // Just ahead of the camera on the approach; it settles onto the centreline and touches
     // down as the page reaches the bottom.
     const flare = Math.max(0, 1 - s * 1.15)
-    return { x: 3.0 * flare, y: 0.86 + 3.5 * flare + bob * flare, z: 44.5 - 159 * s, pitch: 0.035 + 0.05 * (1 - flare), free: flare }
+    return { x: 3.2 * flare, y: 0.86 + 3.4 * flare + bob * flare, z: 58 - 150 * s - leadAhead(s), pitch: 0.035 + 0.05 * (1 - flare), free: flare }
   }
   if (view === 'replay') {
     // On final, coming towards the camera that looks back up the approach.
     return { x: -0.6, y: 5.2 - 2.6 * s + bob, z: 46 - 26 * s, pitch: 0.05, free: 1 }
   }
-  // Lined up on the runway, waiting.
-  return { x: 0, y: 0.86, z: -5, pitch: 0, free: 0 }
+  // Standing on the runway, well clear of the camera's path on these screens.
+  return { x: 0, y: 0.86, z: -36, pitch: 0, free: 0 }
+}
+
+const smooth = (edge0: number, edge1: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)))
+  return t * t * (3 - 2 * t)
 }
 
 /** The airliner: the one solid object in the scene, lit properly and always in view. */
 function Aircraft({ uniforms, still }: { uniforms: Uniforms; still: boolean }) {
   const plane = useMemo(() => buildAirliner(), [])
   useEffect(() => () => plane.dispose(), [plane])
-  const lights = useMemo(() => cabinLights(), [])
   const scroll = useRef(sceneTargets.scroll)
   const roll = useRef(0)
+  const cut = useRef(-1)
 
+  // Runs after the camera has moved this frame, so the aircraft can be placed relative to it.
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.1)
     const group = plane.group
-    scroll.current = damp(scroll.current, still ? 0 : sceneTargets.scroll, 3, dt)
-    const pose = aircraftPose(sceneTargets.view, scroll.current, uniforms.uTime.value)
+    const jump = cut.current !== stage.cut
+    cut.current = stage.cut
+    scroll.current = jump ? sceneTargets.scroll : damp(scroll.current, still ? 0 : sceneTargets.scroll, 3, dt)
+    const pose = aircraftPose(stage.view, scroll.current, uniforms.uTime.value)
     // On a tall, narrow screen there is no room to the side: keep the aircraft near the
     // centre and lower, under the headline.
     const portrait = state.size.width < state.size.height
-    const lambda = still ? 50 : 1.3
-    group.position.x = damp(group.position.x, portrait ? pose.x * 0.2 : pose.x, lambda, dt)
-    group.position.y = damp(group.position.y, portrait ? pose.y - 1.5 * pose.free : pose.y, lambda, dt)
-    group.position.z = damp(group.position.z, pose.z, 2.4, dt)
+    const x = portrait ? pose.x * 0.2 : pose.x
+    const y = portrait ? pose.y - 1.5 * pose.free : pose.y
+    const lambda = still || jump ? 1000 : 1.3
+    group.position.x = damp(group.position.x, x, lambda, dt)
+    group.position.y = damp(group.position.y, y, lambda, dt)
+    // On the forecast screen the aircraft keeps a fixed distance ahead of the camera itself.
+    // Easing the two separately lets one overtake the other on a fast scroll, and the white
+    // fuselage then sweeps through the lens.
+    group.position.z =
+      stage.view === 'forecast' ? state.camera.position.z - leadAhead(scroll.current) : damp(group.position.z, pose.z, jump ? 1000 : 2.4, dt)
     // It banks and yaws a little towards the pointer while airborne.
     const lean = still ? 0 : pointerState.x * pose.free
-    roll.current = damp(roll.current, -lean * 0.32, 2, dt)
+    // A little unsteadiness in roll, as in real air, on top of the lean.
+    const air = still ? 0 : (Math.sin(uniforms.uTime.value * 0.7) * 0.018 + Math.sin(uniforms.uTime.value * 1.9) * 0.006) * pose.free
+    roll.current = damp(roll.current, -lean * 0.3 + air, 2, dt)
+    if (!still) for (const fan of plane.fans) fan.rotation.z += dt * 9
     group.rotation.set(
       damp(group.rotation.x, pose.pitch - (still ? 0 : pointerState.y * 0.05 * pose.free), 2, dt),
       damp(group.rotation.y, -lean * 0.12, 2, dt),
       roll.current,
     )
+    // A last guard: should the camera ever come close, the aircraft shrinks away rather
+    // than fill the view.
+    const near = smooth(7, 13, group.position.distanceTo(state.camera.position))
+    group.scale.setScalar(1.3 * Math.max(near, 0.001))
+    group.visible = near > 0.01
   })
 
   return (
-    <primitive object={plane.group} position={[3.3, 5, 44.5]} scale={1.3}>
-      <LightPoints uniforms={uniforms} lights={lights} />
+    <primitive object={plane.group} position={[3.2, 4.3, 41.5]}>
+      <LightPoints uniforms={uniforms} lights={NAV_LIGHTS} />
     </primitive>
   )
 }
 
-/** Moonlight, a warm rim from the dawn ahead, and soft reflections for the painted metal. */
+/** Cool skylight, a warm rim from the dawn ahead, and soft reflections for the paint. */
 function Lighting() {
   const { gl, scene } = useThree()
   useEffect(() => {
@@ -614,7 +549,7 @@ function Lighting() {
     const room = new RoomEnvironment()
     const environment = pmrem.fromScene(room, 0.04).texture
     scene.environment = environment
-    scene.environmentIntensity = 0.35
+    scene.environmentIntensity = 0.4
     return () => {
       scene.environment = null
       environment.dispose()
@@ -624,17 +559,17 @@ function Lighting() {
   }, [gl, scene])
   return (
     <>
-      <hemisphereLight args={['#c3d2e2', '#2c3138', 0.9]} />
-      {/* Moonlight from above and behind the camera, so the side facing us is lit. */}
-      <directionalLight position={[-30, 50, 60]} intensity={1.15} color="#dbe7ff" />
-      {/* The dawn ahead catches the edges. */}
-      <directionalLight position={[10, 4, -80]} intensity={0.55} color="#ffc08e" />
+      <hemisphereLight args={['#a9b9ee', '#1c2140', 1.0]} />
+      {/* Skylight from above and behind the camera, so the side facing us is lit. */}
+      <directionalLight position={[-30, 50, 60]} intensity={0.95} color="#cdd8ff" />
+      {/* The dawn ahead warms the edges. */}
+      <directionalLight position={[14, 6, -80]} intensity={0.7} color="#ffb48a" />
     </>
   )
 }
 
 export interface SceneProps {
-  /** Fewer fog layers and particles on small or touch devices. */
+  /** Fewer fog layers on small or touch devices. */
   lite: boolean
   /** Freeze drift and camera motion (prefers-reduced-motion). */
   still: boolean
@@ -655,7 +590,7 @@ export default function Scene({ lite, still, paused, onReady, onLost }: ScenePro
       gl={{ antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: 52, near: 0.3, far: 900, position: start.position }}
       onCreated={({ gl }) => {
-        gl.setClearColor('#06080a')
+        gl.setClearColor('#050714')
         gl.domElement.addEventListener('webglcontextlost', onLost, { once: true })
         onReady()
       }}
@@ -667,11 +602,8 @@ export default function Scene({ lite, still, paused, onReady, onLost }: ScenePro
       <Ground uniforms={uniforms} />
       <LightPoints uniforms={uniforms} lights={lights} />
       <HourLights uniforms={uniforms} />
-      <Beacon uniforms={uniforms} />
       <Lighting />
       <Aircraft uniforms={uniforms} still={still} />
-      <FogBanks uniforms={uniforms} count={lite ? 7 : 12} octaves={lite ? 3 : 4} />
-      <Motes uniforms={uniforms} count={lite ? 260 : 700} />
       <Effects uniforms={uniforms} lite={lite} />
     </Canvas>
   )

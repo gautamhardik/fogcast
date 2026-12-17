@@ -9,22 +9,19 @@ export interface SceneTargets {
   /** 0 = clear night, 1 = dense fog. */
   fog: number
   view: SceneView
-  /** Short-lived extra fog that rolls through on screen changes. */
-  burst: number
   /** Page scroll progress, 0 at the top to 1 at the bottom; the camera flies with it. */
   scroll: number
   /** Hourly fog probabilities shown as the colour of the runway edge lights. */
   hours: number[] | null
   /** Bumped whenever `hours` changes so the scene knows to repaint the lights. */
   hoursVersion: number
-  /** Index of the hour being inspected in a chart, or -1. Its lights flash. */
+  /** Index of the hour being inspected in a chart, or -1. Its lights stand a little larger. */
   activeHour: number
 }
 
 export const sceneTargets: SceneTargets = {
   fog: 0.35,
   view: 'forecast',
-  burst: 0,
   scroll: 0,
   hours: null,
   hoursVersion: 0,
@@ -43,7 +40,6 @@ export function setSceneFog(probability: number): void {
 }
 
 export function setSceneView(view: SceneView): void {
-  if (sceneTargets.view !== view) sceneTargets.burst = 1
   sceneTargets.view = view
 }
 
