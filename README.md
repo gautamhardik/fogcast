@@ -16,6 +16,7 @@ travellers plan around them.
 | `ml/reports/` | Evaluation outputs committed for review |
 | `backend/` | Lambda handlers: scheduled forecast job, read API, trip agent; tests with mocked AWS |
 | `infra/` | SAM template for the service and the one-time bootstrap stack |
+| `frontend/` | Web app (React, TypeScript, Tailwind, three.js): timeline, trip check, assistant, replay |
 
 ## Deployment (AWS, ap-south-1)
 
@@ -46,6 +47,37 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
 | `GET /observations` | public | Observed visibility, last 48 h |
 | `GET /health` | public | 200 when a forecast is fresher than 90 min, else 503 |
 | `POST /agent` | Cognito JWT | Trip agent (20 questions per user per day) |
+
+## Web app (`frontend/`)
+
+A static single-page app with four screens: the 48 h fog timeline, a trip check that needs no
+sign-in, the trip assistant (Cognito sign-in) and a replay of past nights with the model's track
+record. The backdrop is a WebGL runway scene whose fog thickens with the forecast risk; it falls
+back to a CSS sky without WebGL and holds still under `prefers-reduced-motion`.
+
+```bash
+cd frontend
+npm ci
+npm run dev        # http://localhost:5173
+npm run lint && npm run typecheck && npm test
+npm run build      # static bundle in frontend/dist
+```
+
+Without configuration the app runs in **demo mode** on built-in sample data, shown by a "Demo
+data" badge. To use the deployed service, copy `frontend/.env.example` to `frontend/.env.local`
+and fill in the stack outputs:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_API_URL` | `ApiUrl` output (leave empty for demo mode) |
+| `VITE_USER_POOL_ID` | `UserPoolId` output |
+| `VITE_USER_POOL_CLIENT_ID` | `UserPoolClientId` output |
+| `VITE_AWS_REGION` | `ap-south-1` |
+
+The trip check uses the same rules as the trip agent (`frontend/src/lib/trip.ts` is a port of
+`backend/agent/logic.py`, with the same test cases). Replay nights are static files in
+`frontend/public/data/replay/`, listed in `index.json`; the track record is copied from
+`ml/reports/model_eval.json` at build time.
 
 ## Data sources
 
