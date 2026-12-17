@@ -40,6 +40,12 @@ DEFAULT_PARAMS: dict[str, float | int | str] = {
 }
 
 
+# Isotonic regression maps the few most confident raw scores to exactly 1.0, but in the top
+# decile fog was observed about 90% of the time on the test winters, so the model never claims
+# more than 95%.
+MAX_PROB = 0.95
+
+
 @dataclass
 class Calibrator:
     """Monotonic map from raw model probability to observed frequency (isotonic regression).
@@ -64,7 +70,8 @@ class Calibrator:
         return cls(x=[0.0, 1.0], y=[0.0, 1.0])
 
     def apply(self, prob: ArrayLike) -> np.ndarray:
-        return np.interp(np.asarray(prob, dtype=float), self.x, self.y)
+        calibrated = np.interp(np.asarray(prob, dtype=float), self.x, self.y)
+        return np.minimum(calibrated, MAX_PROB)
 
 
 @dataclass

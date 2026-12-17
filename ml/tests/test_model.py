@@ -67,3 +67,10 @@ def test_calibrator_is_monotonic_and_bounded() -> None:
     assert (np.diff(out) >= -1e-12).all()
     assert out.min() >= 0 and out.max() <= 1
     assert cal.apply(np.array([0.8]))[0] == pytest.approx(0.64, abs=0.08)
+
+
+def test_calibrated_probability_is_capped() -> None:
+    cal = fm.Calibrator(x=[0.0, 0.9, 1.0], y=[0.0, 0.9, 1.0])
+    out = cal.apply([0.0, 0.5, 0.97, 1.0])
+    assert out.max() == fm.MAX_PROB
+    assert out[1] == 0.5
