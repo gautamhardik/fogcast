@@ -2,7 +2,9 @@
 
 Usage:
     uv run python scripts/train.py ../data/processed ../data/raw/forecast ../data/models \
-        reports/model_eval.json
+        reports/model_eval.json [configs/params.json]
+
+The optional params file (written by scripts/tune.py) overrides the default hyperparameters.
 
 Two test evaluations are reported for the 2024-25 and 2025-26 winters:
 - "reanalysis": weather features from ERA5 (an upper bound on skill);
@@ -48,7 +50,16 @@ def evaluate(name: str, frame: pd.DataFrame, booster, clim: Climatology) -> dict
     return tables
 
 
-def main(processed_dir: str, forecast_dir: str, models_dir: str, report_path: str) -> None:
+def main(
+    processed_dir: str,
+    forecast_dir: str,
+    models_dir: str,
+    report_path: str,
+    params_path: str | None = None,
+) -> None:
+    overrides = json.loads(Path(params_path).read_text()) if params_path else {}
+    params = {**fm.DEFAULT_PARAMS, **overrides}
+    print(f"hyperparameters: {overrides or 'defaults'}")
     processed = Path(processed_dir)
     data = pd.read_parquet(processed / "dataset.parquet")
     hourly = pd.read_parquet(processed / "hourly_obs.parquet")
@@ -58,7 +69,7 @@ def main(processed_dir: str, forecast_dir: str, models_dir: str, report_path: st
     test_df = data[data["split"] == "test"]
     print(f"rows: train {len(train_df):,} · valid {len(valid_df):,} · test {len(test_df):,}")
 
-    booster = fm.train(train_df, valid_df)
+    booster = fm.train(train_df, valid_df, params=params)
     clim = Climatology().fit(train_df)
     print(f"best iteration: {booster.best_iteration}")
 
@@ -134,7 +145,7 @@ def main(processed_dir: str, forecast_dir: str, models_dir: str, report_path: st
     manifest = fm.Manifest(
         version=version,
         features=list(fm.FEATURES),
-        params=dict(fm.DEFAULT_PARAMS),
+        params=params,
         best_iteration=int(booster.best_iteration),
         train_seasons=SPLITS["train"],
         valid_seasons=SPLITS["valid"],
@@ -142,10 +153,15 @@ def main(processed_dir: str, forecast_dir: str, models_dir: str, report_path: st
         metrics=metrics,
     )
     out = fm.save(booster, manifest, Path(models_dir))
-    report = {"version": version, "best_iteration": int(booster.best_iteration), **metrics}
+    report = {
+        "version": version,
+        "params": params,
+        "best_iteration": int(booster.best_iteration),
+        **metrics,
+    }
     Path(report_path).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"\nsaved model to {out}")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])

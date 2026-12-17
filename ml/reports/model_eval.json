@@ -1,6 +1,22 @@
 {
-  "version": "v20261217-1809",
-  "best_iteration": 272,
+  "version": "v20261217-1847",
+  "params": {
+    "objective": "binary",
+    "metric": "binary_logloss",
+    "learning_rate": 0.06115253678345326,
+    "num_leaves": 168,
+    "min_data_in_leaf": 1969,
+    "feature_fraction": 0.5355708560997694,
+    "bagging_fraction": 0.5905331812590708,
+    "bagging_freq": 1,
+    "lambda_l2": 5.455894916731188,
+    "verbosity": -1,
+    "seed": 42,
+    "deterministic": true,
+    "force_row_wise": true,
+    "min_gain_to_split": 0.6180895183816374
+  },
+  "best_iteration": 107,
   "test_seasons": [
     "2024-25",
     "2025-26"
@@ -11,37 +27,37 @@
         "1-6h": {
           "n": 11420.0,
           "base_rate": 0.0823,
-          "pr_auc": 0.796,
-          "brier": 0.0337,
-          "brier_skill": 0.5534
+          "pr_auc": 0.7909,
+          "brier": 0.0349,
+          "brier_skill": 0.5375
         },
         "7-12h": {
           "n": 11396.0,
           "base_rate": 0.0825,
-          "pr_auc": 0.6338,
-          "brier": 0.047,
-          "brier_skill": 0.3785
+          "pr_auc": 0.6479,
+          "brier": 0.0469,
+          "brier_skill": 0.3807
         },
         "13-24h": {
           "n": 22720.0,
           "base_rate": 0.0827,
-          "pr_auc": 0.5818,
-          "brier": 0.052,
-          "brier_skill": 0.3147
+          "pr_auc": 0.5969,
+          "brier": 0.0512,
+          "brier_skill": 0.3257
         },
         "25-48h": {
           "n": 45152.0,
           "base_rate": 0.0833,
-          "pr_auc": 0.5244,
-          "brier": 0.0555,
-          "brier_skill": 0.2733
+          "pr_auc": 0.5363,
+          "brier": 0.0553,
+          "brier_skill": 0.2752
         },
         "1-48h": {
           "n": 90688.0,
           "base_rate": 0.0829,
-          "pr_auc": 0.5939,
-          "brier": 0.0508,
-          "brier_skill": 0.3319
+          "pr_auc": 0.6041,
+          "brier": 0.0507,
+          "brier_skill": 0.3338
         }
       },
       "climatology": {
@@ -124,37 +140,37 @@
         "1-6h": {
           "n": 11420.0,
           "base_rate": 0.0823,
-          "pr_auc": 0.7346,
-          "brier": 0.0376,
-          "brier_skill": 0.5019
+          "pr_auc": 0.7248,
+          "brier": 0.0377,
+          "brier_skill": 0.5006
         },
         "7-12h": {
           "n": 11396.0,
           "base_rate": 0.0825,
-          "pr_auc": 0.5434,
-          "brier": 0.0517,
-          "brier_skill": 0.3167
+          "pr_auc": 0.5631,
+          "brier": 0.0498,
+          "brier_skill": 0.3417
         },
         "13-24h": {
           "n": 22720.0,
           "base_rate": 0.0827,
-          "pr_auc": 0.4981,
-          "brier": 0.0554,
-          "brier_skill": 0.2695
+          "pr_auc": 0.5134,
+          "brier": 0.0534,
+          "brier_skill": 0.2966
         },
         "25-48h": {
           "n": 45152.0,
           "base_rate": 0.0833,
-          "pr_auc": 0.442,
-          "brier": 0.0606,
-          "brier_skill": 0.2066
+          "pr_auc": 0.448,
+          "brier": 0.0592,
+          "brier_skill": 0.224
         },
         "1-48h": {
           "n": 90688.0,
           "base_rate": 0.0829,
-          "pr_auc": 0.5099,
-          "brier": 0.0553,
-          "brier_skill": 0.273
+          "pr_auc": 0.5175,
+          "brier": 0.0539,
+          "brier_skill": 0.2915
         }
       },
       "climatology": {
@@ -235,37 +251,37 @@
         "1-6h": {
           "n": 11420.0,
           "base_rate": 0.0823,
-          "pr_auc": 0.7164,
-          "brier": 0.0393,
-          "brier_skill": 0.4793
+          "pr_auc": 0.7106,
+          "brier": 0.039,
+          "brier_skill": 0.484
         },
         "7-12h": {
           "n": 11396.0,
           "base_rate": 0.0825,
-          "pr_auc": 0.5246,
-          "brier": 0.0506,
-          "brier_skill": 0.3316
+          "pr_auc": 0.5539,
+          "brier": 0.0493,
+          "brier_skill": 0.3492
         },
         "13-24h": {
           "n": 22720.0,
           "base_rate": 0.0827,
-          "pr_auc": 0.4776,
-          "brier": 0.0527,
-          "brier_skill": 0.3051
+          "pr_auc": 0.5031,
+          "brier": 0.0516,
+          "brier_skill": 0.32
         },
         "25-48h": {
           "n": 45152.0,
           "base_rate": 0.0833,
-          "pr_auc": 0.4233,
-          "brier": 0.0572,
-          "brier_skill": 0.2512
+          "pr_auc": 0.4359,
+          "brier": 0.0569,
+          "brier_skill": 0.255
         },
         "1-48h": {
           "n": 90688.0,
           "base_rate": 0.0829,
-          "pr_auc": 0.4883,
-          "brier": 0.053,
-          "brier_skill": 0.3033
+          "pr_auc": 0.5042,
+          "brier": 0.0523,
+          "brier_skill": 0.3117
         }
       }
     }
@@ -281,160 +297,160 @@
   "alert_quality_calibrated_forecast_13_24h": [
     {
       "threshold": 0.2,
-      "pod": 0.7745,
-      "far": 0.596,
-      "csi": 0.3615
+      "pod": 0.775,
+      "far": 0.5995,
+      "csi": 0.3588
     },
     {
       "threshold": 0.3,
-      "pod": 0.6202,
-      "far": 0.5243,
-      "csi": 0.3684
+      "pod": 0.6372,
+      "far": 0.5104,
+      "csi": 0.3829
     },
     {
       "threshold": 0.4,
-      "pod": 0.5223,
-      "far": 0.459,
-      "csi": 0.362
+      "pod": 0.5218,
+      "far": 0.4442,
+      "csi": 0.3682
     },
     {
       "threshold": 0.5,
-      "pod": 0.4367,
-      "far": 0.4357,
-      "csi": 0.3266
+      "pod": 0.383,
+      "far": 0.4084,
+      "csi": 0.3029
     }
   ],
   "reliability_forecast_raw": {
     "(-0.001, 0.1]": {
-      "n": 73119,
-      "mean_prob": 0.0124,
-      "observed": 0.0189
+      "n": 71413,
+      "mean_prob": 0.0142,
+      "observed": 0.0163
     },
     "(0.1, 0.2]": {
-      "n": 4476,
-      "mean_prob": 0.145,
-      "observed": 0.1575
+      "n": 5556,
+      "mean_prob": 0.1438,
+      "observed": 0.1483
     },
     "(0.2, 0.3]": {
-      "n": 2750,
-      "mean_prob": 0.2457,
-      "observed": 0.236
+      "n": 3106,
+      "mean_prob": 0.2477,
+      "observed": 0.2138
     },
     "(0.3, 0.4]": {
-      "n": 1982,
-      "mean_prob": 0.3493,
-      "observed": 0.2659
+      "n": 2284,
+      "mean_prob": 0.3475,
+      "observed": 0.2728
     },
     "(0.4, 0.5]": {
-      "n": 1638,
-      "mean_prob": 0.448,
-      "observed": 0.3321
+      "n": 1864,
+      "mean_prob": 0.449,
+      "observed": 0.3353
     },
     "(0.5, 0.6]": {
-      "n": 1538,
-      "mean_prob": 0.5497,
-      "observed": 0.4506
+      "n": 1694,
+      "mean_prob": 0.5489,
+      "observed": 0.4398
     },
     "(0.6, 0.7]": {
-      "n": 1480,
-      "mean_prob": 0.6512,
-      "observed": 0.5243
+      "n": 1629,
+      "mean_prob": 0.6503,
+      "observed": 0.5292
     },
     "(0.7, 0.8]": {
-      "n": 1454,
-      "mean_prob": 0.7507,
-      "observed": 0.5695
+      "n": 1674,
+      "mean_prob": 0.7486,
+      "observed": 0.601
     },
     "(0.8, 0.9]": {
-      "n": 1552,
-      "mean_prob": 0.8498,
-      "observed": 0.6037
+      "n": 1246,
+      "mean_prob": 0.8444,
+      "observed": 0.6669
     },
     "(0.9, 1.0]": {
-      "n": 699,
-      "mean_prob": 0.9283,
-      "observed": 0.6881
+      "n": 222,
+      "mean_prob": 0.9209,
+      "observed": 0.7793
     }
   },
   "reliability_forecast_calibrated": {
     "(-0.001, 0.1]": {
-      "n": 70084,
-      "mean_prob": 0.0139,
-      "observed": 0.0157
+      "n": 70040,
+      "mean_prob": 0.0137,
+      "observed": 0.0151
     },
     "(0.1, 0.2]": {
-      "n": 6868,
-      "mean_prob": 0.1379,
-      "observed": 0.1249
+      "n": 6877,
+      "mean_prob": 0.1386,
+      "observed": 0.1367
     },
     "(0.2, 0.3]": {
-      "n": 4490,
-      "mean_prob": 0.226,
-      "observed": 0.2492
+      "n": 4858,
+      "mean_prob": 0.2381,
+      "observed": 0.2281
     },
     "(0.3, 0.4]": {
-      "n": 2660,
-      "mean_prob": 0.3356,
-      "observed": 0.2947
+      "n": 2648,
+      "mean_prob": 0.3324,
+      "observed": 0.3323
     },
     "(0.4, 0.5]": {
-      "n": 1369,
-      "mean_prob": 0.4389,
-      "observed": 0.4704
+      "n": 1941,
+      "mean_prob": 0.4563,
+      "observed": 0.4688
     },
     "(0.5, 0.6]": {
-      "n": 4324,
-      "mean_prob": 0.557,
-      "observed": 0.5673
+      "n": 1900,
+      "mean_prob": 0.5519,
+      "observed": 0.5405
     },
     "(0.6, 0.7]": {
-      "n": 360,
-      "mean_prob": 0.66,
-      "observed": 0.6389
+      "n": 1908,
+      "mean_prob": 0.6369,
+      "observed": 0.6384
     },
     "(0.7, 0.8]": {
-      "n": 364,
-      "mean_prob": 0.7485,
-      "observed": 0.6209
+      "n": 447,
+      "mean_prob": 0.7203,
+      "observed": 0.7405
     },
     "(0.8, 0.9]": {
-      "n": 131,
-      "mean_prob": 0.8142,
-      "observed": 0.5649
+      "n": 28,
+      "mean_prob": 0.8205,
+      "observed": 0.6071
     },
     "(0.9, 1.0]": {
-      "n": 38,
-      "mean_prob": 0.9868,
-      "observed": 0.9211
+      "n": 41,
+      "mean_prob": 0.9889,
+      "observed": 0.6829
     }
   },
   "feature_importance_gain": {
-    "wx_spread": 0.2305,
-    "day_of_season": 0.1282,
-    "wx_rh": 0.1268,
-    "target_hour_ist_sin": 0.0659,
-    "wx_temp": 0.0591,
-    "min_vis_log_24h": 0.0572,
-    "wx_pressure": 0.0537,
-    "vis_now_log": 0.0501,
-    "wx_wind": 0.0411,
-    "low_vis_hours_24h": 0.0359,
-    "wx_cloud": 0.0321,
-    "wx_d_temp_3h": 0.0304,
-    "target_hour_ist_cos": 0.0156,
-    "lead_h": 0.0151,
-    "wx_swrad": 0.0149,
-    "rh_now": 0.0091,
-    "wx_precip": 0.0085,
-    "wind_dir_sin": 0.0049,
-    "d_spread_3h": 0.0047,
-    "d_temp_6h": 0.0044,
-    "d_spread_6h": 0.0035,
-    "spread_now": 0.0027,
-    "d_vis_log_3h": 0.0021,
-    "wind_dir_cos": 0.0015,
-    "wind_now": 0.0012,
-    "fog_code_now": 0.0008,
+    "wx_spread": 0.2214,
+    "wx_rh": 0.1099,
+    "day_of_season": 0.09,
+    "target_hour_ist_sin": 0.0808,
+    "vis_now_log": 0.0671,
+    "wx_temp": 0.0657,
+    "min_vis_log_24h": 0.0606,
+    "low_vis_hours_24h": 0.0591,
+    "wx_d_temp_3h": 0.0363,
+    "wx_swrad": 0.0308,
+    "wx_pressure": 0.0304,
+    "wx_wind": 0.0275,
+    "wx_cloud": 0.0229,
+    "target_hour_ist_cos": 0.0204,
+    "lead_h": 0.0153,
+    "rh_now": 0.0105,
+    "wx_precip": 0.009,
+    "wind_dir_sin": 0.0064,
+    "d_spread_3h": 0.0061,
+    "spread_now": 0.0061,
+    "d_spread_6h": 0.006,
+    "d_temp_6h": 0.0055,
+    "fog_code_now": 0.0041,
+    "wind_now": 0.003,
+    "d_vis_log_3h": 0.0026,
+    "wind_dir_cos": 0.0025,
     "obs_missing": 0.0
   }
 }
