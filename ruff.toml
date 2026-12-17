@@ -6,5 +6,5 @@ target-version = "py313"
 select = ["E", "F", "I", "B", "UP", "SIM", "N"]
 
 [lint.isort]
-known-first-party = ["fogcast"]
+known-first-party = ["fogcast", "logic", "trip_agent"]
 known-third-party = ["conftest"]
