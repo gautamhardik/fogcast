@@ -2,7 +2,8 @@
 
 For each night, every forecast issued (every 3 h) from 24 h before the night until its morning
 is rebuilt from what was known then: observations up to the issue time and the weather forecast
-archived ~1-2 days earlier (Open-Meteo previous runs). The model never trained on these winters.
+archived ~1-2 days earlier (Open-Meteo previous runs). The model never trained on these winters'
+fog observations (it saw only their weather-forecast errors, see fogcast.augment).
 Calibration is cross-fitted: a night in one test winter uses the calibrator fitted on the other.
 
 Usage:
@@ -102,13 +103,14 @@ def main(model_dir: str, data_dir: str, out_dir: str, *nights: str) -> None:
             "model_version": manifest["version"],
             "note": (
                 "Rebuilt from data available at each issue time; weather inputs are forecasts "
-                "archived 1-2 days earlier; the model never trained on this winter."
+                "archived 1-2 days earlier; the model never trained on this winter's fog "
+                "observations."
             ),
             "issues": issues,
             "observations": observations,
         }
         path = out / f"{night}.json"
-        path.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+        path.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8", newline="\n")
         low_h = int(np.nansum(obs["low_vis"].to_numpy(dtype=float)))
         print(f"{night}: {len(issues)} issues, {len(observations)} observed hours, {low_h} low-vis")
         written.append(night)
@@ -116,7 +118,9 @@ def main(model_dir: str, data_dir: str, out_dir: str, *nights: str) -> None:
     index = out / "index.json"
     known = json.loads(index.read_text())["nights"] if index.exists() else []
     nights_all = sorted(set(known) | set(written))
-    index.write_text(json.dumps({"nights": nights_all}, indent=2) + "\n", encoding="utf-8")
+    index.write_text(
+        json.dumps({"nights": nights_all}, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 if __name__ == "__main__":
