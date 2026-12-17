@@ -10,7 +10,7 @@ import { replayHours, scoreIssue } from '../lib/replay'
 import { BAND_COLOR, fmtPercent, riskBand } from '../lib/risk'
 import { fmtIst, fmtIstDay } from '../lib/time'
 import type { ReplayNight } from '../lib/types'
-import { setSceneFog } from '../scene/store'
+import { setSceneFog, setSceneHours } from '../scene/store'
 
 const SAMPLE = 'sample'
 
@@ -96,6 +96,9 @@ function Replay() {
   useEffect(() => {
     if (score?.peak) setSceneFog(score.peak.probability)
   }, [score])
+  useEffect(() => {
+    if (hours.length) setSceneHours(hours.map((h) => h.probability))
+  }, [hours])
 
   if (error && !night) return <ErrorNote message={error} />
   const firstObserved = observed[0]
@@ -410,7 +413,7 @@ function TrackRecord() {
 
 export default function ReplayScreen() {
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <Replay />
       <TrackRecord />
     </div>

@@ -31,6 +31,8 @@
   --animate-drift-slow: drift 64s linear infinite reverse;
   --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
   --animate-shimmer: shimmer 2.2s linear infinite;
+  --animate-ticker: ticker 60s linear infinite;
+  --animate-bob: bob 2.2s ease-in-out infinite;
 
   @keyframes drift {
     from {
@@ -49,6 +51,20 @@
     50% {
       opacity: 1;
       transform: scale(1.35);
+    }
+  }
+  @keyframes ticker {
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+  @keyframes bob {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(7px);
     }
   }
   @keyframes shimmer {
@@ -111,6 +127,35 @@
       0 30px 60px -30px rgb(0 0 0 / 0.65);
     backdrop-filter: blur(22px) saturate(1.4);
     -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  }
+  /* A light that travels round the edge of a panel while the pointer is over it. */
+  .glass::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(
+      from var(--edge-angle),
+      transparent 0 62%,
+      rgb(139 216 255 / 0.95) 78%,
+      rgb(255 255 255 / 0.9) 82%,
+      transparent 96%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    opacity: 0;
+    transition: opacity 0.6s;
+    animation: edge-spin 4.5s linear infinite;
+    pointer-events: none;
+  }
+  .glass:hover::before {
+    opacity: 1;
   }
   .glass-soft {
     background: rgb(255 255 255 / 0.045);
@@ -192,6 +237,45 @@
       0 0 0 5px rgb(139 216 255 / 0.22),
       0 0 22px rgb(139 216 255 / 0.9);
   }
+}
+
+@property --edge-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes edge-spin {
+  to {
+    --edge-angle: 360deg;
+  }
+}
+
+.ticker {
+  animation: var(--animate-ticker);
+}
+.ticker-mask {
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.ticker-mask:hover .ticker {
+  animation-play-state: paused;
+}
+
+/* The bank of fog that crosses the screen between pages. */
+.fog-wipe {
+  background:
+    radial-gradient(60% 80% at 50% 50%, rgb(214 226 240 / 0.95), rgb(170 188 210 / 0.7) 45%, transparent 72%),
+    radial-gradient(40% 60% at 30% 30%, rgb(230 238 248 / 0.8), transparent 70%),
+    radial-gradient(45% 60% at 70% 75%, rgb(200 214 232 / 0.8), transparent 70%);
+  filter: blur(40px);
+}
+
+/* Big figures: a soft vertical fade in the band colour. */
+.figure {
+  background: linear-gradient(180deg, #fff 0%, var(--figure, #fff) 55%, color-mix(in srgb, var(--figure, #fff) 55%, transparent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 40px color-mix(in srgb, var(--figure, #fff) 55%, transparent));
 }
 
 /* CSS fog shown before the 3D scene is ready, and instead of it without WebGL. */

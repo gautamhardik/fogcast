@@ -7,7 +7,7 @@ import { curveMonotoneX } from '@visx/curve'
 import { scaleLinear, scaleTime } from '@visx/scale'
 import { AreaClosed, LinePath } from '@visx/shape'
 import { motion, useReducedMotion } from 'motion/react'
-import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useElementWidth } from '../../hooks/useElementWidth'
 import { BAND_COLOR, BAND_LABEL, fmtPercent, HIGH_MIN, LOW_MAX, riskBand } from '../../lib/risk'
 import { fmtIst, fmtIstClock, fmtIstDay, fromIst, HOUR_MS, istParts } from '../../lib/time'
@@ -31,6 +31,8 @@ export interface RiskChartProps {
   showPeak?: boolean
   /** Draw the line in when it first appears. */
   animateIn?: boolean
+  /** Called with the index of the hour being inspected, or null when none is. */
+  onActiveChange?: (index: number | null) => void
 }
 
 const MARGIN = { top: 40, right: 16, bottom: 36, left: 40 }
@@ -57,9 +59,13 @@ export function RiskChart({
   marker,
   showPeak = true,
   animateIn = true,
+  onActiveChange,
 }: RiskChartProps) {
   const [ref, width] = useElementWidth<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
+  useEffect(() => {
+    onActiveChange?.(active)
+  }, [active, onActiveChange])
   const reduced = useReducedMotion() ?? false
   const uid = useId().replace(/:/g, '')
 

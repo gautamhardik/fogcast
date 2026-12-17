@@ -10,7 +10,7 @@ import { BAND_ADVICE, BAND_COLOR, fmtPercent } from '../lib/risk'
 import { downloadTextFile, icsEvent, shareLinks } from '../lib/share'
 import { fmtDuration, fmtIst, fmtIstClock, fmtIstDay, HOUR_MS, istInputValue, parseIst } from '../lib/time'
 import { assess, leaveBy, saferWindows, type Direction, type HourRisk } from '../lib/trip'
-import { setSceneFog } from '../scene/store'
+import { setSceneFog, setSceneHours } from '../scene/store'
 
 type Scope = 'domestic' | 'international'
 
@@ -84,6 +84,9 @@ export function TripScreen() {
   useEffect(() => {
     if (covered) setSceneFog(covered.peakProbability)
   }, [covered])
+  useEffect(() => {
+    setSceneHours(hours.map((h) => h.probability))
+  }, [hours])
 
   if (loading && !forecast) return <div className="skeleton h-96 rounded-3xl" aria-busy="true" />
   if (!forecast || hours.length === 0) {

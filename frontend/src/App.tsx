@@ -1,8 +1,10 @@
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react'
 import { lazy, Suspense, useEffect } from 'react'
+import { CursorGlow, FogWipe } from './components/effects'
 import { Intro } from './components/Intro'
 import { Shell } from './components/Shell'
 import { useHashRoute, type Route } from './hooks/useHashRoute'
+import { useSmoothScroll } from './hooks/useSmoothScroll'
 import { ForecastProvider } from './lib/forecastStore'
 import { Backdrop } from './scene/Backdrop'
 import { setSceneView } from './scene/store'
@@ -35,22 +37,24 @@ export default function App() {
   useEffect(() => {
     setSceneView(route)
     document.title = TITLES[route]
-    window.scrollTo({ top: 0 })
   }, [route])
+  useSmoothScroll(route)
 
   return (
     <MotionConfig reducedMotion="user">
       <Backdrop />
       <Intro />
+      <FogWipe route={route} />
+      <CursorGlow />
       <ForecastProvider>
         <Shell route={route}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={route}
-              initial={reduced ? false : { opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduced ? undefined : { opacity: 0, y: -24, scale: 0.985 }}
-              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              initial={reduced ? false : { opacity: 0, y: 40, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduced ? undefined : { opacity: 0, scale: 1.03 }}
+              transition={{ duration: 0.45, ease: [0.19, 1, 0.22, 1] }}
             >
               <Suspense fallback={<div className="skeleton h-72" aria-busy="true" />}>
                 <Screen route={route} />

@@ -1,15 +1,16 @@
-import { motion, useReducedMotion, type Variants } from 'motion/react'
+import { motion, useReducedMotion, useScroll, useTransform, type Variants } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
 import { VisibilityChart } from '../components/charts/VisibilityChart'
 import { AlertIcon, ArrowIcon, ClockIcon, TableIcon } from '../components/icons'
+import { HourTicker, Reveal } from '../components/kinetic'
 import { AnimatedNumber, Badge, Card, ErrorNote, linkButtonClass, RiskPill } from '../components/ui'
 import { useNow } from '../hooks/useNow'
 import { forecastAgeMinutes, STALE_AFTER_MIN, useForecast } from '../lib/forecastStore'
 import { BAND_ADVICE, BAND_COLOR, BAND_LABEL, fmtPercent, LOW_VIS_M, riskBand } from '../lib/risk'
 import { fmtAge, fmtIst, fmtIstClock, fmtIstDay, relativeIstDay } from '../lib/time'
 import { saferWindows, type HourRisk } from '../lib/trip'
-import { setSceneFog } from '../scene/store'
+import { setSceneActiveHour, setSceneFog, setSceneHours } from '../scene/store'
 
 function headline(peak: HourRisk, now: Date): string {
   const band = riskBand(peak.probability)
@@ -46,6 +47,16 @@ export function ForecastScreen() {
   useEffect(() => {
     if (peak) setSceneFog(peak.probability)
   }, [peak])
+  useEffect(() => {
+    setSceneHours(hours.map((h) => h.probability))
+    return () => setSceneActiveHour(null)
+  }, [hours])
+
+  // The hero recedes into the fog as the flight down the runway begins.
+  const { scrollY } = useScroll()
+  const heroOpacity = useTransform(scrollY, [0, 520], [1, 0])
+  const heroY = useTransform(scrollY, [0, 520], [0, -90])
+  const heroScale = useTransform(scrollY, [0, 520], [1, 0.94])
 
   const points = useMemo(
     () =>
@@ -73,32 +84,43 @@ export function ForecastScreen() {
   const latest = points[points.length - 1]
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {error && <ErrorNote message={`Showing the last forecast received. ${error}`} onRetry={reload} />}
 
       {/* The hero sits directly on the scene: the runway and its fog are the illustration. */}
       <motion.section
         aria-labelledby="forecast-heading"
-        className="relative flex min-h-[calc(100svh-13rem)] flex-col justify-between gap-10 pb-6 pt-4 md:min-h-[calc(100svh-9rem)]"
-        initial={reduced ? false : 'hidden'}
-        animate="show"
-        variants={{ show: { transition: { staggerChildren: 0.12, delayChildren: 0.15 } } }}
+        className="relative flex min-h-[calc(100svh-11rem)] min-w-0 flex-col justify-between gap-8 pb-4 pt-2 md:min-h-[calc(100svh-7rem)]"
+        style={reduced ? undefined : { opacity: heroOpacity, y: heroY, scale: heroScale }}
       >
-        <div className="max-w-3xl [text-shadow:0_2px_30px_rgb(3_7_14/0.85)]">
-          <motion.p variants={rise} className="eyebrow">
+        <div className="max-w-5xl [text-shadow:0_2px_40px_rgb(3_7_14/0.9)]">
+          <motion.p variants={rise} initial={reduced ? false : 'hidden'} animate="show" className="eyebrow flex items-center gap-3">
+            <span className="h-px w-10 bg-mist-300/60" />
             Next 48 hours · Delhi airport
           </motion.p>
-          <motion.h1
+          <Reveal
+            as="h1"
             id="forecast-heading"
+            text={headline(peak, now)}
+            delay={0.25}
+            className="display mt-4 block text-[2.9rem] leading-[0.98] [filter:drop-shadow(0_4px_30px_rgb(3_7_14/0.85))] [text-shadow:none] sm:text-7xl lg:text-[6.5rem]"
+          />
+          <motion.p
             variants={rise}
-            className="display mt-3 text-[2.6rem] leading-[1.02] text-balance sm:text-7xl"
+            initial={reduced ? false : 'hidden'}
+            animate="show"
+            transition={{ delay: 0.9 }}
+            className="mt-6 max-w-xl text-lg text-mist-100 sm:text-xl"
           >
-            {headline(peak, now)}
-          </motion.h1>
-          <motion.p variants={rise} className="mt-4 max-w-xl text-lg text-mist-100">
             {BAND_ADVICE[band]}
           </motion.p>
-          <motion.div variants={rise} className="mt-6 flex flex-wrap items-center gap-2">
+          <motion.div
+            variants={rise}
+            initial={reduced ? false : 'hidden'}
+            animate="show"
+            transition={{ delay: 1.05 }}
+            className="mt-6 flex flex-wrap items-center gap-2"
+          >
             <RiskPill band={band} />
             <Badge>
               <ClockIcon width={14} height={14} />
@@ -119,30 +141,57 @@ export function ForecastScreen() {
           </motion.div>
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <motion.div variants={rise}>
-            <p className="eyebrow">Peak risk</p>
-            <p
-              className="display text-[6.5rem] leading-[0.9] sm:text-[10rem]"
-              style={{ color: BAND_COLOR[band], textShadow: `0 0 80px ${BAND_COLOR[band]}80` }}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <motion.div
+              initial={reduced ? false : { opacity: 0, scale: 0.7, filter: 'blur(30px)' }}
+              animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+              transition={{ duration: 1.6, delay: 0.7, ease: [0.19, 1, 0.22, 1] }}
+              style={{ transformOrigin: 'left bottom' }}
             >
-              <AnimatedNumber value={peak.probability * 100} />
-              <span className="text-[0.4em]">%</span>
-            </p>
-            <p className="mt-2 text-mist-100 [text-shadow:0_2px_20px_rgb(3_7_14/0.9)]">
-              {fmtIst(peak.time)}
-            </p>
-          </motion.div>
-          <motion.a
-            variants={rise}
-            href="#timeline-heading"
-            className="glass hidden items-center gap-3 rounded-full py-2 pl-5 pr-2 text-sm font-semibold text-mist-100 sm:inline-flex"
+              <p className="eyebrow">Peak risk · {fmtIst(peak.time)}</p>
+              <p
+                className="display figure text-[7.5rem] leading-[0.85] sm:text-[13rem] lg:text-[16rem]"
+                style={{ '--figure': BAND_COLOR[band] } as React.CSSProperties}
+              >
+                <AnimatedNumber value={peak.probability * 100} />
+                <span className="text-[0.36em]">%</span>
+              </p>
+            </motion.div>
+            <motion.div
+              variants={rise}
+              initial={reduced ? false : 'hidden'}
+              animate="show"
+              transition={{ delay: 1.5 }}
+              className="max-w-[17rem] pb-3 text-sm text-mist-200 [text-shadow:0_2px_20px_rgb(3_7_14/0.9)]"
+            >
+              <p>
+                Each pair of runway lights is one hour ahead, coloured by its fog risk. Scroll to
+                fly the approach.
+              </p>
+              <ul className="mt-3 flex gap-4 text-xs font-semibold">
+                {(['low', 'moderate', 'high'] as const).map((key) => (
+                  <li key={key} className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ background: BAND_COLOR[key], boxShadow: `0 0 10px ${BAND_COLOR[key]}` }} />
+                    {BAND_LABEL[key]}
+                  </li>
+                ))}
+              </ul>
+              <a href="#timeline-heading" className="mt-4 inline-flex items-center gap-2 font-semibold text-mist-50">
+                <span className="grid h-9 w-9 animate-bob place-items-center rounded-full border border-white/30">
+                  <ArrowIcon width={16} height={16} className="rotate-90" />
+                </span>
+                Hour by hour
+              </a>
+            </motion.div>
+          </div>
+          <motion.div
+            initial={reduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 1.7, duration: 1.2 }}
           >
-            Hour by hour
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-mist-50 text-night-950">
-              <ArrowIcon width={16} height={16} className="rotate-90" />
-            </span>
-          </motion.a>
+            <HourTicker hours={hours} className="mt-6" />
+          </motion.div>
         </div>
       </motion.section>
 
@@ -162,7 +211,7 @@ export function ForecastScreen() {
           </button>
         </div>
         <div className="mt-4">
-          <RiskChart hours={hours} label="Fog risk for the next 48 hours" height={320} marker={{ time: now, label: 'NOW' }} />
+          <RiskChart hours={hours} label="Fog risk for the next 48 hours" height={320} marker={{ time: now, label: 'NOW' }} onActiveChange={setSceneActiveHour} />
         </div>
         {showTable && (
           <div id="forecast-table" className="mt-4 max-h-80 overflow-auto rounded-2xl border border-white/10">

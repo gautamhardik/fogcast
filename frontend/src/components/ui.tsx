@@ -57,10 +57,11 @@ export function Card({ children, className, tilt = false, index = 0, ...rest }: 
     <motion.section
       // No filter here: a filter on a card or its ancestors would stop backdrop-filter from
       // seeing the scene behind it.
-      initial={reduced ? false : { opacity: 0, y: 36, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.8, delay: 0.08 + index * 0.09, ease: [0.22, 1, 0.36, 1] }}
-      style={{ rotateX, rotateY, transformPerspective: 1100 }}
+      initial={reduced ? false : { opacity: 0, y: 70, scale: 0.94, rotateX: 9 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+      viewport={{ once: true, margin: '0px 0px -8% 0px' }}
+      transition={{ duration: 1.1, delay: Math.min(index, 3) * 0.08, ease: [0.19, 1, 0.22, 1] }}
+      style={interactive ? { rotateX, rotateY, transformPerspective: 1100 } : { transformPerspective: 1100 }}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
       className={cx('glass group/card min-w-0 rounded-3xl p-5 sm:p-7', className)}
