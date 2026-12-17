@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react'
 import { lazy, Suspense, useEffect } from 'react'
-import { CursorGlow, FogWipe } from './components/effects'
+import { Curtain, CursorGlow, Hud } from './components/effects'
 import { Intro } from './components/Intro'
 import { Shell } from './components/Shell'
 import { useHashRoute, type Route } from './hooks/useHashRoute'
@@ -15,6 +15,9 @@ import { TripScreen } from './screens/TripScreen'
 // load on demand.
 const AssistantScreen = lazy(() => import('./screens/AssistantScreen'))
 const ReplayScreen = lazy(() => import('./screens/ReplayScreen'))
+
+/** Seconds after a route change at which the curtain fully covers the screen. */
+const CURTAIN_COVER_S = 0.55
 
 const TITLES: Record<Route, string> = {
   forecast: 'Fogcast · Delhi fog risk, 48 hours ahead',
@@ -44,17 +47,19 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <Backdrop />
       <Intro />
-      <FogWipe route={route} />
+      <Hud />
+      <Curtain route={route} />
       <CursorGlow />
       <ForecastProvider>
         <Shell route={route}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={route}
-              initial={reduced ? false : { opacity: 0, y: 40, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={reduced ? undefined : { opacity: 0, scale: 1.03 }}
-              transition={{ duration: 0.45, ease: [0.19, 1, 0.22, 1] }}
+              // The old screen holds until the curtain covers it; the new one is already in
+              // place when the curtain lifts.
+              initial={reduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: 0.01 } }}
+              exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.01, delay: CURTAIN_COVER_S } }}
             >
               <Suspense fallback={<div className="skeleton h-72" aria-busy="true" />}>
                 <Screen route={route} />

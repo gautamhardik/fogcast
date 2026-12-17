@@ -75,7 +75,7 @@ export function Intro() {
               </div>
               <div className="mx-auto mt-5 h-px w-56 overflow-hidden bg-white/15">
                 <motion.div
-                  className="h-full bg-runway shadow-[0_0_14px_rgb(139_216_255)]"
+                  className="h-full bg-runway shadow-[0_0_14px_rgb(255_90_31)]"
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   style={{ transformOrigin: 'left' }}

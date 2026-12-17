@@ -104,7 +104,7 @@ function Replay() {
   const firstObserved = observed[0]
   const lastObserved = observed[observed.length - 1]
   if (!night || !score || !firstObserved || !lastObserved || observed.length < 2) {
-    return <div className="skeleton h-96 rounded-3xl" aria-busy="true" />
+    return <div className="skeleton h-96 rounded-2xl" aria-busy="true" />
   }
 
   const issue = night.issues[index]
@@ -204,7 +204,7 @@ function Replay() {
             setPlaying((value) => !value)
           }}
           aria-label={playing ? 'Pause replay' : 'Play replay'}
-          className="!h-12 !w-12 shrink-0 !rounded-full !px-0"
+          className="!h-12 !w-12 shrink-0 !rounded-xl !px-0"
         >
           {playing ? <PauseIcon /> : <PlayIcon />}
         </Button>
@@ -258,7 +258,7 @@ const LEAD_LABEL: Record<string, string> = {
 }
 
 const METHODS = [
-  { key: 'model', label: 'Fogcast', color: '#8bd8ff' },
+  { key: 'model', label: 'Fogcast', color: '#ff5a1f' },
   { key: 'climatology', label: 'Typical for the date and hour', color: '#8399b2' },
   { key: 'persistence', label: 'Assume it stays as it is now', color: '#4d6480' },
 ] as const
@@ -288,7 +288,7 @@ function TrackRecord() {
         <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-sm text-mist-200">
           {METHODS.map((method) => (
             <li key={method.key} className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: method.color }} />
+              <span className="h-2.5 w-2.5 rounded-xl" style={{ background: method.color }} />
               {method.label}
             </li>
           ))}
@@ -302,10 +302,10 @@ function TrackRecord() {
                   const value = lead.prAuc[method.key]
                   return (
                     <div key={method.key} className="flex items-center gap-3">
-                      <div className="h-3 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+                      <div className="h-3 flex-1 overflow-hidden rounded-xl bg-white/[0.07]">
                         <motion.div
-                          className="h-full rounded-full"
-                          style={{ background: method.color, boxShadow: method.key === 'model' ? '0 0 18px rgb(139 216 255 / 0.7)' : undefined }}
+                          className="h-full rounded-xl"
+                          style={{ background: method.color, boxShadow: method.key === 'model' ? '0 0 18px rgb(255 90 31 / 0.7)' : undefined }}
                           initial={reduced ? false : { width: 0 }}
                           whileInView={{ width: `${value * 100}%` }}
                           viewport={{ once: true, margin: '-40px' }}
@@ -392,8 +392,8 @@ function TrackRecord() {
                   cx={scale(bin.predicted)}
                   cy={size - scale(bin.observed)}
                   r="5"
-                  fill="#8bd8ff"
-                  stroke="#0a1524"
+                  fill="#ff5a1f"
+                  stroke="#0c0907"
                   strokeWidth="1.5"
                   initial={reduced ? false : { opacity: 0, scale: 0 }}
                   whileInView={{ opacity: 1, scale: 1 }}

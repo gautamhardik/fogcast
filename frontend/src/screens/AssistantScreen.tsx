@@ -197,7 +197,7 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
             >
               <div
                 className={cx(
-                  'max-w-[min(100%,38rem)] rounded-3xl px-4 py-3',
+                  'max-w-[min(100%,38rem)] rounded-2xl px-4 py-3',
                   message.role === 'user'
                     ? 'rounded-br-lg bg-mist-50 text-night-950'
                     : 'glass-soft rounded-bl-lg text-mist-50',
@@ -217,11 +217,11 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
         </AnimatePresence>
         {busy && (
           <div className="flex justify-start" aria-label="The assistant is thinking">
-            <div className="glass-soft flex items-center gap-1.5 rounded-3xl rounded-bl-lg px-4 py-4">
+            <div className="glass-soft flex items-center gap-1.5 rounded-2xl rounded-bl-lg px-4 py-4">
               {[0, 1, 2].map((i) => (
                 <motion.span
                   key={i}
-                  className="h-2 w-2 rounded-full bg-mist-200"
+                  className="h-2 w-2 rounded-xl bg-mist-200"
                   animate={{ opacity: [0.3, 1, 0.3], y: [0, -4, 0] }}
                   transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.16 }}
                 />
@@ -243,7 +243,7 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
         <label htmlFor={inputId} className="sr-only">
           Your question
         </label>
-        <div className="glass-soft flex items-end gap-2 rounded-3xl p-2 focus-within:border-runway/60">
+        <div className="glass-soft flex items-end gap-2 rounded-2xl p-2 focus-within:border-runway/60">
           <textarea
             id={inputId}
             value={draft}
@@ -333,7 +333,7 @@ function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (us
   const field = 'glass-soft min-h-12 w-full rounded-2xl px-4 text-mist-50 placeholder:text-mist-400'
   return (
     <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-2 md:items-center">
-      <div className="[text-shadow:0_2px_30px_rgb(3_7_14/0.85)]">
+      <div className="[text-shadow:0_2px_30px_rgb(4_3_2/0.85)]">
         <p className="eyebrow">Trip assistant</p>
         <h1 className="display mt-3 text-5xl leading-[1.03] sm:text-6xl">Plan around the fog, in plain words</h1>
         <p className="mt-4 text-lg text-mist-100">
@@ -422,7 +422,7 @@ export default function AssistantScreen() {
     }
   }, [])
 
-  if (user === undefined) return <div className="skeleton h-96 rounded-3xl" aria-busy="true" />
+  if (user === undefined) return <div className="skeleton h-96 rounded-2xl" aria-busy="true" />
   if (user === null) return <SignIn notice={notice} onSignedIn={(next) => { setNotice(null); setUser(next) }} />
   return <Chat user={user} onSignedOut={(message) => { setNotice(message ?? null); setUser(null) }} />
 }

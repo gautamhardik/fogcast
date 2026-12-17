@@ -3,7 +3,8 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
 import { ArrowIcon, CalendarIcon, ChatIcon, CheckIcon, CopyIcon, ShareIcon } from '../components/icons'
 import { cx } from '../components/cx'
-import { AnimatedNumber, Card, ErrorNote, linkButtonClass, RiskPill, Segmented } from '../components/ui'
+import { Roll } from '../components/kinetic'
+import { Card, ErrorNote, linkButtonClass, RiskPill, Segmented } from '../components/ui'
 import { useNow } from '../hooks/useNow'
 import { useForecast } from '../lib/forecastStore'
 import { BAND_ADVICE, BAND_COLOR, fmtPercent } from '../lib/risk'
@@ -27,7 +28,7 @@ function Breakdown({ parts }: { parts: { label: string; minutes: number; color: 
   const total = parts.reduce((sum, p) => sum + p.minutes, 0)
   return (
     <div>
-      <div className="flex h-3 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+      <div className="flex h-3 overflow-hidden rounded-xl bg-white/10" aria-hidden="true">
         {parts.map((part, i) => (
           <motion.div
             key={part.label}
@@ -43,7 +44,7 @@ function Breakdown({ parts }: { parts: { label: string; minutes: number; color: 
         {parts.map((part) => (
           <div key={part.label}>
             <dt className="flex items-center gap-1.5 text-mist-300">
-              <span className="h-2 w-2 rounded-full" style={{ background: part.color }} />
+              <span className="h-2 w-2 rounded-xl" style={{ background: part.color }} />
               {part.label}
             </dt>
             <dd className="mt-0.5 text-base font-semibold text-mist-50">{fmtDuration(part.minutes)}</dd>
@@ -88,7 +89,7 @@ export function TripScreen() {
     setSceneHours(hours.map((h) => h.probability))
   }, [hours])
 
-  if (loading && !forecast) return <div className="skeleton h-96 rounded-3xl" aria-busy="true" />
+  if (loading && !forecast) return <div className="skeleton h-96 rounded-2xl" aria-busy="true" />
   if (!forecast || hours.length === 0) {
     return <ErrorNote message={error ?? 'No forecast is available right now.'} onRetry={reload} />
   }
@@ -116,7 +117,7 @@ export function TripScreen() {
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-start">
-      <Card index={0} aria-labelledby="trip-heading" className="lg:sticky lg:top-6">
+      <Card index={0} aria-labelledby="trip-heading" className="lg:sticky lg:top-24">
         <p className="eyebrow">Trip check · no sign-in</p>
         <h1 id="trip-heading" className="display mt-3 text-4xl leading-[1.05] sm:text-5xl">
           Will fog affect my flight?
@@ -194,7 +195,7 @@ export function TripScreen() {
         {!result && <ErrorNote message="Enter a flight date and time to check it." />}
         <AnimatePresence mode="popLayout">
           {covered && result && (
-            <motion.div key={`${covered.flightTime}-${direction}`} className="grid min-w-0 gap-5" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.45 }}>
+            <motion.div key={direction} className="grid min-w-0 gap-5" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.45 }}>
               <Card tilt index={0} aria-labelledby="trip-result">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
@@ -210,8 +211,8 @@ export function TripScreen() {
                 <div className="mt-6 flex flex-wrap items-end gap-x-10 gap-y-4">
                   <div>
                     <p className="eyebrow">Peak chance of dense fog</p>
-                    <p className="display text-7xl leading-none" style={{ color: BAND_COLOR[covered.band], textShadow: `0 0 50px ${BAND_COLOR[covered.band]}66` }}>
-                      <AnimatedNumber value={covered.peakProbability * 100} />
+                    <p className="display flex items-start text-8xl leading-none" style={{ color: BAND_COLOR[covered.band], filter: `drop-shadow(0 0 30px ${BAND_COLOR[covered.band]}88)` }}>
+                      <Roll value={String(Math.round(covered.peakProbability * 100))} />
                       <span className="text-[0.45em]">%</span>
                     </p>
                   </div>
@@ -242,7 +243,7 @@ export function TripScreen() {
                   <p className="eyebrow">Leave by</p>
                   <div className="mt-1 flex flex-wrap items-end justify-between gap-4">
                     <h2 id="leave-heading" className="display text-6xl leading-none text-mist-50 sm:text-7xl">
-                      {fmtIstClock(plan.leaveAt)}
+                      <Roll value={fmtIstClock(plan.leaveAt)} />
                       <span className="ml-3 text-xl text-mist-300">{fmtIstDay(plan.leaveAt)}</span>
                     </h2>
                     <button
@@ -263,8 +264,8 @@ export function TripScreen() {
                     <Breakdown
                       parts={[
                         { label: 'Fog margin', minutes: plan.breakdownMinutes.fogMargin, color: BAND_COLOR[covered.band] },
-                        { label: 'On the road', minutes: plan.breakdownMinutes.travel, color: '#8bd8ff' },
-                        { label: 'At the airport', minutes: plan.breakdownMinutes.airportBuffer, color: '#c6d4e3' },
+                        { label: 'On the road', minutes: plan.breakdownMinutes.travel, color: '#ff5a1f' },
+                        { label: 'At the airport', minutes: plan.breakdownMinutes.airportBuffer, color: '#d3c8b4' },
                       ]}
                     />
                   </div>
