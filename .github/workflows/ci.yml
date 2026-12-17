@@ -82,3 +82,24 @@ jobs:
 
       - name: Report image size
         run: docker image ls fogcast-forecast:ci --format '{{.Size}}'
+
+  agent-image:
+    name: agent image · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the trip agent Lambda image
+        run: docker build -f backend/agent/Dockerfile -t fogcast-agent:ci .
+
+      - name: Smoke-test imports inside the image
+        run: >
+          docker run --rm --entrypoint python
+          -e TABLE_NAME=t -e AWS_DEFAULT_REGION=ap-south-1
+          fogcast-agent:ci -c "import app, trip_agent; print(len(trip_agent.TOOLS), 'tools ok')"
+
+      - name: Report image size
+        run: docker image ls fogcast-agent:ci --format '{{.Size}}'
