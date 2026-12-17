@@ -79,7 +79,9 @@ def job(aws, tmp_path, monkeypatch):
     )
     app = import_handler("forecast")
     now = pd.Timestamp.now(tz="UTC")
-    monkeypatch.setattr(app, "fetch_metars", lambda hours: parse_metars(_metars(now)))
+    monkeypatch.setattr(
+        app, "fetch_metars", lambda hours, station="VIDP": parse_metars(_metars(now))
+    )
     monkeypatch.setattr(app, "fetch_forecast", lambda: _forecast(now))
     return app
 
@@ -95,6 +97,8 @@ def test_publishes_latest_and_history_idempotently(job) -> None:
     assert len(latest["hours"]) == 48
     assert all(0 <= float(h["p_low_vis"]) <= 1 for h in latest["hours"])
     assert latest["inputs"]["degraded"] is False
+    assert latest["inputs"]["stations_used"] == ["VIAR", "VIJP", "VILK"]
+    assert latest["inputs"]["stations_missing"] == []
 
     history = table.query(
         KeyConditionExpression="pk = :p AND begins_with(sk, :s)",
@@ -103,7 +107,7 @@ def test_publishes_latest_and_history_idempotently(job) -> None:
     assert len(history) == 1
 
     raw = boto3.client("s3").list_objects_v2(Bucket="fogcast-test-artifacts", Prefix="raw/")
-    assert raw["KeyCount"] == 2
+    assert raw["KeyCount"] == 3  # VIDP reports, other airports' reports, weather forecast
 
 
 def test_refuses_to_publish_without_weather_forecast(job, monkeypatch) -> None:
@@ -117,6 +121,25 @@ def test_refuses_to_publish_without_weather_forecast(job, monkeypatch) -> None:
 
 
 def test_refuses_to_publish_without_metars(job, monkeypatch) -> None:
-    monkeypatch.setattr(job, "fetch_metars", lambda hours: parse_metars([]))
+    monkeypatch.setattr(job, "fetch_metars", lambda hours, station="VIDP": parse_metars([]))
     with pytest.raises(RuntimeError, match="No METAR"):
         job.handler({}, FakeContext())
+
+
+def test_publishes_when_other_airport_feeds_fail(job, monkeypatch) -> None:
+    now = pd.Timestamp.now(tz="UTC")
+
+    def flaky(hours, station="VIDP"):
+        if station == "VIJP":
+            raise TimeoutError("feed down")
+        return parse_metars(_metars(now) if station in ("VIDP", "VILK") else [])
+
+    monkeypatch.setattr(job, "fetch_metars", flaky)
+    job.handler({}, FakeContext())
+    latest = (
+        boto3.resource("dynamodb")
+        .Table("fogcast-test")
+        .get_item(Key={"pk": "VIDP", "sk": "LATEST"})["Item"]
+    )
+    assert latest["inputs"]["stations_used"] == ["VILK"]
+    assert latest["inputs"]["stations_missing"] == ["VIJP", "VIAR"]

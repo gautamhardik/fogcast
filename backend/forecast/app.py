@@ -21,7 +21,7 @@ from aws_lambda_powertools.metrics import MetricUnit
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from fogcast import model as fm
-from fogcast.dataset import build_inference_rows
+from fogcast.dataset import STATIONS, build_inference_rows
 from fogcast.live import fetch_forecast, fetch_metars
 from fogcast.metar import LOW_VIS_M, to_hourly
 
@@ -105,8 +105,47 @@ def publish(item: dict, hourly: pd.DataFrame) -> None:
             )
 
 
-def archive_raw(issue: pd.Timestamp, obs: pd.DataFrame, wx: pd.DataFrame) -> None:
+@tracer.capture_method
+def fetch_stations() -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame], list[str]]:
+    """Recent reports from the other airports the model uses.
+
+    These feeds are optional: a failed or empty one is skipped and its features stay missing,
+    which the model was trained to handle (station dropout in training).
+    """
+    raw: dict[str, pd.DataFrame] = {}
+    hourly: dict[str, pd.DataFrame] = {}
+    missing: list[str] = []
+    for code in STATIONS:
+        try:
+            reports = fetch_metars(hours=30, station=code)
+        except Exception as err:  # any failure of an optional feed must not stop the forecast
+            logger.warning("station feed failed", extra={"station": code, "error": str(err)})
+            reports = pd.DataFrame()
+        if len(reports):
+            raw[code] = reports
+            hourly[code] = to_hourly(reports)
+        else:
+            missing.append(code)
+    return raw, hourly, missing
+
+
+def archive_raw(
+    issue: pd.Timestamp,
+    obs: pd.DataFrame,
+    wx: pd.DataFrame,
+    stations: dict[str, pd.DataFrame] | None = None,
+) -> None:
     prefix = f"raw/{issue:%Y/%m/%d}/{issue:%H%M}"
+    if stations:
+        records = pd.concat(
+            [df.reset_index().assign(station=code) for code, df in stations.items()],
+            ignore_index=True,
+        )
+        S3.put_object(
+            Bucket=BUCKET,
+            Key=f"{prefix}-stations.json",
+            Body=records.to_json(orient="records", date_format="iso"),
+        )
     S3.put_object(
         Bucket=BUCKET,
         Key=f"{prefix}-metar.json",
@@ -128,13 +167,14 @@ def handler(event: dict, context: LambdaContext) -> dict:
 
     obs = fetch_metars(hours=30)
     wx = fetch_forecast()
+    station_raw, stations, stations_missing = fetch_stations()
     hourly = to_hourly(obs) if len(obs) else pd.DataFrame()
     last_obs = obs.index.max() if len(obs) else None
     obs_age_min = None if last_obs is None else (issue - last_obs).total_seconds() / 60
     if hourly.empty:
         raise RuntimeError("No METAR reports received; refusing to publish a forecast")
 
-    rows = build_inference_rows(hourly, wx, issue)
+    rows = build_inference_rows(hourly, wx, issue, stations=stations)
     missing_wx = int(rows["wx_temp"].isna().sum())
     if missing_wx:
         raise RuntimeError(f"Weather forecast missing for {missing_wx} target hours")
@@ -145,15 +185,20 @@ def handler(event: dict, context: LambdaContext) -> dict:
         "metar_age_min": _dec(obs_age_min, 0),
         "metar_count": len(obs),
         "forecast_hours": len(wx),
+        "stations_used": sorted(stations),
+        "stations_missing": stations_missing,
         "degraded": bool(obs_age_min is None or obs_age_min > 180),
     }
     item = build_forecast_item(rows, prob, issue, manifest, inputs)
     publish(item, hourly)
-    archive_raw(issue, obs, wx)
+    archive_raw(issue, obs, wx, station_raw)
 
     peak = float(np.max(prob[:24]))
     metrics.add_metric(name="ForecastPublished", unit=MetricUnit.Count, value=1)
     metrics.add_metric(name="PeakLowVisProb24h", unit=MetricUnit.Percent, value=100 * peak)
+    metrics.add_metric(
+        name="StationFeedsMissing", unit=MetricUnit.Count, value=len(stations_missing)
+    )
     if obs_age_min is not None:
         metrics.add_metric(name="MetarAgeMinutes", unit=MetricUnit.Count, value=obs_age_min)
     logger.info(
