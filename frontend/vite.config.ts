@@ -7,6 +7,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
+    // three.js makes the 3D backdrop chunk large; it is loaded on demand after first paint.
+    chunkSizeWarningLimit: 1000,
   },
   test: {
     environment: 'jsdom',
