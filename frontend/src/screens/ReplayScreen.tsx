@@ -350,9 +350,9 @@ function TrackRecord() {
             </div>
           </div>
           <p className="mt-4 text-sm text-mist-300">
-            So a high-risk warning is right about half the time, and it catches roughly{' '}
-            {Math.round(pod * 10)} in 10 fog hours a day ahead. Treat it as a reason to plan extra
-            time, not as a certainty.
+            At this level the forecast catches about {Math.round(pod * 100)}% of dense-fog hours
+            13–24 h ahead, and about {Math.round((1 - far) * 100)}% of its high-risk warnings turn
+            out foggy. Treat a warning as a reason to plan extra time, not as a certainty.
           </p>
         </Card>
 
