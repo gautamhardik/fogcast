@@ -29,10 +29,14 @@ dev = [
     "pandas-stubs",
     "types-requests",
     "moto[dynamodb,s3,ssm]>=5.0",
+    "botocore[crt]>=1.45.2",
+]
+agent = [
+    "strands-agents>=1.0",
 ]
 
 [tool.uv]
-default-groups = ["dev", "train", "serve"]
+default-groups = ["dev", "train", "serve", "agent"]
 
 [build-system]
 requires = ["hatchling"]
