@@ -1,5 +1,7 @@
 # Delhi fog disruption forecaster
 
+[![CI](https://github.com/gautamhardik/fogcast/actions/workflows/ci.yml/badge.svg)](https://github.com/gautamhardik/fogcast/actions/workflows/ci.yml)
+
 Forecasts low-visibility (fog) hours at Delhi IGI airport (VIDP) up to 48 hours ahead, and helps
 travellers plan around them.
 

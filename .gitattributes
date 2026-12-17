@@ -1,0 +1,7 @@
+# Normalise line endings so commits are identical on Windows, macOS and Linux.
+* text=auto eol=lf
+
+*.parquet binary
+*.png binary
+*.jpg binary
+*.ico binary
