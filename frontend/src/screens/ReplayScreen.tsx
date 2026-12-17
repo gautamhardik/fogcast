@@ -1,15 +1,17 @@
-import { Words } from '../components/kinetic'
-import { motion, useReducedMotion } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
 import { VisibilityChart } from '../components/charts/VisibilityChart'
+import { cx } from '../components/cx'
 import { PauseIcon, PlayIcon } from '../components/icons'
-import { AnimatedNumber, Badge, Button, Card, ErrorNote } from '../components/ui'
+import { Roll, Words } from '../components/kinetic'
+import { AnimatedNumber, Badge, Card, ErrorNote } from '../components/ui'
 import trackRecord from '../data/trackRecord.json'
 import { fetchReplayIndex, fetchReplayNight } from '../lib/api'
 import { replayHours, scoreIssue } from '../lib/replay'
 import { BAND_COLOR, fmtPercent, riskBand } from '../lib/risk'
-import { fmtIst, fmtIstDay } from '../lib/time'
+import { fmtIst, fmtIstClock, fmtIstDay } from '../lib/time'
+import type { HourRisk } from '../lib/trip'
 import type { ReplayNight } from '../lib/types'
 import { setSceneFog, setSceneHours } from '../scene/store'
 
@@ -20,6 +22,37 @@ function nightLabel(name: string): string {
   const date = new Date(`${name}T00:00:00+05:30`)
   return Number.isNaN(date.getTime()) ? name : fmtIstDay(date)
 }
+
+/**
+ * The hours as drawn: when a new forecast replaces the old one, every hour glides from its
+ * old value to its new one, so the whole curve reshapes instead of jumping.
+ */
+function useGlide(target: HourRisk[], ms = 750): HourRisk[] {
+  const reduced = useReducedMotion() ?? false
+  const [shown, setShown] = useState(target)
+  const latest = useRef(target)
+  useEffect(() => {
+    const from = new Map(latest.current.map((hour) => [hour.time.getTime(), hour.probability]))
+    const start = performance.now()
+    let frame = 0
+    const tick = (now: number) => {
+      const t = reduced ? 1 : Math.min(1, (now - start) / ms)
+      const eased = 1 - Math.pow(1 - t, 3)
+      const next = target.map((hour) => {
+        const before = from.get(hour.time.getTime()) ?? hour.probability
+        return { time: hour.time, probability: before + (hour.probability - before) * eased }
+      })
+      latest.current = next
+      setShown(next)
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [target, ms, reduced])
+  return shown
+}
+
+const STEP_MS = 1100
 
 function Replay() {
   const [nights, setNights] = useState<string[] | null>(null)
@@ -79,13 +112,31 @@ function Replay() {
         }
         return current + 1
       })
-    }, 1100)
+    }, STEP_MS)
     return () => clearInterval(id)
   }, [playing, count])
 
   const hours = useMemo(() => (night ? replayHours(night, index) : []), [night, index])
   const previous = useMemo(() => (night && index > 0 ? replayHours(night, index - 1) : undefined), [night, index])
   const score = useMemo(() => (night ? scoreIssue(night, index) : null), [night, index])
+  // The peak each forecast predicted, for the strip of bars above the slider.
+  const peaks = useMemo(
+    () => (night ? night.issues.map((_, i) => scoreIssue(night, i).peak?.probability ?? 0) : []),
+    [night],
+  )
+  const drawn = useGlide(hours)
+
+  // The replay starts by itself the first time it scrolls into view.
+  const root = useRef<HTMLDivElement>(null)
+  const inView = useInView(root, { once: true, amount: 0.4 })
+  const reduced = useReducedMotion() ?? false
+  const autoStarted = useRef(false)
+  useEffect(() => {
+    if (!inView || reduced || count < 2 || autoStarted.current) return
+    autoStarted.current = true
+    const id = setTimeout(() => setPlaying(true), 2200)
+    return () => clearTimeout(id)
+  }, [inView, reduced, count])
   const observed = useMemo(
     () =>
       (night?.observations ?? [])
@@ -111,13 +162,15 @@ function Replay() {
   const issue = night.issues[index]
   const issued = new Date(issue?.issue_time ?? 0)
   const domain: [Date, Date] = [firstObserved.time, lastObserved.time]
-  const inDomain = hours.filter((h) => h.time >= domain[0] && h.time <= domain[1])
+  const inDomain = drawn.filter((h) => h.time >= domain[0] && h.time <= domain[1])
   const points = observed.filter((o): o is typeof o & { visM: number } => typeof o.visM === 'number')
   const peakBand = score.peak ? riskBand(score.peak.probability) : 'low'
 
+  const progress = count > 1 ? index / (count - 1) : 0
+  const ring = 2 * Math.PI * 25
   return (
     <Card index={0} aria-labelledby="replay-heading">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div ref={root} className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="eyebrow">Replay · forecast against reality</p>
           <h1 id="replay-heading" className="display mt-2 text-4xl leading-[1.05] sm:text-5xl">
@@ -153,32 +206,57 @@ function Replay() {
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <div className="glass-soft rounded-2xl p-4">
-          <p className="eyebrow">Issued</p>
-          <p className="mt-1 text-lg font-semibold">{fmtIst(issued)}</p>
-          <p className="text-sm text-mist-300">
-            {score.leadHours === null
-              ? 'after the fog had set in'
-              : `${score.leadHours} h before the fog set in`}
-          </p>
-        </div>
-        <div className="glass-soft rounded-2xl p-4">
-          <p className="eyebrow">Peak it predicted</p>
-          <p className="display mt-1 text-4xl leading-none" style={{ color: BAND_COLOR[peakBand] }}>
-            {score.peak ? fmtPercent(score.peak.probability) : 'n/a'}
-          </p>
-          <p className="mt-1 text-sm text-mist-300">for the hours still ahead that night</p>
-        </div>
-        <div className="glass-soft rounded-2xl p-4">
-          <p className="eyebrow">Fog hours flagged at 30%+</p>
-          <p className="display mt-1 text-4xl leading-none text-mist-50">
-            {score.caught}
-            <span className="ml-1 text-lg text-mist-300">of {score.fogHours}</span>
-          </p>
-          <p className="mt-1 text-sm text-mist-300">
-            {score.falseAlarms === 0 ? 'no false alarms' : `${score.falseAlarms} flagged hour${score.falseAlarms === 1 ? '' : 's'} stayed clear`}
-          </p>
-        </div>
+        {[
+          <>
+            <p className="eyebrow">Issued · {fmtIstDay(issued)}</p>
+            <p className="display mono mt-1 flex items-baseline text-4xl leading-none text-mist-50">
+              <Roll value={fmtIstClock(issued)} />
+              <span className="ml-1.5 font-sans text-sm text-mist-300">IST</span>
+            </p>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={score.leadHours ?? 'after'}
+                className="mt-1 text-sm text-mist-300"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.25 }}
+              >
+                {score.leadHours === null ? 'after the fog had set in' : `${score.leadHours} h before the fog set in`}
+              </motion.p>
+            </AnimatePresence>
+          </>,
+          <>
+            <p className="eyebrow">Peak it predicted</p>
+            <p
+              className="display mono mt-1 flex text-4xl leading-none transition-colors duration-700"
+              style={{ color: BAND_COLOR[peakBand] }}
+            >
+              {score.peak ? <Roll value={fmtPercent(score.peak.probability)} /> : 'n/a'}
+            </p>
+            <p className="mt-1 text-sm text-mist-300">for the hours still ahead that night</p>
+          </>,
+          <>
+            <p className="eyebrow">Fog hours flagged at 30%+</p>
+            <p className="display mono mt-1 flex items-baseline text-4xl leading-none text-mist-50">
+              <Roll value={String(score.caught)} />
+              <span className="ml-1.5 font-sans text-lg text-mist-300">of {score.fogHours}</span>
+            </p>
+            <p className="mt-1 text-sm text-mist-300">
+              {score.falseAlarms === 0 ? 'no false alarms' : `${score.falseAlarms} flagged hour${score.falseAlarms === 1 ? '' : 's'} stayed clear`}
+            </p>
+          </>,
+        ].map((tile, i) => (
+          <motion.div
+            key={i}
+            className="glass-soft rounded-2xl p-4"
+            initial={reduced ? false : { opacity: 0, y: 26 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.9, delay: 1.05 + i * 0.1, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {tile}
+          </motion.div>
+        ))}
       </div>
 
       <div className="mt-6">
@@ -198,25 +276,80 @@ function Replay() {
         )}
       </div>
 
-      <div className="mt-2 flex items-center gap-4">
-        <Button
+      <div className="mt-4 flex items-center gap-5">
+        <button
+          type="button"
           onClick={() => {
             if (index >= count - 1) setIndex(0)
             setPlaying((value) => !value)
           }}
           aria-label={playing ? 'Pause replay' : 'Play replay'}
-          className="!h-12 !w-12 shrink-0 !rounded-xl !px-0"
+          className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full bg-mist-50 text-night-950 transition duration-500 hover:scale-105 active:scale-95"
         >
-          {playing ? <PauseIcon /> : <PlayIcon />}
-        </Button>
-        <div className="flex-1">
+          {/* A ring round the button fills as the night goes by. */}
+          <svg className="absolute -inset-1.5 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
+            <circle cx="28" cy="28" r="25" fill="none" stroke="rgb(245 242 235 / 0.18)" strokeWidth="1.5" />
+            <circle
+              cx="28"
+              cy="28"
+              r="25"
+              fill="none"
+              stroke="var(--color-runway)"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeDasharray={ring}
+              strokeDashoffset={ring * (1 - progress)}
+              style={{ transition: `stroke-dashoffset ${playing ? STEP_MS : 400}ms ${playing ? 'linear' : 'ease-out'}` }}
+            />
+          </svg>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={playing ? 'pause' : 'play'}
+              className="grid place-items-center"
+              initial={{ opacity: 0, scale: 0.6, rotate: -30 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              exit={{ opacity: 0, scale: 0.6, rotate: 30 }}
+              transition={{ duration: 0.18 }}
+            >
+              {playing ? <PauseIcon /> : <PlayIcon />}
+            </motion.span>
+          </AnimatePresence>
+        </button>
+        <div className="min-w-0 flex-1">
+          {/* One bar per forecast, as tall as the peak it predicted: how the call firmed up. */}
+          <div className="flex h-10 items-end gap-1" aria-hidden="true">
+            {peaks.map((peak, i) => (
+              <button
+                key={i}
+                type="button"
+                tabIndex={-1}
+                onClick={() => {
+                  setPlaying(false)
+                  setIndex(i)
+                }}
+                className="group flex h-full flex-1 items-end"
+              >
+                <span
+                  className={cx(
+                    'w-full origin-bottom rounded-sm transition-all duration-500 ease-out group-hover:opacity-100',
+                    i === index ? 'opacity-100' : i < index ? 'opacity-55' : 'opacity-25',
+                  )}
+                  style={{
+                    height: `${Math.max(8, Math.min(100, peak * 170))}%`,
+                    background: BAND_COLOR[riskBand(peak)],
+                    transform: i === index ? 'scaleY(1.12)' : 'scaleY(1)',
+                  }}
+                />
+              </button>
+            ))}
+          </div>
           <label htmlFor="replay-slider" className="sr-only">
             Forecast issue time
           </label>
           <input
             id="replay-slider"
             type="range"
-            className="range"
+            className={cx('range', playing && 'is-playing')}
             min={0}
             max={count - 1}
             step={1}
@@ -225,7 +358,7 @@ function Replay() {
               setPlaying(false)
               setIndex(Number(event.target.value))
             }}
-            style={{ '--fill': `${count > 1 ? (index / (count - 1)) * 100 : 0}%` } as React.CSSProperties}
+            style={{ '--fill': `${progress * 100}%` } as React.CSSProperties}
             aria-valuetext={`Forecast ${index + 1} of ${count}, issued ${fmtIst(issued)}`}
           />
           <div className="flex justify-between text-xs text-mist-300">
@@ -259,9 +392,9 @@ const LEAD_LABEL: Record<string, string> = {
 }
 
 const METHODS = [
-  { key: 'model', label: 'Fogcast', color: '#dcb97c' },
-  { key: 'climatology', label: 'Typical for the date and hour', color: '#8399b2' },
-  { key: 'persistence', label: 'Assume it stays as it is now', color: '#4d6480' },
+  { key: 'model', label: 'Fogcast', color: '#f3b27c' },
+  { key: 'climatology', label: 'Typical for the date and hour', color: '#8f9bd6' },
+  { key: 'persistence', label: 'Assume it stays as it is now', color: '#56619c' },
 ] as const
 
 function TrackRecord() {
@@ -313,7 +446,7 @@ function TrackRecord() {
                           transition={{ duration: 1.1, delay: row * 0.08 + i * 0.06, ease: [0.22, 1, 0.36, 1] }}
                         />
                       </div>
-                      <span className={method.key === 'model' ? 'w-10 text-right text-sm font-semibold text-mist-50' : 'w-10 text-right text-sm text-mist-300'}>
+                      <span className={method.key === 'model' ? 'mono w-10 text-right text-sm font-semibold text-mist-50' : 'mono w-10 text-right text-sm text-mist-300'}>
                         {value.toFixed(2)}
                       </span>
                     </div>
@@ -393,8 +526,8 @@ function TrackRecord() {
                   cx={scale(bin.predicted)}
                   cy={size - scale(bin.observed)}
                   r="5"
-                  fill="#dcb97c"
-                  stroke="#0a0d10"
+                  fill="#f3b27c"
+                  stroke="#080b1e"
                   strokeWidth="1.5"
                   initial={reduced ? false : { opacity: 0, scale: 0 }}
                   whileInView={{ opacity: 1, scale: 1 }}

@@ -253,9 +253,9 @@ export function RiskChart({
                 width={Math.max(2, Math.min(innerW, x(highlight.end)) - Math.max(0, x(highlight.start)))}
                 height={innerH + 6}
                 rx="8"
-                fill="#dcb97c"
+                fill="#f3b27c"
                 opacity="0.1"
-                stroke="#dcb97c"
+                stroke="#f3b27c"
                 strokeOpacity="0.9"
               />
               <text x={(x(highlight.start) + x(highlight.end)) / 2} y={-24} textAnchor="middle" className="fill-runway text-[11px] font-semibold">
@@ -303,8 +303,9 @@ export function RiskChart({
           </g>
 
           {marker && x(marker.time) >= 0 && x(marker.time) <= innerW && (
-            <g transform={`translate(${x(marker.time)},0)`}>
-              <line y1={-4} y2={innerH} stroke="#e2b65c" strokeOpacity="0.9" strokeDasharray="2 4" />
+            // Positioned with a CSS transform so the marker glides when its time changes.
+            <g style={{ transform: `translateX(${x(marker.time)}px)`, transition: 'transform 700ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
+              <line y1={-4} y2={innerH} stroke="#f5c265" strokeOpacity="0.9" strokeDasharray="2 4" />
               <text y={-10} textAnchor="middle" className="fill-beacon text-[10px] font-semibold tracking-[0.14em]">
                 {marker.label}
               </text>
@@ -314,7 +315,7 @@ export function RiskChart({
           {showPeak && !activeHour && (
             <g transform={`translate(${x(peak.time)},${y(peak.probability)})`}>
               <circle r="11" fill={BAND_COLOR[riskBand(peak.probability)]} opacity="0.25" className="animate-pulse-soft [transform-box:fill-box] [transform-origin:center]" />
-              <circle r="4.5" fill={BAND_COLOR[riskBand(peak.probability)]} stroke="#0a0d10" strokeWidth="2" />
+              <circle r="4.5" fill={BAND_COLOR[riskBand(peak.probability)]} stroke="#080b1e" strokeWidth="2" />
             </g>
           )}
 
