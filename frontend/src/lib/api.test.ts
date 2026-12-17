@@ -1,0 +1,130 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readConfig } from '../config'
+import { demoAgentReply, demoForecast, demoObservations } from '../demo/fixtures'
+import { ApiError, createApi, trimHistory } from './api'
+import type { ChatTurn } from './types'
+
+const live = readConfig({
+  VITE_API_URL: 'https://api.example.test/',
+  VITE_USER_POOL_ID: 'ap-south-1_x',
+  VITE_USER_POOL_CLIENT_ID: 'abc',
+})
+
+function respond(status: number, body: unknown): void {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify(body), { status })),
+  )
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('config', () => {
+  it('falls back to demo mode without an API URL', () => {
+    const cfg = readConfig({})
+    expect(cfg.demo).toBe(true)
+    expect(cfg.region).toBe('ap-south-1')
+    expect(cfg.authConfigured).toBe(true)
+  })
+
+  it('strips trailing slashes and needs both Cognito ids for sign-in', () => {
+    expect(live.apiUrl).toBe('https://api.example.test')
+    expect(live.authConfigured).toBe(true)
+    expect(readConfig({ VITE_API_URL: 'https://x.test' }).authConfigured).toBe(false)
+  })
+})
+
+describe('live client', () => {
+  it('sends the id token and a trimmed history to /agent', async () => {
+    respond(200, { reply: 'ok', actions: [], forecast: { issue_time: 'x' } })
+    const history: ChatTurn[] = Array.from({ length: 14 }, (_, i) => ({
+      role: i % 2 === 0 ? 'user' : 'assistant',
+      text: `turn ${i}`,
+    }))
+    await createApi(live).askAgent('m'.repeat(1200), history, 'token-123')
+    const [url, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('https://api.example.test/agent')
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer token-123')
+    const body = JSON.parse(String(init.body)) as { message: string; history: ChatTurn[] }
+    expect(body.message).toHaveLength(1000)
+    expect(body.history).toHaveLength(10)
+    expect(body.history[0]?.text).toBe('turn 4')
+  })
+
+  it.each([
+    [401, 'unauthorized'],
+    [429, 'rate_limited'],
+    [503, 'unavailable'],
+    [400, 'invalid'],
+  ])('maps HTTP %i to %s', async (status, kind) => {
+    respond(status, { error: 'x' })
+    const error = await createApi(live)
+      .askAgent('hi', [], 't')
+      .catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).kind).toBe(kind)
+  })
+
+  it('reports a network failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
+    await expect(createApi(live).forecast()).rejects.toMatchObject({ kind: 'network' })
+  })
+
+  it('unwraps the observations list', async () => {
+    respond(200, { observations: [{ time: 't', vis_m: 400, low_vis: true }] })
+    expect(await createApi(live).observations()).toHaveLength(1)
+  })
+})
+
+describe('trimHistory', () => {
+  it('drops empty turns and caps turn length', () => {
+    const trimmed = trimHistory([
+      { role: 'user', text: '  ' },
+      { role: 'assistant', text: 'a'.repeat(2500) },
+    ])
+    expect(trimmed).toHaveLength(1)
+    expect(trimmed[0]?.text).toHaveLength(2000)
+  })
+})
+
+describe('demo mode', () => {
+  const now = new Date('2026-12-18T14:10:00Z') // 19:40 IST
+
+  it('serves a current 48 h forecast with a dense-fog morning', () => {
+    const forecast = demoForecast(now)
+    expect(forecast.hours).toHaveLength(48)
+    expect(forecast.stale).toBe(false)
+    expect(new Date(forecast.hours[0]?.target_time ?? 0).getTime()).toBeGreaterThan(now.getTime())
+    const peak = Math.max(...forecast.hours.map((h) => h.p_low_vis ?? 0))
+    expect(peak).toBeGreaterThanOrEqual(0.3)
+    expect(forecast.hours.every((h) => (h.p_low_vis ?? -1) >= 0 && (h.p_low_vis ?? 2) <= 1)).toBe(
+      true,
+    )
+  })
+
+  it('serves 48 h of observations that include fog', () => {
+    const observations = demoObservations(now)
+    expect(observations).toHaveLength(48)
+    expect(observations.some((o) => o.low_vis)).toBe(true)
+  })
+
+  it('answers a flight question with a share draft and a reminder', () => {
+    const reply = demoAgentReply('My flight leaves at 06:05 tomorrow', now)
+    expect(reply.reply).toContain('Leave by')
+    expect(reply.actions.map((a) => a.type)).toEqual(['message', 'calendar'])
+    // 19:40 IST on 18 Dec: "tomorrow" is the 19th.
+    expect(reply.reply).toContain('Sat 19 Dec, 06:05 IST')
+  })
+
+  it('reads "tomorrow" as the next day even when the time is still ahead today', () => {
+    const early = new Date('2026-12-17T21:30:00Z') // 03:00 IST on 18 Dec
+    expect(demoAgentReply('I fly at 06:05 tomorrow', early).reply).toContain('Sat 19 Dec, 06:05 IST')
+    expect(demoAgentReply('I fly at 06:05', early).reply).toContain('Fri 18 Dec, 06:05 IST')
+  })
+
+  it('asks for a time when none is given', async () => {
+    const reply = await createApi(readConfig({}), 0).askAgent('hello', [], '')
+    expect(reply.actions).toEqual([])
+    expect(reply.reply).toContain('flight time')
+  })
+})

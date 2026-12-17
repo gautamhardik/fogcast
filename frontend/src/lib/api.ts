@@ -1,0 +1,134 @@
+/** Client for the Fogcast HTTP API, with a demo mode that serves local sample data. */
+import { config, type AppConfig } from '../config'
+import { demoAgentReply, demoForecast, demoObservations } from '../demo/fixtures'
+import type {
+  AgentResponse,
+  ChatTurn,
+  Forecast,
+  Observation,
+  ObservationsResponse,
+  ReplayIndex,
+  ReplayNight,
+} from './types'
+
+export const MAX_MESSAGE_CHARS = 1000
+export const MAX_HISTORY_TURNS = 10
+export const MAX_TURN_CHARS = 2000
+export const DAILY_QUESTION_LIMIT = 20
+
+export type ApiErrorKind =
+  | 'unauthorized'
+  | 'rate_limited'
+  | 'unavailable'
+  | 'invalid'
+  | 'network'
+  | 'unknown'
+
+export class ApiError extends Error {
+  readonly kind: ApiErrorKind
+  readonly status: number
+
+  constructor(kind: ApiErrorKind, status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.kind = kind
+    this.status = status
+  }
+}
+
+function kindFor(status: number): ApiErrorKind {
+  if (status === 401 || status === 403) return 'unauthorized'
+  if (status === 429) return 'rate_limited'
+  if (status === 400 || status === 413 || status === 422) return 'invalid'
+  if (status >= 500) return 'unavailable'
+  return 'unknown'
+}
+
+const MESSAGES: Record<ApiErrorKind, string> = {
+  unauthorized: 'Your session has expired. Please sign in again.',
+  rate_limited: `You have reached today's limit of ${DAILY_QUESTION_LIMIT} questions. It resets at midnight IST.`,
+  unavailable: 'The service is busy or has no forecast yet. Please try again shortly.',
+  invalid: 'That request could not be read. Please shorten or rephrase it.',
+  network: 'Could not reach the service. Check your connection and try again.',
+  unknown: 'Something went wrong. Please try again.',
+}
+
+async function request<T>(url: string, init: RequestInit, timeoutMs: number): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) })
+  } catch {
+    throw new ApiError('network', 0, MESSAGES.network)
+  }
+  if (!response.ok) {
+    const kind = kindFor(response.status)
+    throw new ApiError(kind, response.status, MESSAGES[kind])
+  }
+  try {
+    return (await response.json()) as T
+  } catch {
+    throw new ApiError('unknown', response.status, MESSAGES.unknown)
+  }
+}
+
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** History the API accepts: the last ten turns, each within the per-turn size limit. */
+export function trimHistory(history: ChatTurn[]): ChatTurn[] {
+  return history
+    .filter((turn) => turn.text.trim() !== '')
+    .slice(-MAX_HISTORY_TURNS)
+    .map((turn) => ({ role: turn.role, text: turn.text.slice(0, MAX_TURN_CHARS) }))
+}
+
+export interface ApiClient {
+  forecast(): Promise<Forecast>
+  observations(): Promise<Observation[]>
+  askAgent(message: string, history: ChatTurn[], idToken: string): Promise<AgentResponse>
+}
+
+export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
+  if (cfg.demo) {
+    return {
+      forecast: async () => demoForecast(),
+      observations: async () => demoObservations(),
+      askAgent: async (message) => {
+        await delay(demoDelayMs)
+        return demoAgentReply(message.slice(0, MAX_MESSAGE_CHARS))
+      },
+    }
+  }
+  return {
+    forecast: () => request<Forecast>(`${cfg.apiUrl}/forecast`, {}, 15_000),
+    observations: async () =>
+      (await request<ObservationsResponse>(`${cfg.apiUrl}/observations`, {}, 15_000))
+        .observations ?? [],
+    askAgent: (message, history, idToken) =>
+      request<AgentResponse>(
+        `${cfg.apiUrl}/agent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+          body: JSON.stringify({
+            message: message.slice(0, MAX_MESSAGE_CHARS),
+            history: trimHistory(history),
+          }),
+        },
+        35_000,
+      ),
+  }
+}
+
+export const api: ApiClient = createApi(config)
+
+/** Replay files are static assets shipped with the site, in demo mode and live mode alike. */
+const dataUrl = (path: string): string => `${import.meta.env.BASE_URL}data/${path}`
+
+export async function fetchReplayIndex(): Promise<string[]> {
+  const index = await request<ReplayIndex>(dataUrl('replay/index.json'), {}, 15_000)
+  return Array.isArray(index.nights) ? index.nights.filter((n) => /^[\w-]+$/.test(n)) : []
+}
+
+export function fetchReplayNight(name: string): Promise<ReplayNight> {
+  return request<ReplayNight>(dataUrl(`replay/${encodeURIComponent(name)}.json`), {}, 15_000)
+}
