@@ -3,24 +3,36 @@ name = "fogcast"
 version = "0.1.0"
 description = "Fog (low-visibility) forecasting for Delhi IGI airport from METAR observations and ERA5/forecast weather."
 requires-python = ">=3.13,<3.14"
+# Runtime dependencies are only what the live forecast service needs; training-only tools are
+# in the "train" group so they stay out of the Lambda image.
 dependencies = [
     "numpy>=2.1",
     "pandas>=2.2",
-    "pyarrow>=18",
     "lightgbm>=4.5",
-    "scikit-learn>=1.6",
     "requests>=2.32",
 ]
 
 [dependency-groups]
+train = [
+    "pyarrow>=18",
+    "scikit-learn>=1.6",
+    "optuna>=4.1",
+]
+serve = [
+    "aws-lambda-powertools[tracer]>=3.42",
+    "boto3>=1.40",
+]
 dev = [
     "pytest>=8.3",
     "ruff>=0.8",
     "mypy>=1.13",
     "pandas-stubs",
     "types-requests",
-    "optuna>=4.1",
+    "moto[dynamodb,s3,ssm]>=5.0",
 ]
+
+[tool.uv]
+default-groups = ["dev", "train", "serve"]
 
 [build-system]
 requires = ["hatchling"]

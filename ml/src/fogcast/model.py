@@ -17,7 +17,6 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
-from sklearn.isotonic import IsotonicRegression
 
 from fogcast.dataset import FEATURES
 
@@ -54,6 +53,8 @@ class Calibrator:
 
     @classmethod
     def fit(cls, prob: ArrayLike, label: ArrayLike) -> Calibrator:
+        from sklearn.isotonic import IsotonicRegression  # training-only dependency
+
         iso = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
         iso.fit(np.asarray(prob, dtype=float), np.asarray(label, dtype=float))
         return cls(x=[float(v) for v in iso.X_thresholds_], y=[float(v) for v in iso.y_thresholds_])
