@@ -39,9 +39,9 @@ export function Letters({
         <span key={i} className="-my-[0.2em] -mr-[0.06em] inline-block overflow-hidden py-[0.2em] pr-[0.06em] align-bottom">
           <motion.span
             className="inline-block will-change-transform"
-            initial={reduced ? false : { y: '120%', rotate: 6, opacity: 0 }}
-            animate={{ y: '0%', rotate: 0, opacity: 1 }}
-            transition={{ duration: 1.4, delay: delay + i * 0.05, ease: [0.22, 1, 0.36, 1] }}
+            initial={reduced ? false : { y: '115%', rotate: 12, scaleY: 1.6 }}
+            animate={{ y: '0%', rotate: 0, scaleY: 1 }}
+            transition={{ duration: 1.15, delay: delay + i * 0.045, ease: [0.19, 1, 0.22, 1] }}
             style={{ transformOrigin: 'left bottom' }}
           >
             {char === ' ' ? '\u00a0' : char}
@@ -161,14 +161,14 @@ export function Marquee({
   const x = useMotionValue(0)
   const { scrollY } = useScroll()
   const velocity = useSpring(useVelocity(scrollY), { stiffness: 300, damping: 60 })
-  const skew = useTransform(velocity, [-2500, 0, 2500], [6, 0, -6], { clamp: true })
+  const skew = useTransform(velocity, [-2500, 0, 2500], [14, 0, -14], { clamp: true })
 
   useAnimationFrame((_, delta) => {
     const half = (strip.current?.scrollWidth ?? 0) / 2
     if (reduced || half === 0) return
     const v = velocity.get()
     const direction = v < -40 ? -1 : 1
-    let next = x.get() - direction * (speed + Math.abs(v) * 0.3) * (delta / 1000)
+    let next = x.get() - direction * (speed + Math.abs(v) * 0.45) * (delta / 1000)
     if (next <= -half) next += half
     if (next > 0) next -= half
     x.set(next)
@@ -189,7 +189,7 @@ export function HourTicker({ hours, className }: { hours: HourRisk[]; className?
   const items = hours.slice(0, 24)
   if (items.length === 0) return null
   return (
-    <Marquee speed={32} className={className}>
+    <Marquee speed={46} className={className}>
       {items.map((hour) => {
         const band = riskBand(hour.probability)
         return (
@@ -208,18 +208,18 @@ export function HourTicker({ hours, className }: { hours: HourRisk[]; className?
 /** A band of very large words, alternately roman and italic, that drifts with the scroll. */
 export function WordBand({ words, className }: { words: string[]; className?: string }) {
   return (
-    <Marquee speed={48} className={className}>
+    <Marquee speed={70} className={className}>
       {words.map((word, i) => (
         <span key={i} className="flex items-center">
           <span
             className={cx(
-              'display px-8 text-[19vw] leading-[1.1] sm:text-[9.5rem]',
-              i % 2 === 0 ? 'text-mist-50/90' : 'italic text-mist-50/35',
+              'display px-7 text-[21vw] leading-[1.1] sm:text-[10.5rem]',
+              i % 2 === 0 ? 'outline-type italic' : 'text-mist-50',
             )}
           >
             {word}
           </span>
-          <span className="h-2 w-2 rounded-full bg-runway/80" />
+          <span className="h-3 w-3 rotate-45 bg-runway" />
         </span>
       ))}
     </Marquee>

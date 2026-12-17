@@ -264,7 +264,7 @@ export function TripScreen() {
                     <Breakdown
                       parts={[
                         { label: 'Fog margin', minutes: plan.breakdownMinutes.fogMargin, color: BAND_COLOR[covered.band] },
-                        { label: 'On the road', minutes: plan.breakdownMinutes.travel, color: '#dcb97c' },
+                        { label: 'On the road', minutes: plan.breakdownMinutes.travel, color: '#f3b27c' },
                         { label: 'At the airport', minutes: plan.breakdownMinutes.airportBuffer, color: '#cbc9c3' },
                       ]}
                     />

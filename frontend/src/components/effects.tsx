@@ -1,7 +1,6 @@
-/** Page-level effects: the veil that passes between screens, and the cursor ring. */
-import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react'
-import { useEffect, useState } from 'react'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+/** The curtain that passes between screens. */
+import { motion, useReducedMotion } from 'motion/react'
+import { useState } from 'react'
 import type { Route } from '../hooks/useHashRoute'
 
 const ROUTE_LABEL: Record<Route, { index: string; lead: string; word: string }> = {
@@ -10,31 +9,14 @@ const ROUTE_LABEL: Record<Route, { index: string; lead: string; word: string }> 
   assistant: { index: '03', lead: 'The', word: 'assistant' },
   replay: { index: '04', lead: 'The', word: 'replay' },
 }
-
-/** A sheet with two curved edges, in a 100 x 100 box: top edge at `t`, bottom edge at `b`,
- * each bowed towards its control height. */
-const sheet = (t: number, tc: number, b: number, bc: number): string =>
-  `M0,${t} Q50,${tc} 100,${t} L100,${b} Q50,${bc} 0,${b} Z`
-
-// Rises from the bottom with a swelling leading edge, settles flat, then leaves through the
-// top with its trailing edge lagging in the middle.
-const SHEET = [
-  sheet(100, 100, 100, 100),
-  sheet(48, -14, 100, 100),
-  sheet(0, 0, 100, 100),
-  sheet(0, 0, 100, 100),
-  sheet(0, 0, 52, 114),
-  sheet(0, 0, 0, 0),
-]
-const TIMES = [0, 0.24, 0.42, 0.58, 0.78, 1]
-const DURATION = 1.7
-const EASE = [0.65, 0, 0.35, 1] as const
+const SLATS = [0, 1, 2, 3, 4, 5]
+const DURATION = 1.5
 
 /**
- * The transition between screens: a dark sheet rises with a curved edge, holds for a beat
- * with the name of the destination, and lifts away. Nothing flashes.
+ * The transition between screens: dark slats rise one after another to cover the page, the
+ * name of the destination comes up, and the slats carry on upwards to reveal it.
  */
-export function Veil({ route }: { route: Route }) {
+export function Curtain({ route }: { route: Route }) {
   const reduced = useReducedMotion() ?? false
   const [first] = useState(route)
   const [seen, setSeen] = useState(false)
@@ -42,71 +24,35 @@ export function Veil({ route }: { route: Route }) {
   if (reduced || !seen) return null
   const label = ROUTE_LABEL[route]
   return (
-    <div key={route} aria-hidden="true" className="pointer-events-none fixed inset-0 z-50">
-      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-        {/* A lighter sheet leads; the dark one follows a moment behind, which gives depth. */}
-        <motion.path
-          fill="#1a2027"
-          initial={{ d: SHEET[0] }}
-          animate={{ d: SHEET }}
-          transition={{ duration: DURATION, times: TIMES, ease: EASE }}
+    <div key={route} aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 flex">
+      {SLATS.map((slat) => (
+        <motion.div
+          key={slat}
+          className="h-full flex-1 border-x border-mist-50/10 bg-night-950"
+          initial={{ y: '101%' }}
+          animate={{ y: ['101%', '0%', '0%', '-101%'] }}
+          transition={{
+            duration: DURATION,
+            // Closed from about 0.75 s to 0.96 s: the 3D scene cuts to its new view at 0.8 s.
+            times: [0, 0.33, 0.64, 1],
+            ease: [0.76, 0, 0.24, 1],
+            delay: slat * 0.05,
+          }}
         />
-        <motion.path
-          fill="#0a0d10"
-          initial={{ d: SHEET[0] }}
-          animate={{ d: SHEET }}
-          transition={{ duration: DURATION, times: TIMES, ease: EASE, delay: 0.09 }}
-        />
-      </svg>
+      ))}
       <motion.div
         className="absolute inset-0 grid place-items-center"
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: [0, 1, 1, 0], y: [30, 0, 0, -40] }}
-        transition={{ duration: DURATION, times: [0.26, 0.44, 0.6, 0.74], ease: 'easeOut' }}
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: [0, 1, 1, 0], scale: [0.9, 1, 1, 1.15] }}
+        transition={{ duration: DURATION, times: [0.2, 0.38, 0.66, 0.8] }}
       >
         <div className="text-center">
-          <div className="text-xs tracking-[0.3em] text-mist-400">{label.index} — 04</div>
-          <div className="display mt-3 text-[15vw] text-mist-50 sm:text-[8.5rem]">
-            {label.lead} <em>{label.word}</em>
+          <div className="text-sm tracking-[0.4em] text-mist-300">{label.index} / 04</div>
+          <div className="display mt-2 text-[16vw] text-mist-50 sm:text-[10rem]">
+            {label.lead} <em className="text-runway">{label.word}</em>
           </div>
         </div>
       </motion.div>
     </div>
-  )
-}
-
-const INTERACTIVE = 'a, button, input, select, textarea, label, [role="group"][tabindex]'
-
-/** A fine ring that trails the pointer and opens up over anything clickable. Mouse only. */
-export function CursorRing() {
-  const fine = useMediaQuery('(hover: hover) and (pointer: fine)')
-  const reduced = useReducedMotion() ?? false
-  const x = useMotionValue(-100)
-  const y = useMotionValue(-100)
-  const springX = useSpring(x, { stiffness: 220, damping: 26, mass: 0.7 })
-  const springY = useSpring(y, { stiffness: 220, damping: 26, mass: 0.7 })
-  const [active, setActive] = useState(false)
-
-  useEffect(() => {
-    if (!fine || reduced) return
-    const onMove = (event: PointerEvent) => {
-      x.set(event.clientX)
-      y.set(event.clientY)
-      const target = event.target
-      setActive(target instanceof Element && target.closest(INTERACTIVE) !== null)
-    }
-    window.addEventListener('pointermove', onMove, { passive: true })
-    return () => window.removeEventListener('pointermove', onMove)
-  }, [fine, reduced, x, y])
-
-  if (!fine || reduced) return null
-  return (
-    <motion.div
-      aria-hidden="true"
-      className="pointer-events-none fixed left-0 top-0 z-[60] -ml-4 -mt-4 h-8 w-8 rounded-full border border-mist-50/70 mix-blend-difference"
-      style={{ x: springX, y: springY }}
-      animate={{ scale: active ? 1.9 : 1, opacity: active ? 1 : 0.7 }}
-      transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-    />
   )
 }

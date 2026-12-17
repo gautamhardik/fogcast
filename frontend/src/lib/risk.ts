@@ -30,9 +30,9 @@ export const BAND_ADVICE: Record<RiskBand, string> = {
 
 /** Colours tuned for the dark glass UI; each passes 4.5:1 on the panel background. */
 export const BAND_COLOR: Record<RiskBand, string> = {
-  low: '#a5d8c8',
-  moderate: '#e8b455',
-  high: '#e8674e',
+  low: '#7fe3d0',
+  moderate: '#ffc04d',
+  high: '#ff6a55',
 }
 
 /** "45%"; values under 1% read "<1%" so a tiny risk is not shown as zero. */

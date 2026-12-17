@@ -75,7 +75,7 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
               <Letters
                 text={VERDICT[band]}
                 delay={0.65}
-                className="display italic text-[min(19vw,12.5rem)] leading-[0.92] text-mist-50/85"
+                className="display outline-type italic text-[min(19vw,12.5rem)] leading-[0.92]"
               />
             </motion.span>
           </h1>

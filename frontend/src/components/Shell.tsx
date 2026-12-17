@@ -55,7 +55,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 -mx-5 flex h-20 items-center justify-between gap-4 bg-gradient-to-b from-night-950/90 via-night-950/55 to-transparent px-5 sm:-mx-8 sm:px-8">
+      <header className="sticky top-0 z-30 -mx-5 flex h-20 items-center justify-between gap-4 bg-gradient-to-b from-night-950 via-night-950/80 to-transparent px-5 sm:-mx-8 sm:px-8">
         <a href="#/" className="group flex items-baseline gap-2.5" aria-label="Fogcast home">
           <span className="display text-[1.9rem] text-mist-50">
             Fog<em>cast</em>
