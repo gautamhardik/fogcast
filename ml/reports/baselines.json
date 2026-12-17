@@ -1,0 +1,150 @@
+{
+  "valid/persistence": {
+    "1-6h": {
+      "n": 5781.0,
+      "base_rate": 0.1245,
+      "pr_auc": 0.3625,
+      "brier": 0.1107,
+      "brier_skill": -0.0153
+    },
+    "7-12h": {
+      "n": 5769.0,
+      "base_rate": 0.1248,
+      "pr_auc": 0.1372,
+      "brier": 0.2014,
+      "brier_skill": -0.844
+    },
+    "13-24h": {
+      "n": 11502.0,
+      "base_rate": 0.1252,
+      "pr_auc": 0.1784,
+      "brier": 0.1742,
+      "brier_skill": -0.5908
+    },
+    "25-48h": {
+      "n": 22860.0,
+      "base_rate": 0.126,
+      "pr_auc": 0.1611,
+      "brier": 0.1855,
+      "brier_skill": -0.6848
+    },
+    "1-48h": {
+      "n": 45912.0,
+      "base_rate": 0.1255,
+      "pr_auc": 0.1772,
+      "brier": 0.1753,
+      "brier_skill": -0.5975
+    }
+  },
+  "valid/climatology": {
+    "1-6h": {
+      "n": 5781.0,
+      "base_rate": 0.1245,
+      "pr_auc": 0.4459,
+      "brier": 0.0836,
+      "brier_skill": 0.2329
+    },
+    "7-12h": {
+      "n": 5769.0,
+      "base_rate": 0.1248,
+      "pr_auc": 0.4463,
+      "brier": 0.0838,
+      "brier_skill": 0.2331
+    },
+    "13-24h": {
+      "n": 11502.0,
+      "base_rate": 0.1252,
+      "pr_auc": 0.4464,
+      "brier": 0.084,
+      "brier_skill": 0.233
+    },
+    "25-48h": {
+      "n": 22860.0,
+      "base_rate": 0.126,
+      "pr_auc": 0.4474,
+      "brier": 0.0844,
+      "brier_skill": 0.2336
+    },
+    "1-48h": {
+      "n": 45912.0,
+      "base_rate": 0.1255,
+      "pr_auc": 0.4468,
+      "brier": 0.0841,
+      "brier_skill": 0.2333
+    }
+  },
+  "test/persistence": {
+    "1-6h": {
+      "n": 11420.0,
+      "base_rate": 0.0823,
+      "pr_auc": 0.3589,
+      "brier": 0.0704,
+      "brier_skill": 0.068
+    },
+    "7-12h": {
+      "n": 11396.0,
+      "base_rate": 0.0825,
+      "pr_auc": 0.0941,
+      "brier": 0.1376,
+      "brier_skill": -0.818
+    },
+    "13-24h": {
+      "n": 22720.0,
+      "base_rate": 0.0827,
+      "pr_auc": 0.1396,
+      "brier": 0.1176,
+      "brier_skill": -0.5489
+    },
+    "25-48h": {
+      "n": 45152.0,
+      "base_rate": 0.0833,
+      "pr_auc": 0.1135,
+      "brier": 0.1285,
+      "brier_skill": -0.6833
+    },
+    "1-48h": {
+      "n": 90688.0,
+      "base_rate": 0.0829,
+      "pr_auc": 0.1343,
+      "brier": 0.1196,
+      "brier_skill": -0.5726
+    }
+  },
+  "test/climatology": {
+    "1-6h": {
+      "n": 11420.0,
+      "base_rate": 0.0823,
+      "pr_auc": 0.3147,
+      "brier": 0.0664,
+      "brier_skill": 0.1209
+    },
+    "7-12h": {
+      "n": 11396.0,
+      "base_rate": 0.0825,
+      "pr_auc": 0.3149,
+      "brier": 0.0665,
+      "brier_skill": 0.1214
+    },
+    "13-24h": {
+      "n": 22720.0,
+      "base_rate": 0.0827,
+      "pr_auc": 0.315,
+      "brier": 0.0667,
+      "brier_skill": 0.1214
+    },
+    "25-48h": {
+      "n": 45152.0,
+      "base_rate": 0.0833,
+      "pr_auc": 0.3156,
+      "brier": 0.067,
+      "brier_skill": 0.1229
+    },
+    "1-48h": {
+      "n": 90688.0,
+      "base_rate": 0.0829,
+      "pr_auc": 0.3152,
+      "brier": 0.0668,
+      "brier_skill": 0.1221
+    }
+  }
+}
