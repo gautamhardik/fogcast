@@ -1,8 +1,8 @@
 # Private project notes (not part of the product)
-docs/
+/docs/
 
 # Data (reproducible via ml/scripts/fetch_*.py)
-data/
+/data/
 
 # Python
 __pycache__/
