@@ -42,6 +42,7 @@ def cv_score(
     max_rounds: int = 3000,
     early_stopping: int = 100,
     on_fold: Callable[[int, float], None] | None = None,
+    features: list[str] = FEATURES,
 ) -> CVResult:
     """Mean held-out log loss over folds; each fold early-stops on its own held-out winters."""
     p = {**DEFAULT_PARAMS, **params}
@@ -50,8 +51,8 @@ def cv_score(
     for i, held_out in enumerate(folds):
         is_valid = data["season"].isin(held_out).to_numpy()
         train, valid = data[~is_valid], data[is_valid]
-        dtrain = lgb.Dataset(train[FEATURES], label=train["label"])
-        dvalid = lgb.Dataset(valid[FEATURES], label=valid["label"], reference=dtrain)
+        dtrain = lgb.Dataset(train[features], label=train["label"])
+        dvalid = lgb.Dataset(valid[features], label=valid["label"], reference=dtrain)
         booster = lgb.train(
             p,
             dtrain,

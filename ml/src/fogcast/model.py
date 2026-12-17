@@ -88,13 +88,14 @@ def train(
     valid_df: pd.DataFrame,
     *,
     params: dict[str, float | int | str] | None = None,
+    features: list[str] = FEATURES,
     max_rounds: int = 5000,
     early_stopping: int = 200,
 ) -> lgb.Booster:
     """Fit on train winters, stop early on the validation winter's log loss."""
     p = {**DEFAULT_PARAMS, **(params or {})}
-    dtrain = lgb.Dataset(train_df[FEATURES], label=train_df["label"], free_raw_data=True)
-    dvalid = lgb.Dataset(valid_df[FEATURES], label=valid_df["label"], reference=dtrain)
+    dtrain = lgb.Dataset(train_df[features], label=train_df["label"], free_raw_data=True)
+    dvalid = lgb.Dataset(valid_df[features], label=valid_df["label"], reference=dtrain)
     return lgb.train(
         p,
         dtrain,

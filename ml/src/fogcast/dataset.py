@@ -45,8 +45,25 @@ WX_FEATURES = [
     "wx_swrad",
     "wx_d_temp_3h",
 ]
+# Feature set v2 adds physically motivated context around the target hour. It was evaluated by
+# leave-winters-out CV (reports/feature_comparison.json) and NOT adopted: its effect was within
+# run-to-run noise (~0.5% log loss from LightGBM column sampling). Observed-minus-model bias
+# features at issue time were also tried and made every fold worse.
+WX_CONTEXT_FEATURES = [
+    "wx_dew",
+    "wx_wind_dir_sin",
+    "wx_wind_dir_cos",
+    "wx_d_spread_6h",
+    "wx_rh_max_6h",
+    "wx_wind_mean_6h",
+    "wx_swrad_prev_24h",
+    "wx_precip_prev_48h",
+]
 CAL_FEATURES = ["lead_h", "target_hour_ist_sin", "target_hour_ist_cos", "day_of_season"]
-FEATURES = OBS_FEATURES + WX_FEATURES + CAL_FEATURES
+
+FEATURES_V1 = OBS_FEATURES + WX_FEATURES + CAL_FEATURES
+FEATURES_V2 = OBS_FEATURES + WX_FEATURES + WX_CONTEXT_FEATURES + CAL_FEATURES
+FEATURES = FEATURES_V1
 
 
 def season_of(ts: pd.DatetimeIndex) -> pd.Series:
@@ -102,6 +119,18 @@ def weather_features(wx: pd.DataFrame) -> pd.DataFrame:
     feats["wx_precip"] = wx["precipitation"]
     feats["wx_swrad"] = wx["shortwave_radiation"]
     feats["wx_d_temp_3h"] = wx["temperature_2m"] - wx["temperature_2m"].shift(3)
+    rad = np.deg2rad(wx["wind_direction_10m"])
+    feats["wx_dew"] = wx["dew_point_2m"]
+    feats["wx_wind_dir_sin"] = np.sin(rad)
+    feats["wx_wind_dir_cos"] = np.cos(rad)
+    feats["wx_d_spread_6h"] = feats["wx_spread"] - feats["wx_spread"].shift(6)
+    feats["wx_rh_max_6h"] = wx["relative_humidity_2m"].rolling(6, min_periods=3).max()
+    feats["wx_wind_mean_6h"] = wx["wind_speed_10m"].rolling(6, min_periods=3).mean()
+    # Sunshine on the previous day and recent rain both shape overnight fog formation.
+    feats["wx_swrad_prev_24h"] = (
+        wx["shortwave_radiation"].shift(1).rolling(24, min_periods=12).sum()
+    )
+    feats["wx_precip_prev_48h"] = wx["precipitation"].shift(1).rolling(48, min_periods=24).sum()
     return feats
 
 
@@ -142,7 +171,7 @@ def build_dataset(
     data["season"] = season_of(pd.DatetimeIndex(data["target_time"])).to_numpy()
     data = data.dropna(subset=["label", "season"])
     data["label"] = data["label"].astype("int8")
-    float_cols = [c for c in FEATURES if c in data.columns]
+    float_cols = [c for c in FEATURES_V2 if c in data.columns]
     data[float_cols] = data[float_cols].astype("float32")
     return data.reset_index(drop=True)
 
