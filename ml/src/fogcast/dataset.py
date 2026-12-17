@@ -134,6 +134,27 @@ def weather_features(wx: pd.DataFrame) -> pd.DataFrame:
     return feats
 
 
+def _rows_for_lead(
+    obs_f: pd.DataFrame,
+    wx_f: pd.DataFrame,
+    issue_times: pd.DatetimeIndex,
+    lead: int,
+) -> pd.DataFrame:
+    """Feature rows for one lead time: observations at issue, weather and calendar at target."""
+    target_times = issue_times + pd.Timedelta(hours=lead)
+    part = obs_f.reindex(issue_times).reset_index(drop=True)
+    part = pd.concat([part, wx_f.reindex(target_times).reset_index(drop=True)], axis=1)
+    hour_ist = (target_times.hour + target_times.minute / 60 + IST_OFFSET_H) % 24
+    part["lead_h"] = float(lead)
+    part["target_hour_ist_sin"] = np.sin(2 * np.pi * hour_ist / 24)
+    part["target_hour_ist_cos"] = np.cos(2 * np.pi * hour_ist / 24)
+    part["day_of_season"] = day_of_season(target_times)
+    part["target_hour_ist"] = np.floor(hour_ist)
+    part["issue_time"] = issue_times
+    part["target_time"] = target_times
+    return part
+
+
 def build_dataset(
     hourly: pd.DataFrame,
     wx: pd.DataFrame,
@@ -150,19 +171,9 @@ def build_dataset(
 
     parts = []
     for lead in range(1, max_lead_h + 1):
-        target_times = issue_times + pd.Timedelta(hours=lead)
-        valid = target_times <= index.max()
-        it, tt = issue_times[valid], target_times[valid]
-        part = obs_f.loc[it].reset_index(drop=True)
-        part = pd.concat([part, wx_f.loc[tt].reset_index(drop=True)], axis=1)
-        hour_ist = (tt.hour + tt.minute / 60 + IST_OFFSET_H) % 24
-        part["lead_h"] = float(lead)
-        part["target_hour_ist_sin"] = np.sin(2 * np.pi * hour_ist / 24)
-        part["target_hour_ist_cos"] = np.cos(2 * np.pi * hour_ist / 24)
-        part["day_of_season"] = day_of_season(tt)
-        part["target_hour_ist"] = np.floor(hour_ist)
-        part["issue_time"] = it
-        part["target_time"] = tt
+        valid = issue_times + pd.Timedelta(hours=lead) <= index.max()
+        part = _rows_for_lead(obs_f, wx_f, issue_times[valid], lead)
+        tt = pd.DatetimeIndex(part["target_time"])
         part["label"] = hourly["low_vis"].reindex(tt).to_numpy()
         part["target_vis_m"] = hourly["vis_m"].reindex(tt).to_numpy()
         parts.append(part)
@@ -174,6 +185,36 @@ def build_dataset(
     float_cols = [c for c in FEATURES_V2 if c in data.columns]
     data[float_cols] = data[float_cols].astype("float32")
     return data.reset_index(drop=True)
+
+
+def build_inference_rows(
+    hourly: pd.DataFrame,
+    wx: pd.DataFrame,
+    issue_time: pd.Timestamp,
+    *,
+    max_lead_h: int = MAX_LEAD_H,
+) -> pd.DataFrame:
+    """Rows for one live forecast issued at `issue_time`, leads 1..max_lead_h (no labels).
+
+    `hourly` must contain the observations up to the issue time (at least the previous 24 h for
+    the rolling features); `wx` must cover the target hours. Missing values stay NaN, which the
+    model handles, and `obs_missing` flags an issue hour without a report.
+    """
+    issue = pd.DatetimeIndex([pd.Timestamp(issue_time).tz_convert("UTC").floor("h")])
+    full_index = pd.date_range(
+        min(hourly.index.min(), issue[0] - pd.Timedelta(hours=30)), issue[0], freq="h", tz="UTC"
+    )
+    hourly = hourly.reindex(full_index)
+    hourly["n_obs"] = hourly["n_obs"].fillna(0.0)
+    obs_f = observation_features(hourly)
+    wx_f = weather_features(wx)
+    rows = pd.concat(
+        [_rows_for_lead(obs_f, wx_f, issue, lead) for lead in range(1, max_lead_h + 1)],
+        ignore_index=True,
+    )
+    float_cols = [c for c in FEATURES_V2 if c in rows.columns]
+    rows[float_cols] = rows[float_cols].astype("float32")
+    return rows
 
 
 def build_forecast_input_dataset(
