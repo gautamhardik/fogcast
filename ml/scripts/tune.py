@@ -4,9 +4,9 @@ Usage:
     uv run python scripts/tune.py ../data/processed/dataset.parquet configs/params.json \
         reports/tuning.json [n_trials] [timeout_s]
 
-The current defaults are evaluated first as trial 0, so the report shows whether tuning helped.
-Test winters are never loaded here. Best parameters are written to configs/params.json for
-scripts/train.py; they replace the defaults only if their CV log loss is lower.
+The code defaults run as trial 0 and, if configs/params.json exists, the current parameters run as
+trial 1 (warm start). The params file is replaced only if a new trial beats both on CV log loss.
+Test winters are never loaded here.
 """
 
 import json
@@ -60,6 +60,9 @@ def main(dataset_path: str, params_out: str, report_out: str, n_trials: int, tim
     defaults = {k: DEFAULT_PARAMS[k] for k in TUNED_KEYS if k in DEFAULT_PARAMS}
     defaults.setdefault("min_gain_to_split", 0.0)
     study.enqueue_trial(defaults)
+    previous = json.loads(Path(params_out).read_text()) if Path(params_out).exists() else None
+    if previous is not None:
+        study.enqueue_trial(previous)
 
     started = time.time()
     study.optimize(
@@ -77,12 +80,24 @@ def main(dataset_path: str, params_out: str, report_out: str, n_trials: int, tim
     elapsed = time.time() - started
 
     default_trial = study.trials[0]
+    previous_trial = study.trials[1] if previous is not None else None
     best = study.best_trial
     if default_trial.value is None or best.value is None:
         raise RuntimeError("The default-parameter trial did not complete")
     default_loss, best_loss = float(default_trial.value), float(best.value)
-    improved = best.number != 0 and best_loss < default_loss
-    chosen = best.params if improved else defaults
+    previous_loss = (
+        float(previous_trial.value)
+        if previous_trial is not None and previous_trial.value is not None
+        else None
+    )
+    reference = min(default_loss, previous_loss) if previous_loss is not None else default_loss
+    improved = best.number not in (0, 1 if previous is not None else -1) and best_loss < reference
+    if improved:
+        chosen, chosen_name = best.params, "best"
+    elif previous is not None and previous_loss is not None and previous_loss < default_loss:
+        chosen, chosen_name = previous, "previous"
+    else:
+        chosen, chosen_name = defaults, "default"
     Path(params_out).parent.mkdir(parents=True, exist_ok=True)
     Path(params_out).write_text(json.dumps(chosen, indent=2), encoding="utf-8")
 
@@ -98,6 +113,15 @@ def main(dataset_path: str, params_out: str, report_out: str, n_trials: int, tim
             "cv_logloss": default_loss,
             "fold_logloss": default_trial.user_attrs.get("fold_logloss"),
         },
+        "previous": None
+        if previous is None
+        else {
+            "params": previous,
+            "cv_logloss": previous_loss,
+            "fold_logloss": previous_trial.user_attrs.get("fold_logloss")
+            if previous_trial
+            else None,
+        },
         "best": {
             "trial": best.number,
             "params": best.params,
@@ -106,7 +130,7 @@ def main(dataset_path: str, params_out: str, report_out: str, n_trials: int, tim
             "rounds": best.user_attrs.get("rounds"),
         },
         "improvement_pct": round(100 * (default_loss - best_loss) / default_loss, 2),
-        "chosen": "best" if improved else "default",
+        "chosen": chosen_name,
     }
     Path(report_out).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({k: report[k] for k in ("trials", "elapsed_s", "improvement_pct", "chosen")}))
@@ -114,5 +138,10 @@ def main(dataset_path: str, params_out: str, report_out: str, n_trials: int, tim
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    main(args[0], args[1], args[2], int(args[3]) if len(args) > 3 else 50,
-         int(args[4]) if len(args) > 4 else 1800)  # fmt: skip
+    main(
+        args[0],
+        args[1],
+        args[2],
+        int(args[3]) if len(args) > 3 else 50,
+        int(args[4]) if len(args) > 4 else 1800,
+    )

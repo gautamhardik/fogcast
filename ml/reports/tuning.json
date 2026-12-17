@@ -19,10 +19,10 @@
     ]
   ],
   "trials": {
-    "COMPLETE": 14,
-    "PRUNED": 11
+    "PRUNED": 65,
+    "COMPLETE": 15
   },
-  "elapsed_s": 1974,
+  "elapsed_s": 2338,
   "default": {
     "params": {
       "learning_rate": 0.03,
@@ -41,8 +41,7 @@
       0.17049325285640166
     ]
   },
-  "best": {
-    "trial": 13,
+  "previous": {
     "params": {
       "learning_rate": 0.06115253678345326,
       "num_leaves": 168,
@@ -58,14 +57,33 @@
       0.16910101680832226,
       0.22759833583961273,
       0.16698162170434777
-    ],
-    "rounds": [
-      35,
-      110,
-      65,
-      59
     ]
   },
-  "improvement_pct": 3.2,
+  "best": {
+    "trial": 63,
+    "params": {
+      "learning_rate": 0.04127181177578376,
+      "num_leaves": 326,
+      "min_data_in_leaf": 3217,
+      "feature_fraction": 0.7278014590671701,
+      "bagging_fraction": 0.3283156994043921,
+      "lambda_l2": 0.004578361706976281,
+      "min_gain_to_split": 0.2582699183749656
+    },
+    "cv_logloss": 0.23815381594767432,
+    "fold_logloss": [
+      0.3945342342291719,
+      0.16794495733213205,
+      0.22586183257197448,
+      0.16427423965741894
+    ],
+    "rounds": [
+      79,
+      329,
+      148,
+      195
+    ]
+  },
+  "improvement_pct": 3.79,
   "chosen": "best"
 }

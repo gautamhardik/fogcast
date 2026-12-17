@@ -70,11 +70,12 @@ def cv_score(
 def suggest_params(trial) -> Params:  # type: ignore[no-untyped-def]
     """Search space for one Optuna trial."""
     return {
-        "learning_rate": trial.suggest_float("learning_rate", 0.02, 0.1, log=True),
-        "num_leaves": trial.suggest_int("num_leaves", 15, 255, log=True),
-        "min_data_in_leaf": trial.suggest_int("min_data_in_leaf", 50, 2000, log=True),
-        "feature_fraction": trial.suggest_float("feature_fraction", 0.5, 1.0),
-        "bagging_fraction": trial.suggest_float("bagging_fraction", 0.5, 1.0),
-        "lambda_l2": trial.suggest_float("lambda_l2", 1e-3, 30.0, log=True),
-        "min_gain_to_split": trial.suggest_float("min_gain_to_split", 0.0, 1.0),
+        # Ranges widened after the first search put min_data_in_leaf at its old upper bound (2000).
+        "learning_rate": trial.suggest_float("learning_rate", 0.02, 0.15, log=True),
+        "num_leaves": trial.suggest_int("num_leaves", 15, 511, log=True),
+        "min_data_in_leaf": trial.suggest_int("min_data_in_leaf", 100, 20000, log=True),
+        "feature_fraction": trial.suggest_float("feature_fraction", 0.3, 1.0),
+        "bagging_fraction": trial.suggest_float("bagging_fraction", 0.3, 1.0),
+        "lambda_l2": trial.suggest_float("lambda_l2", 1e-3, 100.0, log=True),
+        "min_gain_to_split": trial.suggest_float("min_gain_to_split", 0.0, 2.0),
     }
