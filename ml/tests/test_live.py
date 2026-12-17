@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fogcast.dataset import FEATURES, build_inference_rows
+from fogcast.dataset import FEATURES, STATION_FEATURES, STATIONS, build_inference_rows
 from fogcast.live import parse_metars, relative_humidity
 from fogcast.metar import MILES_TO_M, to_hourly
 from fogcast.weather import HOURLY_VARS
@@ -75,11 +75,17 @@ def test_inference_rows_cover_48_leads_with_complete_features() -> None:
     hourly = to_hourly(parse_metars(records))
     idx = pd.date_range("2026-12-15", periods=24 * 6, freq="h", tz="UTC")
     wx = pd.DataFrame({v: 10.0 for v in HOURLY_VARS}, index=idx)
-    rows = build_inference_rows(hourly, wx, now)
+    stations = {code: hourly for code in STATIONS}
+    rows = build_inference_rows(hourly, wx, now, stations=stations)
     assert len(rows) == 48
     assert rows["issue_time"].iloc[0] == pd.Timestamp("2026-12-17 19:00", tz="UTC")
     assert rows["lead_h"].tolist() == list(range(1, 49))
     assert not rows[FEATURES].isna().any().any()
+
+    # Without other airports' reports, only their columns are missing (the model accepts NaN).
+    alone = build_inference_rows(hourly, wx, now)
+    assert alone[STATION_FEATURES].isna().all().all()
+    assert not alone[[f for f in FEATURES if f not in STATION_FEATURES]].isna().any().any()
 
 
 def test_inference_rows_flag_missing_issue_observation() -> None:
