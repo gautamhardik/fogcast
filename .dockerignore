@@ -4,4 +4,7 @@
 !ml/uv.lock
 !ml/src/fogcast/**
 !backend/forecast/app.py
+!backend/agent/app.py
+!backend/agent/logic.py
+!backend/agent/trip_agent.py
 **/__pycache__
