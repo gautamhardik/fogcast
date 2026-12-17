@@ -1,3 +1,5 @@
+# Local defaults. CI deploys (.github/workflows/deploy.yml) pass the bucket, image repositories
+# and CloudFormation execution role created by infra/bootstrap.yaml explicitly.
 version = 0.1
 
 [default.global.parameters]
@@ -11,17 +13,4 @@ parallel = true
 [default.deploy.parameters]
 capabilities = "CAPABILITY_IAM"
 confirm_changeset = true
-resolve_s3 = true
-resolve_image_repos = true
 parameter_overrides = "Env=dev"
-
-[prod.global.parameters]
-stack_name = "fogcast-prod"
-region = "ap-south-1"
-
-[prod.deploy.parameters]
-capabilities = "CAPABILITY_IAM"
-confirm_changeset = true
-resolve_s3 = true
-resolve_image_repos = true
-parameter_overrides = "Env=prod"

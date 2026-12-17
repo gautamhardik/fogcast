@@ -1,0 +1,83 @@
+name: Deploy
+
+# Deploys the dev stack after CI passes on main. Authentication is GitHub OIDC: the role
+# (infra/bootstrap.yaml) trusts only this repository's main branch, so there are no AWS keys.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy · dev
+    # Skips until infra/bootstrap.yaml is deployed and its outputs are stored as repo variables.
+    if: >
+      vars.AWS_DEPLOY_ROLE_ARN != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      AWS_REGION: ap-south-1
+      STACK: fogcast-dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: fogcast-deploy-${{ github.run_id }}
+
+      - uses: aws-actions/setup-sam@341eee193f458fa5aae5d52c94b0c5cf3a1c5a52 # v3
+        with:
+          use-installer: true
+
+      - name: Build
+        working-directory: infra
+        run: sam build --parallel
+        env:
+          SAM_CLI_TELEMETRY: "0"
+
+      - name: Deploy
+        working-directory: infra
+        env:
+          SAM_CLI_TELEMETRY: "0"
+        run: >
+          sam deploy
+          --stack-name "$STACK"
+          --region "$AWS_REGION"
+          --s3-bucket "${{ vars.DEPLOY_ARTIFACTS_BUCKET }}"
+          --s3-prefix "$STACK"
+          --image-repositories "ForecastFunction=${{ vars.FORECAST_IMAGE_REPO }}"
+          --image-repositories "AgentFunction=${{ vars.AGENT_IMAGE_REPO }}"
+          --role-arn "${{ vars.CFN_EXECUTION_ROLE_ARN }}"
+          --capabilities CAPABILITY_IAM
+          --parameter-overrides "Env=dev AllowedOrigin=${{ vars.ALLOWED_ORIGIN || '*' }}"
+          --no-confirm-changeset
+          --no-fail-on-empty-changeset
+
+      - name: Stack outputs
+        run: >
+          aws cloudformation describe-stacks --stack-name "$STACK"
+          --query "Stacks[0].Outputs[].[OutputKey,OutputValue]" --output table
+
+      - name: Smoke test the public API
+        run: |
+          api=$(aws cloudformation describe-stacks --stack-name "$STACK" \
+            --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$api/health")
+          echo "GET /health -> $code (503 is expected until the first forecast is published)"
+          test "$code" = "200" -o "$code" = "503"
