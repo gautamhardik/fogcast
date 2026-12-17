@@ -5,6 +5,9 @@ Usage:
         reports/model_eval.json [configs/params.json]
 
 The optional params file (written by scripts/tune.py) overrides the default hyperparameters.
+Observations of the other airports (dataset.STATIONS) are read from the folder next to the
+forecast folder, e.g. ../data/raw/vilk. In training, each airport's features are hidden on 25% of
+rows (dataset.mask_stations) so the model copes when a live report is missing.
 
 Two test evaluations are reported for the 2024-25 and 2025-26 winters:
 - "reanalysis": weather features from ERA5 (an upper bound on skill);
@@ -27,16 +30,22 @@ import pandas as pd
 
 from fogcast import model as fm
 from fogcast.baselines import Climatology, persistence
-from fogcast.dataset import build_forecast_input_dataset
+from fogcast.dataset import STATIONS, build_forecast_input_dataset, mask_stations
 from fogcast.evaluate import SPLITS, operating_point, reliability, score_by_lead, split_of
+from fogcast.metar import load_observations, to_hourly
 
 GATE_BUCKETS = ("7-12h", "13-24h")
 COLS = ["n", "base_rate", "pr_auc", "brier", "brier_skill"]
+STATION_DROPOUT = 0.25
 
 
 def load_forecasts(folder: Path, day: int) -> pd.DataFrame:
     files = sorted(folder.glob(f"prev_day{day}_*.parquet"))
     return pd.concat(pd.read_parquet(f) for f in files).sort_index()
+
+
+def load_stations(raw: Path) -> dict[str, pd.DataFrame]:
+    return {code: to_hourly(load_observations(raw / code.lower(), code)) for code in STATIONS}
 
 
 def evaluate(name: str, frame: pd.DataFrame, booster, clim: Climatology) -> dict:
@@ -69,12 +78,16 @@ def main(
     test_df = data[data["split"] == "test"]
     print(f"rows: train {len(train_df):,} · valid {len(valid_df):,} · test {len(test_df):,}")
 
-    booster = fm.train(train_df, valid_df, params=params)
+    seed = int(params.get("seed", 42))
+    booster = fm.train(mask_stations(train_df, STATION_DROPOUT, seed), valid_df, params=params)
     clim = Climatology().fit(train_df)
     print(f"best iteration: {booster.best_iteration}")
 
     fc = build_forecast_input_dataset(
-        hourly, load_forecasts(Path(forecast_dir), 1), load_forecasts(Path(forecast_dir), 2)
+        hourly,
+        load_forecasts(Path(forecast_dir), 1),
+        load_forecasts(Path(forecast_dir), 2),
+        stations=load_stations(Path(forecast_dir).parent),
     )
     fc = fc[fc["season"].isin(SPLITS["test"])].dropna(subset=["wx_temp"])
     test_df = test_df.copy()
@@ -151,6 +164,7 @@ def main(
         valid_seasons=SPLITS["valid"],
         calibration=asdict(final_cal),
         metrics=metrics,
+        training={"stations": list(STATIONS), "station_dropout": STATION_DROPOUT, "seed": seed},
     )
     out = fm.save(booster, manifest, Path(models_dir))
     report = {

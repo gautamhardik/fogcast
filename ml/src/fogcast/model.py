@@ -81,6 +81,7 @@ class Manifest:
         default_factory=lambda: datetime.now(UTC).isoformat(timespec="seconds")
     )
     metrics: dict = field(default_factory=dict)
+    training: dict = field(default_factory=dict)
 
 
 def train(
