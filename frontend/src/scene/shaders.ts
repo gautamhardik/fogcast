@@ -48,9 +48,8 @@ ${NOISE}
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
-  // Teal-black overhead against the orange horizon: the classic cinema grade.
-  vec3 top = vec3(0.004, 0.020, 0.028);
-  vec3 mid = vec3(0.030, 0.070, 0.085);
+  vec3 top = vec3(0.010, 0.016, 0.026);
+  vec3 mid = vec3(0.040, 0.062, 0.090);
   vec3 col = mix(mid, top, smoothstep(0.0, 0.65, h));
 
   // Stars, hidden as the fog thickens.
@@ -68,6 +67,12 @@ void main() {
   float disc = smoothstep(0.9993, 0.9996, m) * (1.0 - uFog * 0.85);
   float halo = pow(m, mix(900.0, 28.0, uFog)) * mix(0.35, 0.5, uFog);
   col += vec3(0.86, 0.91, 1.0) * (disc + halo);
+
+  // First light: a thin warm band low in the east, beyond the far end of the runway. It is
+  // the only warm thing in the sky, and it dims as the fog closes in.
+  float east = pow(max(dot(normalize(d.xz + 1e-4), vec2(0.0, -1.0)), 0.0), 3.0);
+  float dawn = exp(-abs(h - 0.015) * 16.0) * east;
+  col += vec3(0.80, 0.46, 0.26) * dawn * 0.5 * (1.0 - 0.55 * uFog);
 
   // Horizon haze rising with the fog.
   float haze = exp(-max(h, 0.0) * mix(10.0, 1.3, uFog));
@@ -103,10 +108,10 @@ void main() {
   float dist = length(vWorld - cameraPosition);
   float aa = 0.004 * dist + 0.01;
 
-  vec3 col = vec3(0.020, 0.017, 0.014) + 0.012 * vnoise(vWorld.xz * 0.6);
+  vec3 col = vec3(0.016, 0.020, 0.024) + 0.012 * vnoise(vWorld.xz * 0.6);
   float halfW = 2.6;
   float onRunway = band(x, halfW, aa) * step(z, 0.0) * step(-320.0, z);
-  vec3 asphalt = vec3(0.050, 0.046, 0.043) + 0.02 * fbm(vWorld.xz * 1.7);
+  vec3 asphalt = vec3(0.044, 0.048, 0.054) + 0.02 * fbm(vWorld.xz * 1.7);
   // Tyre marks darken the touchdown zone.
   asphalt *= 1.0 - 0.35 * band(abs(x) - 0.9, 0.5, 0.3) * smoothstep(-90.0, -30.0, z) * smoothstep(-4.0, -20.0, z);
 
@@ -155,26 +160,29 @@ void main() {
   float flash = 1.0;
   float grow = 1.0;
   if (aPhase >= 0.0) {
-    // Sequenced approach strobes: the "rabbit" running towards the threshold.
-    float t = fract(uTime * 1.7 - aPhase * 0.08);
-    flash = 0.1 + 3.2 * exp(-t * 16.0);
+    // The approach lights breathe in sequence towards the threshold. This is a slow swell,
+    // never a flash: sudden bright light is hard on the eyes.
+    float t = fract(uTime * 0.35 - aPhase * 0.07);
+    flash = 0.55 + 0.45 * sin(t * 3.14159);
   } else if (aPhase < -1.5) {
     // Slow beacon.
-    flash = 0.15 + 1.6 * smoothstep(0.75, 1.0, sin(uTime * 2.2 + aPhase * 3.0));
+    flash = 0.6 + 0.4 * sin(uTime * 1.1 + aPhase * 3.0);
   }
   if (aHour >= 0.0) {
     // A slow pulse runs down the runway through the hours; the inspected hour flares.
-    float wave = fract(uTime * 0.22 - aHour / 48.0);
-    flash *= 1.0 + 1.1 * exp(-wave * 9.0);
+    // A gentle swell travels down the runway through the hours; the inspected hour stands
+    // a little brighter and larger.
+    float wave = fract(uTime * 0.12 - aHour / 48.0);
+    flash *= 1.0 + 0.3 * sin(wave * 3.14159);
     if (abs(aHour - uActive) < 0.5) {
-      flash *= 2.4 + 0.8 * sin(uTime * 9.0);
-      grow = 2.2;
+      flash *= 1.6;
+      grow = 1.7;
     }
   }
   vHalo = uFog;
   vColor = color * flash;
   float size = aSize * grow * uScale * (1.0 + uFog * 3.2) / d;
-  gl_PointSize = clamp(size, 1.5, 280.0);
+  gl_PointSize = clamp(size, 1.5, 120.0);
   gl_Position = projectionMatrix * mv;
 }
 `
@@ -188,8 +196,8 @@ varying float vHalo;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
   // In fog each light is dimmer at its core and spread into a wide, faint halo.
-  float core = exp(-r * r * mix(34.0, 160.0, vHalo)) * mix(3.6, 1.5, vHalo);
-  float glow = exp(-r * mix(7.0, 4.2, vHalo)) * mix(0.1, 0.07, vHalo);
+  float core = exp(-r * r * mix(34.0, 160.0, vHalo)) * mix(2.4, 1.2, vHalo);
+  float glow = exp(-r * mix(7.0, 4.4, vHalo)) * mix(0.08, 0.05, vHalo);
   float intensity = (core + glow) * vAlpha * smoothstep(1.0, 0.65, r);
   gl_FragColor = vec4(vColor * intensity, 1.0);
 }
@@ -224,7 +232,7 @@ void main() {
   // uv.y is 1 at the lamp and 0 at the far end of the cone.
   float along = pow(vUv.y, 1.6);
   float soft = pow(vEdge, 1.8);
-  float shimmer = 0.85 + 0.15 * sin(vUv.y * 40.0 - uTime * 3.0 + vUv.x * 12.0);
+  float shimmer = 0.92 + 0.08 * sin(vUv.y * 30.0 - uTime * 1.2 + vUv.x * 9.0);
   float scatter = 0.04 + 0.96 * smoothstep(0.05, 0.8, uFog);
   float through = exp(-pow(uDensity * vDist * 0.55, 2.0));
   float a = along * soft * shimmer * scatter * through * uBeamPower;
@@ -237,7 +245,6 @@ export const finalShader = {
   uniforms: {
     tDiffuse: { value: null },
     uTime: { value: 0 },
-    uBurst: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -250,7 +257,6 @@ export const finalShader = {
     precision highp float;
     uniform sampler2D tDiffuse;
     uniform float uTime;
-    uniform float uBurst;
     varying vec2 vUv;
     float hash(vec2 p) {
       p = fract(p * vec2(443.897, 441.423));
@@ -260,7 +266,7 @@ export const finalShader = {
     void main() {
       vec2 centred = vUv - 0.5;
       float r2 = dot(centred, centred);
-      vec2 shift = centred * r2 * (0.012 + 0.03 * uBurst);
+      vec2 shift = centred * r2 * 0.006;
       vec3 col = vec3(
         texture2D(tDiffuse, vUv - shift).r,
         texture2D(tDiffuse, vUv).g,
@@ -271,9 +277,9 @@ export const finalShader = {
       col = min(col, 0.82) + 0.18 * (1.0 - exp(-over * 2.2));
       // Grade: push shadows towards teal, keep highlights warm.
       float lum = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(col * vec3(0.86, 1.0, 1.1), col, smoothstep(0.0, 0.35, lum));
-      col *= 1.0 - 0.6 * smoothstep(0.1, 0.6, r2);
-      col += (hash(vUv * 1000.0 + fract(uTime) * 91.7) - 0.5) * 0.035;
+      col = mix(col * vec3(0.93, 1.0, 1.06), col, smoothstep(0.0, 0.35, lum));
+      col *= 1.0 - 0.5 * smoothstep(0.1, 0.62, r2);
+      col += (hash(vUv * 1000.0 + fract(uTime) * 91.7) - 0.5) * 0.022;
       gl_FragColor = vec4(col, 1.0);
     }
   `,
@@ -311,7 +317,7 @@ void main() {
   float n = fbm(p + 0.5 * vec2(fbm(p * 0.6 + uTime * 0.015), fbm(p * 0.8 - uTime * 0.01)));
   float shape = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.25, vUv.y)
     * smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
-  float amount = clamp(0.04 + pow(uFog, 1.4) * 0.96 + uBurst * 0.5, 0.0, 1.4);
+  float amount = clamp(0.04 + pow(uFog, 1.4) * 0.96 + uBurst * 0.2, 0.0, 1.2);
   float a = smoothstep(0.5 - 0.38 * amount, 1.0 - 0.2 * amount, n) * shape * uAlpha * amount;
   // Thin out towards the ground so banks never end in a hard line where they meet it.
   a *= smoothstep(-0.5, 4.5, vWorld.y);
@@ -324,8 +330,8 @@ void main() {
   float pd = distance(gl_FragCoord.xy, uPointer);
   a *= mix(0.12, 1.0, smoothstep(40.0 * uPixelRatio, 300.0 * uPixelRatio, pd));
 
-  // Lit from below: brighter and more orange where the bank is thick.
-  vec3 col = mix(uFogColor * 0.8, vec3(1.0, 0.72, 0.42), n * 0.55);
+  // Silver where the bank is thick, with the dark of the night behind the thin parts.
+  vec3 col = mix(uFogColor * 0.85, vec3(0.78, 0.82, 0.87), n * 0.5);
   gl_FragColor = vec4(col, a);
 }
 `
@@ -354,6 +360,6 @@ varying float vAlpha;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
   float a = smoothstep(1.0, 0.0, r) * vAlpha;
-  gl_FragColor = vec4(vec3(1.0, 0.82, 0.6) * a, a);
+  gl_FragColor = vec4(vec3(0.88, 0.92, 1.0) * a, a);
 }
 `
