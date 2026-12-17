@@ -34,13 +34,51 @@ jobs:
         run: uv sync --locked
 
       - name: Lint
-        run: uv run ruff check --output-format=github .
+        run: uv run ruff check --output-format=github . ../backend
 
       - name: Format
-        run: uv run ruff format --check .
+        run: uv run ruff format --check . ../backend
 
       - name: Type check
         run: uv run mypy src scripts
 
-      - name: Tests
+      - name: Tests (ml)
         run: uv run pytest -q
+
+      - name: Tests (Lambda handlers, mocked AWS)
+        run: uv run pytest -q ../backend/tests -W ignore::UserWarning
+
+  infra:
+    name: infra · template lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Lint SAM template
+        run: uvx cfn-lint infra/template.yaml
+
+  image:
+    name: forecast image · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the forecast Lambda image
+        run: docker build -f backend/forecast/Dockerfile -t fogcast-forecast:ci .
+
+      - name: Smoke-test imports inside the image
+        run: >
+          docker run --rm --entrypoint python fogcast-forecast:ci -c
+          "import lightgbm, pandas, aws_lambda_powertools, fogcast.live, fogcast.model;
+          print('imports ok')"
+
+      - name: Report image size
+        run: docker image ls fogcast-forecast:ci --format '{{.Size}}'
