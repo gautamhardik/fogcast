@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
+    "sync:reports": "node scripts/sync-reports.mjs",
+    "prebuild": "npm run sync:reports",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint .",

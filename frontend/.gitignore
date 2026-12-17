@@ -1,3 +1,6 @@
 !.env.example
 *.tsbuildinfo
 coverage/
+# The repository ignores data/ folders (raw ML data); these two hold small files the site ships.
+!/public/data/
+!/src/data/
