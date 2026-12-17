@@ -18,6 +18,8 @@ import pandas as pd
 from fogcast.evaluate import SPLITS, split_of
 from fogcast.tuning import cv_score, winter_folds
 
+STATION_DROPOUT = 0.25  # as in scripts/train.py
+
 SEEDS = (1, 2, 3)
 
 
@@ -34,7 +36,9 @@ def main(dataset_path: str, current_path: str, candidate_path: str, report_path:
     for name, params in sets.items():
         losses = []
         for seed in SEEDS:
-            result = cv_score(data, {**params, "seed": seed}, folds)
+            result = cv_score(
+                data, {**params, "seed": seed}, folds, station_dropout=STATION_DROPOUT
+            )
             losses.append(result.mean_logloss)
             print(f"{name} seed {seed}: {result.mean_logloss:.5f}", flush=True)
         means[name] = float(np.mean(losses))

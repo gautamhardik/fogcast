@@ -13,7 +13,7 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
-from fogcast.dataset import FEATURES
+from fogcast.dataset import FEATURES, mask_stations
 from fogcast.model import DEFAULT_PARAMS
 
 Params = dict[str, float | int | str]
@@ -43,14 +43,20 @@ def cv_score(
     early_stopping: int = 100,
     on_fold: Callable[[int, float], None] | None = None,
     features: list[str] = FEATURES,
+    station_dropout: float = 0.0,
 ) -> CVResult:
-    """Mean held-out log loss over folds; each fold early-stops on its own held-out winters."""
+    """Mean held-out log loss over folds; each fold early-stops on its own held-out winters.
+
+    `station_dropout` hides other airports' features on that share of training rows, as the
+    released model is trained (held-out rows are never masked).
+    """
     p = {**DEFAULT_PARAMS, **params}
     losses: list[float] = []
     rounds: list[int] = []
     for i, held_out in enumerate(folds):
         is_valid = data["season"].isin(held_out).to_numpy()
         train, valid = data[~is_valid], data[is_valid]
+        train = mask_stations(train, station_dropout, seed=int(p.get("seed", 42)) + i)
         dtrain = lgb.Dataset(train[features], label=train["label"])
         dvalid = lgb.Dataset(valid[features], label=valid["label"], reference=dtrain)
         booster = lgb.train(

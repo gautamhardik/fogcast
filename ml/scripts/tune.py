@@ -21,6 +21,7 @@ from fogcast.evaluate import SPLITS, split_of
 from fogcast.model import DEFAULT_PARAMS
 from fogcast.tuning import cv_score, suggest_params, winter_folds
 
+STATION_DROPOUT = 0.25  # as in scripts/train.py
 TUNED_KEYS = (
     "learning_rate",
     "num_leaves",
@@ -46,7 +47,7 @@ def main(dataset_path: str, params_out: str, report_out: str, n_trials: int, tim
             if trial.should_prune():
                 raise optuna.TrialPruned()
 
-        result = cv_score(data, params, folds, on_fold=report)
+        result = cv_score(data, params, folds, on_fold=report, station_dropout=STATION_DROPOUT)
         trial.set_user_attr("fold_logloss", result.fold_logloss)
         trial.set_user_attr("rounds", result.rounds)
         return result.mean_logloss
