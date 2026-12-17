@@ -35,3 +35,20 @@ def test_splits_are_time_ordered() -> None:
     splits = split_of(seasons)
     assert list(splits[:3]) == ["train", "valid", "test"]
     assert pd.isna(splits.iloc[3])
+
+
+def test_operating_point_counts() -> None:
+    from fogcast.evaluate import operating_point
+
+    y = np.array([1, 1, 0, 0])
+    p = np.array([0.9, 0.1, 0.8, 0.2])
+    point = operating_point(y, p, 0.5)
+    assert point["pod"] == 0.5 and point["far"] == 0.5 and point["csi"] == pytest.approx(1 / 3)
+
+
+def test_reliability_bins() -> None:
+    from fogcast.evaluate import reliability
+
+    table = reliability(np.array([0, 1, 1, 1]), np.array([0.05, 0.95, 0.95, 0.95]), bins=2)
+    assert list(table["n"]) == [1, 3]
+    assert list(table["observed"]) == [0.0, 1.0]
