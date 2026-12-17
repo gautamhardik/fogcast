@@ -9,6 +9,11 @@ Observations of the other airports (dataset.STATIONS) are read from the folder n
 forecast folder, e.g. ../data/raw/vilk. In training, each airport's features are hidden on 25% of
 rows (dataset.mask_stations) so the model copes when a live report is missing.
 
+Half of the training rows also get a sampled forecast-minus-reanalysis error vector added to
+their weather features (fogcast.augment), from archived forecasts in ../data/raw/forecast_valid
+(Feb 2024) and the test winters (weather only, never labels). To keep the test honest, each test
+winter is scored by a model whose errors exclude that winter; the shipped model uses all of them.
+
 Two test evaluations are reported for the 2024-25 and 2025-26 winters:
 - "reanalysis": weather features from ERA5 (an upper bound on skill);
 - "forecast": weather features from archived 1-2 day-ahead forecasts (what production sees).
@@ -25,18 +30,22 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
 from fogcast import model as fm
+from fogcast.augment import add_forecast_errors, forecast_errors
 from fogcast.baselines import Climatology, persistence
-from fogcast.dataset import STATIONS, build_forecast_input_dataset, mask_stations
+from fogcast.dataset import STATIONS, build_forecast_input_dataset, mask_stations, season_of
 from fogcast.evaluate import SPLITS, operating_point, reliability, score_by_lead, split_of
 from fogcast.metar import load_observations, to_hourly
+from fogcast.weather import load_era5
 
 GATE_BUCKETS = ("7-12h", "13-24h")
 COLS = ["n", "base_rate", "pr_auc", "brier", "brier_skill"]
 STATION_DROPOUT = 0.25
+FORECAST_ERROR_SHARE = 0.5
 
 
 def load_forecasts(folder: Path, day: int) -> pd.DataFrame:
@@ -48,8 +57,44 @@ def load_stations(raw: Path) -> dict[str, pd.DataFrame]:
     return {code: to_hourly(load_observations(raw / code.lower(), code)) for code in STATIONS}
 
 
-def evaluate(name: str, frame: pd.DataFrame, booster, clim: Climatology) -> dict:
-    frame["p_model"] = fm.predict(booster, frame)
+def error_sources(raw: Path) -> dict[int, dict[str, pd.DataFrame]]:
+    """Forecast-minus-ERA5 weather-feature errors per forecast day and winter."""
+    era5 = load_era5(raw / "era5")
+    sources: dict[int, dict[str, pd.DataFrame]] = {}
+    for day in (1, 2):
+        forecasts = pd.concat(
+            [load_forecasts(raw / "forecast_valid", day), load_forecasts(raw / "forecast", day)]
+        )
+        errors = forecast_errors(forecasts[~forecasts.index.duplicated()], era5)
+        seasons = season_of(pd.DatetimeIndex(errors.index))
+        sources[day] = {
+            str(s): errors[(seasons == s).to_numpy()] for s in seasons.dropna().unique()
+        }
+    return sources
+
+
+def pools_without(
+    sources: dict[int, dict[str, pd.DataFrame]], held_out: str | None
+) -> dict[int, np.ndarray]:
+    return {
+        day: pd.concat(v for k, v in by_season.items() if k != held_out).to_numpy("float32")
+        for day, by_season in sources.items()
+    }
+
+
+def predict_by_season(frame: pd.DataFrame, boosters: dict[str, lgb.Booster]) -> np.ndarray:
+    """Each test winter is scored by the model that did not see its forecast errors."""
+    prob = np.full(len(frame), np.nan)
+    for season, booster in boosters.items():
+        rows = (frame["season"] == season).to_numpy()
+        prob[rows] = fm.predict(booster, frame.loc[rows])
+    return prob
+
+
+def evaluate(
+    name: str, frame: pd.DataFrame, boosters: dict[str, lgb.Booster], clim: Climatology
+) -> dict:
+    frame["p_model"] = predict_by_season(frame, boosters)
     frame["p_climatology"] = clim.predict(frame)
     frame["p_persistence"] = persistence(frame)
     tables = {k: score_by_lead(frame, f"p_{k}") for k in ("model", "climatology", "persistence")}
@@ -79,22 +124,39 @@ def main(
     print(f"rows: train {len(train_df):,} · valid {len(valid_df):,} · test {len(test_df):,}")
 
     seed = int(params.get("seed", 42))
-    booster = fm.train(mask_stations(train_df, STATION_DROPOUT, seed), valid_df, params=params)
+    raw = Path(forecast_dir).parent
+    sources = error_sources(raw)
+    print(
+        "forecast-error vectors:",
+        {d: {k: len(v) for k, v in s.items()} for d, s in sources.items()},
+    )
+
+    def fit(held_out: str | None) -> lgb.Booster:
+        augmented = add_forecast_errors(
+            train_df, pools_without(sources, held_out), FORECAST_ERROR_SHARE, seed
+        )
+        return fm.train(mask_stations(augmented, STATION_DROPOUT, seed), valid_df, params=params)
+
+    eval_boosters = {season: fit(season) for season in SPLITS["test"]}
+    booster = fit(None)
     clim = Climatology().fit(train_df)
-    print(f"best iteration: {booster.best_iteration}")
+    print(
+        f"best iteration: {booster.best_iteration} (evaluation models: "
+        f"{ {s: b.best_iteration for s, b in eval_boosters.items()} })"
+    )
 
     fc = build_forecast_input_dataset(
         hourly,
         load_forecasts(Path(forecast_dir), 1),
         load_forecasts(Path(forecast_dir), 2),
-        stations=load_stations(Path(forecast_dir).parent),
+        stations=load_stations(raw),
     )
     fc = fc[fc["season"].isin(SPLITS["test"])].dropna(subset=["wx_temp"])
     test_df = test_df.copy()
     fc = fc.copy()
     results = {
-        "reanalysis": evaluate("reanalysis", test_df, booster, clim),
-        "forecast": evaluate("forecast", fc, booster, clim),
+        "reanalysis": evaluate("reanalysis", test_df, eval_boosters, clim),
+        "forecast": evaluate("forecast", fc, eval_boosters, clim),
     }
 
     # Cross-fitted calibration: fit on one test winter, score on the other, both ways.
@@ -107,7 +169,9 @@ def main(
     results["forecast"]["calibrated"] = score_by_lead(fc, "p_calibrated")
     print("\n== test (forecast inputs) · model, cross-fitted calibration ==")
     print(results["forecast"]["calibrated"][COLS].to_string(float_format=lambda v: f"{v:.3f}"))
-    final_cal = fm.Calibrator.fit(fc["p_model"], fc["label"])
+    # The shipped model saw the test winters' forecast errors (weather only, no labels), so its
+    # calibrator is fitted on its own predictions for those winters.
+    final_cal = fm.Calibrator.fit(fm.predict(booster, fc), fc["label"])
 
     mid = fc[(fc["lead_h"] >= 13) & (fc["lead_h"] <= 24)]
     points = [operating_point(mid["label"], mid["p_calibrated"], t) for t in (0.2, 0.3, 0.4, 0.5)]
@@ -164,7 +228,16 @@ def main(
         valid_seasons=SPLITS["valid"],
         calibration=asdict(final_cal),
         metrics=metrics,
-        training={"stations": list(STATIONS), "station_dropout": STATION_DROPOUT, "seed": seed},
+        training={
+            "stations": list(STATIONS),
+            "station_dropout": STATION_DROPOUT,
+            "forecast_error_share": FORECAST_ERROR_SHARE,
+            "forecast_error_vectors": {
+                str(d): {k: len(v) for k, v in s.items()} for d, s in sources.items()
+            },
+            "evaluation": "each test winter scored by a model trained without its forecast errors",
+            "seed": seed,
+        },
     )
     out = fm.save(booster, manifest, Path(models_dir))
     report = {
