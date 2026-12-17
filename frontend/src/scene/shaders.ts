@@ -48,8 +48,9 @@ ${NOISE}
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
-  vec3 top = vec3(0.010, 0.022, 0.050);
-  vec3 mid = vec3(0.045, 0.095, 0.175);
+  // Teal-black overhead against the orange horizon: the classic cinema grade.
+  vec3 top = vec3(0.004, 0.020, 0.028);
+  vec3 mid = vec3(0.030, 0.070, 0.085);
   vec3 col = mix(mid, top, smoothstep(0.0, 0.65, h));
 
   // Stars, hidden as the fog thickens.
@@ -102,10 +103,10 @@ void main() {
   float dist = length(vWorld - cameraPosition);
   float aa = 0.004 * dist + 0.01;
 
-  vec3 col = vec3(0.016, 0.026, 0.034) + 0.012 * vnoise(vWorld.xz * 0.6);
+  vec3 col = vec3(0.020, 0.017, 0.014) + 0.012 * vnoise(vWorld.xz * 0.6);
   float halfW = 2.6;
   float onRunway = band(x, halfW, aa) * step(z, 0.0) * step(-320.0, z);
-  vec3 asphalt = vec3(0.045, 0.052, 0.064) + 0.02 * fbm(vWorld.xz * 1.7);
+  vec3 asphalt = vec3(0.050, 0.046, 0.043) + 0.02 * fbm(vWorld.xz * 1.7);
   // Tyre marks darken the touchdown zone.
   asphalt *= 1.0 - 0.35 * band(abs(x) - 0.9, 0.5, 0.3) * smoothstep(-90.0, -30.0, z) * smoothstep(-4.0, -20.0, z);
 
@@ -268,7 +269,10 @@ export const finalShader = {
       // Roll highlights off gently instead of clipping them.
       vec3 over = max(col - 0.82, 0.0);
       col = min(col, 0.82) + 0.18 * (1.0 - exp(-over * 2.2));
-      col *= 1.0 - 0.55 * smoothstep(0.12, 0.62, r2);
+      // Grade: push shadows towards teal, keep highlights warm.
+      float lum = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(col * vec3(0.86, 1.0, 1.1), col, smoothstep(0.0, 0.35, lum));
+      col *= 1.0 - 0.6 * smoothstep(0.1, 0.6, r2);
       col += (hash(vUv * 1000.0 + fract(uTime) * 91.7) - 0.5) * 0.035;
       gl_FragColor = vec4(col, 1.0);
     }
@@ -320,7 +324,8 @@ void main() {
   float pd = distance(gl_FragCoord.xy, uPointer);
   a *= mix(0.12, 1.0, smoothstep(40.0 * uPixelRatio, 300.0 * uPixelRatio, pd));
 
-  vec3 col = mix(uFogColor * 1.05, vec3(0.80, 0.86, 0.94), n * 0.45);
+  // Lit from below: brighter and more orange where the bank is thick.
+  vec3 col = mix(uFogColor * 0.8, vec3(1.0, 0.72, 0.42), n * 0.55);
   gl_FragColor = vec4(col, a);
 }
 `
@@ -349,6 +354,6 @@ varying float vAlpha;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
   float a = smoothstep(1.0, 0.0, r) * vAlpha;
-  gl_FragColor = vec4(vec3(0.85, 0.9, 1.0) * a, a);
+  gl_FragColor = vec4(vec3(1.0, 0.82, 0.6) * a, a);
 }
 `

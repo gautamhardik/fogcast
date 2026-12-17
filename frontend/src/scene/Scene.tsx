@@ -27,8 +27,9 @@ import {
 } from './shaders'
 import { sceneTargets, type SceneView } from './store'
 
-const CLEAR_FOG = new THREE.Color('#16263c')
-const DENSE_FOG = new THREE.Color('#8fa2b8')
+// Fog over a city at night is lit from below by sodium lamps, hence the orange.
+const CLEAR_FOG = new THREE.Color('#150d07')
+const DENSE_FOG = new THREE.Color('#c27a34')
 const HOUR_COUNT = 48
 const HOUR_SPACING = 6.5
 const HOUR_START_Z = -6
@@ -242,9 +243,9 @@ const RED: Rgb = [1, 0.16, 0.12]
 const GREEN: Rgb = [0.2, 1, 0.5]
 const AMBER: Rgb = [1, 0.66, 0.22]
 const BLUE: Rgb = [0.25, 0.45, 1]
-const RISK_LOW: Rgb = [0.37, 0.92, 0.83]
-const RISK_MODERATE: Rgb = [0.98, 0.75, 0.14]
-const RISK_HIGH: Rgb = [0.98, 0.3, 0.4]
+const RISK_LOW: Rgb = [0.5, 0.9, 1]
+const RISK_MODERATE: Rgb = [1, 0.69, 0.13]
+const RISK_HIGH: Rgb = [1, 0.18, 0.08]
 
 function seeded(seed: number): () => number {
   let state = seed
@@ -542,7 +543,7 @@ const AIRCRAFT_LIGHTS: LightSpec[] = [
 /** A simple airliner silhouette that lands out of the fog every so often. */
 function Aircraft({ uniforms }: { uniforms: Uniforms }) {
   const group = useRef<THREE.Group>(null)
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: '#0d1727' }), [])
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: '#050403' }), [])
   useDispose(material)
   const beam = useBeam(uniforms, 46, 3.4, '#eaf2ff', 0.85)
 
@@ -629,7 +630,7 @@ export default function Scene({ lite, still, paused, onReady, onLost }: ScenePro
       gl={{ antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: 52, near: 0.3, far: 900, position: start.position }}
       onCreated={({ gl }) => {
-        gl.setClearColor('#050b15')
+        gl.setClearColor('#060403')
         gl.domElement.addEventListener('webglcontextlost', onLost, { once: true })
         onReady()
       }}
