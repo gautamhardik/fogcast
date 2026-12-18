@@ -49,6 +49,7 @@ describe('airports', () => {
     expect(localStorage.getItem('fogcast.airport')).toBe('VIJP')
     // Jaipur is the least foggy sample airport, so its headline differs from Delhi's.
     expect(await screen.findByRole('heading', { level: 1, name: /dense fog is/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /amritsar: \d+% highest fog risk/i })).toBeInTheDocument()
     localStorage.clear()
   })
 })

@@ -5,6 +5,7 @@ import { ArrowIcon, TableIcon } from '../components/icons'
 import { Roll, WordBand, Words } from '../components/kinetic'
 import { Card, ErrorNote, linkButtonClass } from '../components/ui'
 import { useNow } from '../hooks/useNow'
+import { FogBelt } from '../components/FogBelt'
 import { forecastAgeMinutes, STALE_AFTER_MIN, useForecast } from '../lib/forecastStore'
 import { BAND_COLOR, BAND_LABEL, fmtPercent, LOW_VIS_M, riskBand } from '../lib/risk'
 import { fmtIst, fmtIstClock, fmtIstDay, relativeIstDay } from '../lib/time'
@@ -91,6 +92,8 @@ export function ForecastScreen() {
         className="-mx-5 my-10 sm:-mx-8"
         words={['Forty-eight hours', 'hour by hour', airport.city, 'before you fly']}
       />
+
+      <FogBelt index={1} />
 
       <Card index={1} aria-labelledby="timeline-heading">
         <div className="flex flex-wrap items-end justify-between gap-3">
