@@ -126,6 +126,9 @@ jobs:
           VITE_AUTH_DOMAIN="$(out AuthDomain)" \
           VITE_GOOGLE_SIGN_IN="$(out GoogleSignIn)" \
           VITE_EMAIL_SIGN_UP="$(out EmailSignUp)" \
+          VITE_DAILY_LIMIT="$(out AgentDailyQuota)" \
+          VITE_GUEST_LIMIT="$(out GuestVisitorQuota)" \
+          VITE_SITE_URL="$(out WebUrl)" \
             npm run build
           (cd dist && zip -qr ../site.zip .)
 

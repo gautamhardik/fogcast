@@ -118,8 +118,15 @@ Resources:
         - Source: /<*>
           Target: /index.html
           Status: "404-200"
-      CustomHeaders: |
+      # The content policy names the only places the page may load code from or talk to: itself,
+      # this region's API Gateway and the Cognito endpoints. Versioned files under /assets never
+      # change, so browsers may keep them for a year; index.html is always revalidated.
+      CustomHeaders: !Sub |
         customHeaders:
+          - pattern: '/assets/*'
+            headers:
+              - key: Cache-Control
+                value: public, max-age=31536000, immutable
           - pattern: '**'
             headers:
               - key: Strict-Transport-Security
@@ -130,6 +137,10 @@ Resources:
                 value: DENY
               - key: Referrer-Policy
                 value: strict-origin-when-cross-origin
+              - key: Permissions-Policy
+                value: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+              - key: Content-Security-Policy
+                value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.execute-api.${AWS::Region}.amazonaws.com https://cognito-idp.${AWS::Region}.amazonaws.com https://*.auth.${AWS::Region}.amazoncognito.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
   WebBranch:
     Type: AWS::Amplify::Branch
@@ -677,6 +688,10 @@ Outputs:
     Value: !Sub ${UserPoolDomain}.auth.${AWS::Region}.amazoncognito.com
   EmailSignUp:
     Value: !Ref EmailSignUp
+  AgentDailyQuota:
+    Value: !Ref AgentDailyQuota
+  GuestVisitorQuota:
+    Value: !Ref GuestVisitorQuota
   GoogleSignIn:
     Value: !If [HasGoogle, "true", "false"]
   ApiUrl:
