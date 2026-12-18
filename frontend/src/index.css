@@ -106,6 +106,18 @@
     /* clip, not hidden: hidden would make the body a scroll container and break sticky. */
     overflow-x: clip;
   }
+  /* Text here sits directly on a moving backdrop that is sometimes bright (runway lights, lit
+     cloud). A soft dark halo keeps it readable there and cannot be seen over dark areas.
+     Surfaces that bring their own background do not need it. */
+  main,
+  footer {
+    text-shadow:
+      0 0 14px rgb(5 7 20 / 0.85),
+      0 1px 2px rgb(5 7 20 / 0.6);
+  }
+  :where(main, footer) :where(button, a[class], input, textarea, select, .glass, .glass-soft) {
+    text-shadow: none;
+  }
   ::selection {
     background: rgb(220 185 124 / 0.35);
   }
