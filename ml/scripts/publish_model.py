@@ -7,6 +7,10 @@ Usage:
 Steps: verify the artifact locally (checksum + features), refuse a model whose release gate
 failed, upload model + manifest under models/<version>/, then point the SSM parameter at it.
 Rolling back is re-running this script with the previous version.
+
+The shared multi-airport model (scripts/train_regional.py) is published the same way to
+/fogcast/<env>/regional-model-version. Setting that parameter to "none" switches the service
+back to Delhi's own model alone.
 """
 
 import sys
@@ -20,7 +24,10 @@ from fogcast import model as fm
 def main(model_dir: str, bucket: str, param_name: str, region: str = "ap-south-1") -> None:
     path = Path(model_dir)
     _, manifest = fm.load(path)
-    if not manifest.get("metrics", {}).get("gate", {}).get("passed", False):
+    # A single-airport model records one gate result; a shared model lists the airports that
+    # passed their own gate, and serves only those.
+    gate_passed = manifest.get("metrics", {}).get("gate", {}).get("passed", False)
+    if not gate_passed and not manifest.get("stations"):
         raise SystemExit(f"Refusing to publish {manifest['version']}: release gate did not pass")
     version = manifest["version"]
     s3 = boto3.client("s3", region_name=region)
