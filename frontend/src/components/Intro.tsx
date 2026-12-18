@@ -171,7 +171,7 @@ export function Intro() {
                 transition={{ duration: 0.9, delay: 0.2 }}
               >
                 <span className="h-px w-8 bg-mist-50/30" />
-                VIDP · Delhi IGI<span className="hidden sm:inline"> · 28.57° N 77.10° E</span>
+                8 airports<span className="hidden sm:inline"> · Amritsar to Guwahati</span>
                 <span className="h-px w-8 bg-mist-50/30" />
               </motion.p>
 
@@ -188,7 +188,7 @@ export function Intro() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 1, delay: 1.1 }}
               >
-                Dense fog at Delhi airport, forecast <em className="display text-[1.15em] italic">48 hours</em> ahead
+                Dense fog at north India's airports, forecast <em className="display text-[1.15em] italic">48 hours</em> ahead
               </motion.p>
 
               <motion.div
