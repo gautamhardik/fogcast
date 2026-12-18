@@ -1,0 +1,139 @@
+{
+  "_note": "Expected outputs of the trip logic, produced by backend/agent/logic.py. The backend and frontend test suites both check their implementation against this file.",
+  "risk_band": [
+    {
+      "p": 0,
+      "band": "low"
+    },
+    {
+      "p": 0.05,
+      "band": "low"
+    },
+    {
+      "p": 0.0999,
+      "band": "low"
+    },
+    {
+      "p": 0.1,
+      "band": "moderate"
+    },
+    {
+      "p": 0.2,
+      "band": "moderate"
+    },
+    {
+      "p": 0.2999,
+      "band": "moderate"
+    },
+    {
+      "p": 0.3,
+      "band": "high"
+    },
+    {
+      "p": 0.95,
+      "band": "high"
+    },
+    {
+      "p": 1,
+      "band": "high"
+    }
+  ],
+  "leave_by": [
+    {
+      "departure": "2026-12-20T02:15:00+00:00",
+      "band": "moderate",
+      "travel_minutes": 60,
+      "international": false,
+      "leave_by": "Sun 20 Dec, 04:25 IST",
+      "leave_by_iso": "2026-12-20T04:25+05:30",
+      "breakdown": {
+        "airport_buffer": 120,
+        "travel": 60,
+        "fog_margin": 20
+      }
+    },
+    {
+      "departure": "2026-12-20T02:15:00+00:00",
+      "band": "high",
+      "travel_minutes": 90,
+      "international": true,
+      "leave_by": "Sun 20 Dec, 02:30 IST",
+      "leave_by_iso": "2026-12-20T02:30+05:30",
+      "breakdown": {
+        "airport_buffer": 180,
+        "travel": 90,
+        "fog_margin": 45
+      }
+    },
+    {
+      "departure": "2026-12-19T19:00:00+00:00",
+      "band": "low",
+      "travel_minutes": 5,
+      "international": false,
+      "leave_by": "Sat 19 Dec, 22:25 IST",
+      "leave_by_iso": "2026-12-19T22:25+05:30",
+      "breakdown": {
+        "airport_buffer": 120,
+        "travel": 5,
+        "fog_margin": 0
+      }
+    },
+    {
+      "departure": "2026-12-31T18:45:00+00:00",
+      "band": "high",
+      "travel_minutes": 300,
+      "international": true,
+      "leave_by": "Thu 31 Dec, 15:30 IST",
+      "leave_by_iso": "2026-12-31T15:30+05:30",
+      "breakdown": {
+        "airport_buffer": 180,
+        "travel": 300,
+        "fog_margin": 45
+      }
+    }
+  ],
+  "share_links": [
+    {
+      "whatsapp": "https://wa.me/?text=Leaving%20at%2004%3A25%2C%20see%20you%20at%20T3%21",
+      "sms": "sms:?&body=Leaving%20at%2004%3A25%2C%20see%20you%20at%20T3%21",
+      "email": "mailto:?subject=Travel%20update&body=Leaving%20at%2004%3A25%2C%20see%20you%20at%20T3%21",
+      "body": "Leaving at 04:25, see you at T3!",
+      "text": "Leaving at 04:25, see you at T3!"
+    },
+    {
+      "whatsapp": "https://wa.me/?text=Fog%20risk%2031%25%20%26%20rising%3B%20call%20me%20%28urgent%29%20/%20reply",
+      "sms": "sms:?&body=Fog%20risk%2031%25%20%26%20rising%3B%20call%20me%20%28urgent%29%20/%20reply",
+      "email": "mailto:?subject=Travel%20update&body=Fog%20risk%2031%25%20%26%20rising%3B%20call%20me%20%28urgent%29%20/%20reply",
+      "body": "Fog risk 31% & rising; call me (urgent) / reply",
+      "text": "Fog risk 31% & rising; call me (urgent) / reply"
+    },
+    {
+      "whatsapp": "https://wa.me/?text=%E0%A4%A6%E0%A4%BF%E0%A4%B2%E0%A5%8D%E0%A4%B2%E0%A5%80%20%E0%A4%AE%E0%A5%87%E0%A4%82%20%E0%A4%95%E0%A5%8B%E0%A4%B9%E0%A4%B0%E0%A4%BE%20%E0%A4%B9%E0%A5%88%20%E2%80%94%20late%20by%20~1h",
+      "sms": "sms:?&body=%E0%A4%A6%E0%A4%BF%E0%A4%B2%E0%A5%8D%E0%A4%B2%E0%A5%80%20%E0%A4%AE%E0%A5%87%E0%A4%82%20%E0%A4%95%E0%A5%8B%E0%A4%B9%E0%A4%B0%E0%A4%BE%20%E0%A4%B9%E0%A5%88%20%E2%80%94%20late%20by%20~1h",
+      "email": "mailto:?subject=Travel%20update&body=%E0%A4%A6%E0%A4%BF%E0%A4%B2%E0%A5%8D%E0%A4%B2%E0%A5%80%20%E0%A4%AE%E0%A5%87%E0%A4%82%20%E0%A4%95%E0%A5%8B%E0%A4%B9%E0%A4%B0%E0%A4%BE%20%E0%A4%B9%E0%A5%88%20%E2%80%94%20late%20by%20~1h",
+      "body": "दिल्ली में कोहरा है — late by ~1h",
+      "text": "दिल्ली में कोहरा है — late by ~1h"
+    },
+    {
+      "whatsapp": "https://wa.me/?text=padded",
+      "sms": "sms:?&body=padded",
+      "email": "mailto:?subject=Travel%20update&body=padded",
+      "body": "padded",
+      "text": "  padded  "
+    }
+  ],
+  "fmt_ist": [
+    {
+      "utc": "2026-12-19T18:29:00+00:00",
+      "text": "Sat 19 Dec, 23:59 IST"
+    },
+    {
+      "utc": "2026-12-19T18:30:00+00:00",
+      "text": "Sun 20 Dec, 00:00 IST"
+    },
+    {
+      "utc": "2026-01-01T00:00:00+00:00",
+      "text": "Thu 01 Jan, 05:30 IST"
+    }
+  ]
+}
