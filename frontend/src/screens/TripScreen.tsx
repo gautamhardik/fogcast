@@ -137,6 +137,41 @@ export function TripScreen() {
         <h1 id="trip-heading" className="display mt-3 text-4xl leading-[1.05] sm:text-5xl">
           <Words text="Will fog affect *my flight?*" delay={0.9} />
         </h1>
+      {/* The answer first, above the controls: it changes the moment anything below does. */}
+        {covered && (
+          <a
+            href="#trip-answer"
+            aria-label="Your answer, full details below"
+            className="glass-soft mt-6 block rounded-2xl p-5 transition duration-500 hover:border-mist-50/25"
+            onClick={(event) => {
+              event.preventDefault()
+              document.getElementById('trip-answer')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }}
+          >
+            <motion.div
+              key={`${flightValue}|${direction}|${scope}|${travel}`}
+              className="flex items-end gap-8"
+              initial={{ opacity: 0.25, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div>
+                <p className="eyebrow">Fog risk</p>
+                <p className="figure mt-1.5 text-6xl !font-light" style={{ color: BAND_COLOR[covered.band] }}>
+                  {Math.round(covered.peakProbability * 100)}
+                  <span className="text-[0.45em] font-normal tracking-normal">%</span>
+                </p>
+              </div>
+              {plan && (
+                <div>
+                  <p className="eyebrow">Leave by</p>
+                  <p className="figure mt-1.5 text-6xl !font-light text-mist-50">{fmtIstClock(plan.leaveAt)}</p>
+                </div>
+              )}
+              <ArrowIcon width={18} height={18} className="mb-2 ml-auto rotate-90 text-mist-300 lg:hidden" />
+            </motion.div>
+          </a>
+        )}
         <form className="mt-7 grid gap-6" onSubmit={(event) => event.preventDefault()}>
           <div>
             <label htmlFor={`${formId}-time`} className="eyebrow mb-2 block">
@@ -219,41 +254,6 @@ export function TripScreen() {
           </div>
           {direction === 'arrival' && (
             <p className="-mt-3 text-xs text-mist-300">Flight type and travel time apply to departures only.</p>
-          )}
-          {/* The answer, right beside the controls: it changes the moment anything above does. */}
-          {covered && (
-            <a
-              href="#trip-answer"
-              aria-label="Your answer, full details below"
-              className="glass-soft block rounded-2xl p-4 transition duration-500 hover:border-mist-50/25"
-              onClick={(event) => {
-                event.preventDefault()
-                document.getElementById('trip-answer')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              }}
-            >
-              <motion.div
-                key={`${flightValue}|${direction}|${scope}|${travel}`}
-                className="flex items-end gap-8"
-                initial={{ opacity: 0.25, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <div>
-                  <p className="eyebrow">Fog risk</p>
-                  <p className="figure mt-1.5 text-5xl" style={{ color: BAND_COLOR[covered.band] }}>
-                    {Math.round(covered.peakProbability * 100)}
-                    <span className="text-[0.45em] font-normal tracking-normal">%</span>
-                  </p>
-                </div>
-                {plan && (
-                  <div>
-                    <p className="eyebrow">Leave by</p>
-                    <p className="figure mt-1.5 text-5xl text-mist-50">{fmtIstClock(plan.leaveAt)}</p>
-                  </div>
-                )}
-                <ArrowIcon width={18} height={18} className="mb-2 ml-auto rotate-90 text-mist-300 lg:hidden" />
-              </motion.div>
-            </a>
           )}
         </form>
       </Card>

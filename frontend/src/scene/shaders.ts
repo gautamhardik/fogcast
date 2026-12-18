@@ -67,8 +67,10 @@ float eastward(vec2 dir) {
 }
 // Fog near the horizon in the east picks up the first warm light.
 vec3 dawnFog(vec3 fogColor, float east, float height) {
-  vec3 warm = fogColor * vec3(1.06, 0.94, 0.80) + vec3(0.40, 0.19, 0.06);
-  return mix(fogColor, warm, east * exp(-max(height, 0.0) * 5.5) * 0.85);
+  // Blue fog plus orange light reads as pink, so the warmth is kept small and close to the
+  // horizon: a thin line of first light under cool, blue-grey fog.
+  vec3 warm = fogColor * vec3(1.04, 0.98, 0.90) + vec3(0.22, 0.12, 0.03);
+  return mix(fogColor, warm, east * exp(-max(height, 0.0) * 14.0) * 0.8);
 }
 `
 
@@ -98,11 +100,11 @@ void main() {
   float east = eastward(d.xz);
   vec3 top = vec3(0.012, 0.030, 0.115);
   vec3 mid = vec3(0.045, 0.125, 0.360);
-  vec3 low = mix(vec3(0.160, 0.290, 0.580), vec3(0.640, 0.440, 0.520), east);
-  vec3 glow = mix(low, vec3(1.000, 0.700, 0.400), east);
+  vec3 low = mix(vec3(0.170, 0.290, 0.540), vec3(0.400, 0.430, 0.580), east);
+  vec3 glow = mix(low, vec3(1.000, 0.640, 0.330), east);
   vec3 col = mix(mid, top, smoothstep(0.04, 0.7, h));
   col = mix(col, low, exp(-up * 6.5));
-  col = mix(col, glow, exp(-up * 17.0) * (0.3 + 0.7 * east));
+  col = mix(col, glow, exp(-up * 34.0) * (0.25 + 0.75 * east));
 
   // Stars, hidden as the fog thickens and near the dawn.
   vec2 g = vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0))) * 70.0;
@@ -334,8 +336,8 @@ export function createFinalShader(octaves: number) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         // A constant gain and richer colour: the same picture, lifted. Nothing here varies with
         // time, so it cannot introduce a change in brightness.
-        col = clamp(mix(vec3(lum), col, 1.3) * 1.08, 0.0, 1.0);
-        col = mix(col * vec3(0.92, 1.0, 1.08), col * vec3(1.04, 1.0, 0.96), smoothstep(0.0, 0.6, lum));
+        col = clamp(mix(vec3(lum), col, 1.14) * 1.08, 0.0, 1.0);
+        col = mix(col * vec3(0.93, 1.0, 1.07), col * vec3(1.015, 1.0, 0.985), smoothstep(0.0, 0.6, lum));
         col = col * col * (3.0 - 2.0 * col) * 0.35 + col * 0.65;
         col *= 1.0 - 0.42 * smoothstep(0.12, 0.66, r2);
         col += (grain(vUv * 1000.0 + fract(uTime) * 91.7) - 0.5) * 0.02;

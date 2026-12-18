@@ -69,13 +69,13 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
         >
           <h1 id="forecast-heading" aria-label={headline} className="[filter:drop-shadow(0_4px_30px_rgb(6_8_10/0.55))]">
             <motion.span className="block" style={pin ? { x: lineAX } : undefined}>
-              <Letters text="Dense fog" delay={0.2} className="display text-[min(17vw,11rem)] leading-[0.92]" />
+              <Letters text="Dense fog" delay={0.2} className="display text-[min(17vw,11rem,23svh)] leading-[0.92]" />
             </motion.span>
             <motion.span className="block pl-[0.5em]" style={pin ? { x: lineBX } : undefined}>
               <Letters
                 text={VERDICT[band]}
                 delay={0.65}
-                className="display outline-type italic text-[min(17vw,11rem)] leading-[0.92]"
+                className="display outline-type italic text-[min(17vw,11rem,23svh)] leading-[0.92]"
               />
             </motion.span>
           </h1>
@@ -87,7 +87,7 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
           >
             {/* The answer at a glance, before any scrolling: how likely, and when. */}
             <div className="flex items-center gap-5">
-              <p className="figure text-6xl sm:text-7xl" style={{ color }}>
+              <p className="figure text-6xl !font-light sm:text-7xl" style={{ color }}>
                 {Math.round(peak.probability * 100)}
                 <span className="ml-0.5 text-[0.42em] font-normal tracking-normal">%</span>
               </p>
@@ -109,7 +109,7 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
           <div className="text-center">
             <p className="eyebrow">Peak chance of dense fog</p>
             <p
-              className="figure flex items-start justify-center text-[min(44vw,19rem)] !font-extralight leading-[0.9]"
+              className="figure flex items-start justify-center text-[min(44vw,19rem)] !font-light !tracking-[-0.05em] leading-[0.9]"
               // A soft shadow lifts the figure off the fog. drop-shadow, not text-shadow:
               // the digit wheels would clip a text-shadow.
               style={{ color, filter: 'drop-shadow(0 10px 50px rgb(6 8 10 / 0.55))' }}
