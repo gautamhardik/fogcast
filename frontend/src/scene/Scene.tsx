@@ -25,7 +25,7 @@ import { sceneTargets, type SceneView } from './store'
 
 // Clear air is the deep blue of the hour before sunrise; dense fog is a luminous periwinkle.
 const CLEAR_FOG = new THREE.Color('#10224f')
-const DENSE_FOG = new THREE.Color('#a3b4cf')
+const DENSE_FOG = new THREE.Color('#9bb4e6')
 const HOUR_COUNT = 48
 const HOUR_SPACING = 6.5
 const HOUR_START_Z = -6
@@ -42,6 +42,8 @@ function createUniforms() {
     uFogColor: { value: new THREE.Color() },
     /** Pointer position as a share of the screen, origin bottom-left; far away when absent. */
     uPointer: { value: new THREE.Vector2(-9, -9) },
+    /** Where and when (scene time) the last click or tap landed; it parts the fog in a ring. */
+    uRipple: { value: new THREE.Vector3(-9, -9, -100) },
     uPixelRatio: { value: 1 },
     uScale: { value: 800 },
     uActive: { value: -1 },
@@ -103,10 +105,14 @@ function Driver({ uniforms, still }: { uniforms: Uniforms; still: boolean }) {
       uniforms.uPointer.value.set(event.clientX / window.innerWidth, 1 - event.clientY / window.innerHeight)
     }
     const onLeave = () => uniforms.uPointer.value.set(-9, -9)
+    const onDown = (event: PointerEvent) =>
+      uniforms.uRipple.value.set(event.clientX / window.innerWidth, 1 - event.clientY / window.innerHeight, uniforms.uTime.value)
     window.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('pointerdown', onDown, { passive: true })
     document.addEventListener('pointerleave', onLeave)
     return () => {
       window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerdown', onDown)
       document.removeEventListener('pointerleave', onLeave)
     }
   }, [uniforms])
@@ -202,6 +208,7 @@ function Effects({ uniforms, lite }: { uniforms: Uniforms; lite: boolean }) {
     const passUniforms = pass.uniforms as Record<keyof typeof shader.uniforms, { value: unknown }>
     passUniforms.uFogColor.value = uniforms.uFogColor.value
     passUniforms.uPointer.value = uniforms.uPointer.value
+    passUniforms.uRipple.value = uniforms.uRipple.value
     composer.addPass(pass)
     return { composer, numbers: passUniforms as Record<keyof typeof shader.uniforms, { value: number }> }
   }, [gl, scene, camera, lite, uniforms])
