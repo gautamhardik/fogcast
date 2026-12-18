@@ -31,9 +31,18 @@ Parameters:
     MinValue: 1
     MaxValue: 500
     Description: Questions per signed-in user per day (IST).
+  ReserveConcurrency:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: >
+      Reserve per-function concurrency (forecast 1, API 20, agent 5). Needs an account Lambda
+      concurrency quota above the new-account default of 10, which must stay fully unreserved.
+      Without it the API throttle and the agent's per-user quota still cap spend.
 
 Conditions:
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, ""]]
+  ReservesConcurrency: !Equals [!Ref ReserveConcurrency, "true"]
   IsProd: !Equals [!Ref Env, prod]
 
 Globals:
@@ -122,7 +131,8 @@ Resources:
       PackageType: Image
       MemorySize: 1024
       Timeout: 120
-      ReservedConcurrentExecutions: 1 # one run at a time; set to 0 as the emergency stop
+      # One run at a time when reserved. Emergency stop either way: put-function-concurrency 0.
+      ReservedConcurrentExecutions: !If [ReservesConcurrency, 1, !Ref AWS::NoValue]
       LoggingConfig:
         LogGroup: !Ref ForecastLogGroup
       Environment:
@@ -204,7 +214,7 @@ Resources:
       Runtime: python3.13
       MemorySize: 256
       Timeout: 10
-      ReservedConcurrentExecutions: 20
+      ReservedConcurrentExecutions: !If [ReservesConcurrency, 20, !Ref AWS::NoValue]
       LoggingConfig:
         LogGroup: !Ref ApiLogGroup
       Environment:
@@ -287,7 +297,7 @@ Resources:
       PackageType: Image
       MemorySize: 1024
       Timeout: 29 # API Gateway's integration limit is 30 s
-      ReservedConcurrentExecutions: 5
+      ReservedConcurrentExecutions: !If [ReservesConcurrency, 5, !Ref AWS::NoValue]
       LoggingConfig:
         LogGroup: !Ref AgentLogGroup
       Environment:
