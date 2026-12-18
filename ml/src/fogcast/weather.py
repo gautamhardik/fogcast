@@ -59,11 +59,18 @@ def fetch_era5(start: str, end: str, *, timeout: int = 120, retries: int = 3) ->
 
 
 def fetch_previous_run(
-    start: str, end: str, days_ahead: int, *, timeout: int = 120, retries: int = 3
+    start: str,
+    end: str,
+    days_ahead: int,
+    *,
+    model: str | None = None,
+    timeout: int = 120,
+    retries: int = 3,
 ) -> pd.DataFrame:
     """Archived forecasts as issued `days_ahead` days before each hour (Open-Meteo Previous Runs).
 
     Columns are returned under the standard HOURLY_VARS names, so the same feature code applies.
+    `model` selects one forecast model (e.g. "ecmwf_ifs025"); the default is Open-Meteo's blend.
     Used to measure honest skill: live predictions see forecasts, not reanalysis.
     """
     suffix = f"_previous_day{days_ahead}"
@@ -76,6 +83,8 @@ def fetch_previous_run(
         "timezone": "GMT",
         "wind_speed_unit": "kn",
     }
+    if model:
+        params["models"] = model
     last_err: Exception | None = None
     for attempt in range(retries):
         try:

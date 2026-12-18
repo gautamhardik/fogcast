@@ -1,0 +1,108 @@
+{
+  "question": "Would a single forecast model (ECMWF IFS) or an ECMWF+ICON average feed the fog model better than Open-Meteo's default blend?",
+  "error_vs_era5_day1_test_winters": {
+    "note": "bias / RMSE of weather features against ERA5, Nov-Feb 2024-25 and 2025-26",
+    "dewpoint_spread_C": {
+      "blend": "+1.34 / 2.54",
+      "ecmwf_ifs025": "-0.03 / 1.94",
+      "icon_seamless": "+0.19 / 2.19",
+      "gfs_seamless": "+14.54 / 15.34"
+    },
+    "relative_humidity_pct": {
+      "blend": "-5.37 / 9.76",
+      "ecmwf_ifs025": "-0.33 / 7.89",
+      "icon_seamless": "-0.77 / 8.83",
+      "gfs_seamless": "-44.12 / 46.63"
+    },
+    "wind_kt": {
+      "blend": "-1.47 / 2.00",
+      "ecmwf_ifs025": "-1.08 / 1.74",
+      "icon_seamless": "-1.81 / 2.23",
+      "gfs_seamless": "-0.01 / 1.56"
+    }
+  },
+  "protocol": "Same pipeline as the released model (features v3, station dropout 0.25, forecast-error augmentation 0.5 with error pools from the same source, cross-fitted by test winter), test inputs from each source, calibrated PR-AUC, 3 seeds.",
+  "results": {
+    "blend": {
+      "rows": 90688,
+      "pools": {
+        "1": {
+          "2023-24": 693,
+          "2024-25": 2880,
+          "2025-26": 2880
+        },
+        "2": {
+          "2023-24": 693,
+          "2024-25": 2880,
+          "2025-26": 2880
+        }
+      },
+      "mean": {
+        "all": 0.5443,
+        "brier": 0.0504,
+        "1-6": 0.7676,
+        "7-12": 0.6099,
+        "13-24": 0.5593,
+        "25-48": 0.4461
+      },
+      "by_seed_all": [
+        0.5422,
+        0.5448,
+        0.5458
+      ]
+    },
+    "ecmwf": {
+      "rows": 90688,
+      "pools": {
+        "1": {
+          "2024-25": 2880,
+          "2025-26": 2880
+        },
+        "2": {
+          "2024-25": 2880,
+          "2025-26": 2880
+        }
+      },
+      "mean": {
+        "all": 0.5164,
+        "brier": 0.0517,
+        "1-6": 0.7567,
+        "7-12": 0.5924,
+        "13-24": 0.5292,
+        "25-48": 0.4148
+      },
+      "by_seed_all": [
+        0.515,
+        0.5151,
+        0.5189
+      ]
+    },
+    "ecmwf+icon": {
+      "rows": 90688,
+      "pools": {
+        "1": {
+          "2024-25": 2880,
+          "2025-26": 2880
+        },
+        "2": {
+          "2024-25": 2880,
+          "2025-26": 2880
+        }
+      },
+      "mean": {
+        "all": 0.5227,
+        "brier": 0.0518,
+        "1-6": 0.7529,
+        "7-12": 0.595,
+        "13-24": 0.5412,
+        "25-48": 0.4236
+      },
+      "by_seed_all": [
+        0.5267,
+        0.5142,
+        0.527
+      ]
+    }
+  },
+  "finding": "ECMWF is closest to ERA5 but gives worse fog forecasts (all-leads PR-AUC 0.516 vs 0.544 for the blend; ECMWF+ICON 0.523). Closeness to reanalysis is not the same as skill at the airport. The blend stays."
+}

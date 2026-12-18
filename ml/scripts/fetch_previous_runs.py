@@ -1,6 +1,8 @@
 """Download archived 1- and 2-day-ahead forecasts for the test winters.
 
-Usage: uv run python scripts/fetch_previous_runs.py ../data/raw/forecast
+Usage: uv run python scripts/fetch_previous_runs.py ../data/raw/forecast [MODEL]
+
+MODEL picks one forecast model (e.g. ecmwf_ifs025); without it Open-Meteo's blend is used.
 """
 
 import sys
@@ -14,7 +16,7 @@ from fogcast.weather import fetch_previous_run
 WINDOWS = {"2024-25": ("2024-10-29", "2025-03-02"), "2025-26": ("2025-10-29", "2026-03-02")}
 
 
-def main(out_dir: str) -> None:
+def main(out_dir: str, model: str | None = None) -> None:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     for season, (start, end) in WINDOWS.items():
@@ -23,7 +25,7 @@ def main(out_dir: str) -> None:
             if path.exists():
                 print(f"{path.name}: cached")
                 continue
-            frame = fetch_previous_run(start, end, day)
+            frame = fetch_previous_run(start, end, day, model=model)
             frame.to_parquet(path)
             nulls = frame.isna().mean().round(3)
             print(
@@ -33,4 +35,4 @@ def main(out_dir: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], *sys.argv[2:3])
