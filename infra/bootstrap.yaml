@@ -115,6 +115,12 @@ Resources:
         - PolicyName: fogcast-application-resources
           PolicyDocument:
             Statement:
+              # The app template is a SAM template: CloudFormation expands it with this role,
+              # which needs permission to use the AWS-owned Serverless transform.
+              - Sid: ExpandTheSamTransform
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31
               - Sid: ServicesUsedByTheStack
                 Effect: Allow
                 Action:
