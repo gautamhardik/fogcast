@@ -209,7 +209,7 @@ function Replay() {
         {[
           <>
             <p className="eyebrow">Issued · {fmtIstDay(issued)}</p>
-            <p className="display mono mt-1 flex items-baseline text-4xl leading-none text-mist-50">
+            <p className="figure mono mt-1 flex items-baseline text-4xl leading-none text-mist-50">
               <Roll value={fmtIstClock(issued)} />
               <span className="ml-1.5 font-sans text-sm text-mist-300">IST</span>
             </p>
@@ -229,7 +229,7 @@ function Replay() {
           <>
             <p className="eyebrow">Peak it predicted</p>
             <p
-              className="display mono mt-1 flex text-4xl leading-none transition-colors duration-700"
+              className="figure mono mt-1 flex text-4xl leading-none transition-colors duration-700"
               style={{ color: BAND_COLOR[peakBand] }}
             >
               {score.peak ? <Roll value={fmtPercent(score.peak.probability)} /> : 'n/a'}
@@ -238,7 +238,7 @@ function Replay() {
           </>,
           <>
             <p className="eyebrow">Fog hours flagged at 30%+</p>
-            <p className="display mono mt-1 flex items-baseline text-4xl leading-none text-mist-50">
+            <p className="figure mono mt-1 flex items-baseline text-4xl leading-none text-mist-50">
               <Roll value={String(score.caught)} />
               <span className="ml-1.5 font-sans text-lg text-mist-300">of {score.fogHours}</span>
             </p>
@@ -469,14 +469,14 @@ function TrackRecord() {
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-4">
             <div>
-              <p className="display text-6xl leading-none text-risk-low">
+              <p className="figure text-6xl leading-none text-risk-low">
                 <AnimatedNumber value={pod * 100} />
                 <span className="text-[0.45em]">%</span>
               </p>
               <p className="mt-2 text-sm text-mist-200">of dense-fog hours were flagged in advance</p>
             </div>
             <div>
-              <p className="display text-6xl leading-none text-beacon">
+              <p className="figure text-6xl leading-none text-beacon">
                 <AnimatedNumber value={far * 100} />
                 <span className="text-[0.45em]">%</span>
               </p>

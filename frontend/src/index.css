@@ -181,6 +181,19 @@
     font-style: italic;
     letter-spacing: -0.03em;
   }
+  /*
+   * Numbers. The headline serif has narrow, old-fashioned figures that read poorly as data, so
+   * standalone figures (percentages, clock times, counts) are set in the sans face instead:
+   * light, slightly tightened, and tabular so digits keep their place as they change.
+   */
+  .figure {
+    font-family: var(--font-sans);
+    font-weight: 300;
+    letter-spacing: -0.045em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
+  }
   /* Outlined display type: the letterforms drawn as a hairline, the scene showing through. */
   .outline-type {
     color: transparent;

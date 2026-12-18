@@ -88,7 +88,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         {children}
       </main>
 
-      <footer className="mt-20 flex flex-wrap items-end justify-between gap-6 border-t border-mist-50/10 pt-8 text-sm text-mist-400">
+      <footer className="mt-20 flex flex-wrap items-end justify-between gap-6 border-t border-mist-50/15 pt-8 text-sm text-mist-200">
         <p className="max-w-xl">
           Dense fog means visibility under 550 m. A forecast is a probability, not a promise: check
           with your airline before you travel.

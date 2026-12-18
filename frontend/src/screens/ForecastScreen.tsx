@@ -140,14 +140,14 @@ export function ForecastScreen() {
       <div className="grid gap-5 md:grid-cols-3">
         <Card tilt index={2} className="!p-5">
           <p className="eyebrow">Next 6 hours</p>
-          <p className="display mt-2 text-5xl" style={{ color: BAND_COLOR[riskBand(next6Peak.probability)] }}>
+          <p className="figure mt-2 text-5xl" style={{ color: BAND_COLOR[riskBand(next6Peak.probability)] }}>
             {fmtPercent(next6Peak.probability)}
           </p>
           <p className="mt-1 text-sm text-mist-300">highest chance, at {fmtIstClock(next6Peak.time)}</p>
         </Card>
         <Card tilt index={3} className="!p-5">
           <p className="eyebrow">High-risk hours</p>
-          <p className="display mt-2 text-5xl text-mist-50">
+          <p className="figure mt-2 text-5xl text-mist-50">
             <Roll value={String(highHours)} />
             <span className="ml-1 text-xl text-mist-300">of {hours.length}</span>
           </p>
@@ -157,7 +157,7 @@ export function ForecastScreen() {
           <p className="eyebrow">Longest clear spell</p>
           {clear ? (
             <>
-              <p className="display mt-2 text-3xl text-risk-low">
+              <p className="figure mt-2 text-3xl text-risk-low">
                 {fmtIstClock(clear.start)} – {fmtIstClock(clear.end)}
               </p>
               <p className="mt-1 text-sm text-mist-300">

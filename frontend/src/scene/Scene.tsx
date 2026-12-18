@@ -24,8 +24,8 @@ import {
 import { sceneTargets, type SceneView } from './store'
 
 // Clear air is the deep blue of the hour before sunrise; dense fog is a luminous periwinkle.
-const CLEAR_FOG = new THREE.Color('#0a1536')
-const DENSE_FOG = new THREE.Color('#7f9ac8')
+const CLEAR_FOG = new THREE.Color('#122457')
+const DENSE_FOG = new THREE.Color('#9fb6e6')
 const HOUR_COUNT = 48
 const HOUR_SPACING = 6.5
 const HOUR_START_Z = -6
@@ -559,11 +559,11 @@ function Lighting() {
   }, [gl, scene])
   return (
     <>
-      <hemisphereLight args={['#a9b9ee', '#1c2140', 1.0]} />
+      <hemisphereLight args={['#aebcf5', '#232850', 0.95]} />
       {/* Skylight from above and behind the camera, so the side facing us is lit. */}
-      <directionalLight position={[-30, 50, 60]} intensity={0.95} color="#cdd8ff" />
+      <directionalLight position={[-30, 50, 60]} intensity={0.85} color="#cfdaff" />
       {/* The dawn ahead warms the edges. */}
-      <directionalLight position={[14, 6, -80]} intensity={0.7} color="#ffb48a" />
+      <directionalLight position={[14, 6, -80]} intensity={1.5} color="#ffa86e" />
     </>
   )
 }

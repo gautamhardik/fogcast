@@ -195,7 +195,7 @@ export function HourTicker({ hours, className }: { hours: HourRisk[]; className?
         return (
           <span key={hour.time.getTime()} className="mono flex items-baseline gap-2.5 border-l border-mist-50/12 px-6 py-1">
             <span className="text-sm text-mist-300">{fmtIstClock(hour.time)}</span>
-            <span className="display text-2xl" style={{ color: BAND_COLOR[band] }}>
+            <span className="figure text-2xl" style={{ color: BAND_COLOR[band] }}>
               {fmtPercent(hour.probability)}
             </span>
           </span>
