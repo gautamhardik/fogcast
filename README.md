@@ -1,11 +1,71 @@
-# Delhi fog disruption forecaster
+# Fogcast: dense-fog forecasts for north India's airports
 
 [![CI](https://github.com/gautamhardik/fogcast/actions/workflows/ci.yml/badge.svg)](https://github.com/gautamhardik/fogcast/actions/workflows/ci.yml)
 
-Forecasts low-visibility (fog) hours at Delhi IGI airport (VIDP) up to 48 hours ahead, and helps
-travellers plan around them.
+Every winter, dense fog over the north Indian plain delays, diverts and cancels flights, and
+travellers usually find out at the airport. Fogcast forecasts, hour by hour for the next 48
+hours, the chance that visibility at an airport falls below 550 m (the level at which
+low-visibility procedures begin), and turns that into a decision for one trip: how risky your
+flight time is, when to leave, and which hours are clearer.
 
-> Work in progress. Architecture, model card and deployment instructions will be added here.
+It covers eight airports from Punjab to Assam: Delhi, Amritsar, Lucknow, Jaipur, Varanasi,
+Patna, Kolkata and Guwahati.
+
+- **Forecast**: 48-hour risk timeline per airport, and a map of the whole fog belt.
+- **Trip check**: enter a flight time, get the risk around it and a leave-by time.
+- **Assistant**: ask in plain words; it answers from the live forecast and drafts a message or
+  a calendar reminder for you to send or save. It never sends anything itself.
+- **Replay and track record**: past foggy nights played back hour by hour, and each airport's
+  results on two winters the model never saw.
+
+## The model
+
+One gradient-boosted model (LightGBM) is trained on all eight airports together and calibrated
+per airport with isotonic regression. Its inputs at forecast time are the airport's own recent
+reports (METAR), the three nearest airports' reports, the weather forecast for the target hour,
+the time of day and season, and the airport's position and elevation. Training on the airports
+together gives the model several times more fog events to learn from than any one airport has.
+
+**How it is tested.** The 2024-25 and 2025-26 winters are held out entirely. Weather inputs for
+those winters are the forecasts that were issued 1-2 days earlier (archived), not what
+actually happened, so the scores reflect what the live service sees. Calibration is fitted on
+one test winter and scored on the other.
+
+**Release gate.** An airport is served only if the model beats both simple alternatives there,
+"what is usual for this date and hour" (climatology) and "it stays as it is now"
+(persistence), on PR-AUC and Brier score at 7-12 h and 13-24 h ahead. All eight pass.
+
+PR-AUC measures how well a method picks out the foggy hours: 1.0 is perfect, and random
+guessing scores about the share of hours with dense fog.
+
+| Airport | Fog hours | 1-6 h | 7-12 h | 13-24 h | 25-48 h | All | Climatology 13-24 h | Persistence 13-24 h | Brier skill |
+| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: |
+| Delhi (VIDP) | 8.3% | 0.79 | 0.60 | 0.56 | 0.47 | 0.56 | 0.32 | 0.14 | 0.35 |
+| Amritsar (VIAR) | 22.5% | 0.90 | 0.83 | 0.78 | 0.73 | 0.79 | 0.49 | 0.40 | 0.50 |
+| Lucknow (VILK) | 7.9% | 0.77 | 0.56 | 0.51 | 0.46 | 0.54 | 0.36 | 0.11 | 0.33 |
+| Jaipur (VIJP) | 2.3% | 0.68 | 0.54 | 0.46 | 0.30 | 0.43 | 0.15 | 0.07 | 0.27 |
+| Varanasi (VEBN) | 11.0% | 0.73 | 0.57 | 0.52 | 0.46 | 0.53 | 0.38 | 0.15 | 0.31 |
+| Patna (VEPT) | 3.2% | 0.56 | 0.38 | 0.32 | 0.21 | 0.31 | 0.17 | 0.07 | 0.18 |
+| Kolkata (VECC) | 1.8% | 0.52 | 0.33 | 0.25 | 0.19 | 0.26 | 0.08 | 0.03 | 0.15 |
+| Guwahati (VEGT) | 1.6% | 0.38 | 0.18 | 0.16 | 0.12 | 0.16 | 0.09 | 0.02 | 0.09 |
+
+Model `r20261218-2345`; source `ml/reports/regional_eval.json`.
+
+**What the numbers say.**
+
+- Skill is highest where fog is common (Amritsar, Delhi, Lucknow, Varanasi) and at short
+  range, and falls with distance ahead everywhere.
+- Patna, Kolkata and Guwahati pass the gate but score low in absolute terms: dense fog is
+  rare there, so treat a forecast for them as a weaker signal.
+- For Delhi the shared model scores 0.56 over all leads against 0.55 for a model trained on
+  Delhi alone (`ml/reports/model_eval.json`): higher at 1-6 h and 25-48 h, slightly lower at
+  7-24 h. The Delhi-only model stays deployed as the automatic fallback.
+
+**What it does not do.** It forecasts fog, not airline decisions: it has no schedules or delay
+data, and a probability is not a guarantee.
+
+To retrain: `fetch_metar.py` and `fetch_weather.py` per airport, then `build_regional.py` and
+`train_regional.py` (see each script's docstring), then `publish_model.py`.
 
 ## Repository layout
 
@@ -48,10 +108,15 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
      /fogcast/dev/model-version
    ```
 
+   The shared eight-airport model is published the same way to
+   `/fogcast/dev/regional-model-version`. Setting that parameter to `none` returns the service
+   to the Delhi-only model.
+
 | Endpoint | Auth | Purpose |
 | --- | --- | --- |
-| `GET /forecast` | public | Latest 48 h fog-risk forecast with age and a stale flag |
-| `GET /observations` | public | Observed visibility, last 48 h |
+| `GET /airports` | public | Airports with a forecast, each with its peak risk for the next 24 h |
+| `GET /forecast?station=VIAR` | public | Latest 48 h fog-risk forecast with age and a stale flag (Delhi without `station`) |
+| `GET /observations?station=VIAR` | public | Observed visibility, last 48 h |
 | `GET /health` | public | 200 when a forecast is fresher than 90 min, else 503 |
 | `POST /agent` | Cognito JWT | Trip agent (20 questions per user per day) |
 | `POST /agent/guest` | public | Trip agent for visitors without an account (see limits below) |
@@ -117,7 +182,7 @@ The trip check uses the same rules as the trip agent (`frontend/src/lib/trip.ts`
 
 ## Data sources
 
-- METAR/SPECI reports for VIDP: [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/request/download.phtml?network=IN__ASOS)
+- METAR/SPECI reports for the eight airports: [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/request/download.phtml?network=IN__ASOS)
 - Hourly ERA5 reanalysis: [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api) (CC BY 4.0)
 
 Raw and processed data are not committed; the scripts in `ml/scripts/` recreate them.
