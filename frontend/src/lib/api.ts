@@ -15,6 +15,8 @@ export const MAX_MESSAGE_CHARS = 1000
 export const MAX_HISTORY_TURNS = 10
 export const MAX_TURN_CHARS = 2000
 export const DAILY_QUESTION_LIMIT = 20
+/** Questions a visitor can ask without an account each day (the server enforces it). */
+export const GUEST_QUESTION_LIMIT = 5
 
 export type ApiErrorKind =
   | 'unauthorized'
@@ -84,7 +86,8 @@ export function trimHistory(history: ChatTurn[]): ChatTurn[] {
 export interface ApiClient {
   forecast(): Promise<Forecast>
   observations(): Promise<Observation[]>
-  askAgent(message: string, history: ChatTurn[], idToken: string): Promise<AgentResponse>
+  /** Signed in with an id token, or as a guest (tighter limits) when idToken is null. */
+  askAgent(message: string, history: ChatTurn[], idToken: string | null): Promise<AgentResponse>
 }
 
 export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
@@ -105,10 +108,12 @@ export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
         .observations ?? [],
     askAgent: (message, history, idToken) =>
       request<AgentResponse>(
-        `${cfg.apiUrl}/agent`,
+        idToken ? `${cfg.apiUrl}/agent` : `${cfg.apiUrl}/agent/guest`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+          headers: idToken
+            ? { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }
+            : { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: message.slice(0, MAX_MESSAGE_CHARS),
             history: trimHistory(history),

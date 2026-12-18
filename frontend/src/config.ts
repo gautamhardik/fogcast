@@ -11,6 +11,10 @@ export interface AppConfig {
   userPoolClientId: string
   /** True when sign-in can work: demo mode (simulated) or both Cognito ids present. */
   authConfigured: boolean
+  /** Cognito OAuth domain (host only); needed for "Continue with Google". */
+  authDomain: string
+  /** True when the stack has a Google identity provider and the OAuth domain is known. */
+  googleSignIn: boolean
 }
 
 export function readConfig(env: Record<string, string | undefined>): AppConfig {
@@ -18,6 +22,7 @@ export function readConfig(env: Record<string, string | undefined>): AppConfig {
   const userPoolId = clean(env.VITE_USER_POOL_ID)
   const userPoolClientId = clean(env.VITE_USER_POOL_CLIENT_ID)
   const demo = apiUrl === ''
+  const authDomain = clean(env.VITE_AUTH_DOMAIN).replace(/^https?:\/\//, '').replace(/\/+$/, '')
   return {
     apiUrl,
     demo,
@@ -25,6 +30,8 @@ export function readConfig(env: Record<string, string | undefined>): AppConfig {
     userPoolId,
     userPoolClientId,
     authConfigured: demo || (userPoolId !== '' && userPoolClientId !== ''),
+    authDomain,
+    googleSignIn: !demo && authDomain !== '' && clean(env.VITE_GOOGLE_SIGN_IN) === 'true',
   }
 }
 

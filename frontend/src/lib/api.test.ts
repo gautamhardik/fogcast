@@ -31,6 +31,14 @@ describe('config', () => {
     expect(live.apiUrl).toBe('https://api.example.test')
     expect(live.authConfigured).toBe(true)
     expect(readConfig({ VITE_API_URL: 'https://x.test' }).authConfigured).toBe(false)
+    expect(live.googleSignIn).toBe(false)
+    const google = readConfig({
+      VITE_API_URL: 'https://x.test',
+      VITE_AUTH_DOMAIN: 'https://fogcast-dev-ab12.auth.ap-south-1.amazoncognito.com/',
+      VITE_GOOGLE_SIGN_IN: 'true',
+    })
+    expect(google.googleSignIn).toBe(true)
+    expect(google.authDomain).toBe('fogcast-dev-ab12.auth.ap-south-1.amazoncognito.com')
   })
 })
 
@@ -49,6 +57,14 @@ describe('live client', () => {
     expect(body.message).toHaveLength(1000)
     expect(body.history).toHaveLength(10)
     expect(body.history[0]?.text).toBe('turn 4')
+  })
+
+  it('sends guests to /agent/guest without an Authorization header', async () => {
+    respond(200, { reply: 'ok', actions: [], forecast: { issue_time: 'x' } })
+    await createApi(live).askAgent('hi', [], null)
+    const [url, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('https://api.example.test/agent/guest')
+    expect(init.headers as Record<string, string>).not.toHaveProperty('Authorization')
   })
 
   it.each([

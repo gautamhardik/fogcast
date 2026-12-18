@@ -1,6 +1,6 @@
 /**
  * Sign-in for the trip assistant. With Cognito configured it uses email + password over SRP
- * (the password itself is never sent). In demo mode sign-in is simulated and clearly labelled.
+ * (the password itself is never sent) or, when enabled, Google through Cognito's OAuth code flow. In demo mode sign-in is simulated and clearly labelled.
  * The Amplify library is loaded only when this is first used, to keep the first page light.
  */
 import { config, type AppConfig } from '../config'
@@ -14,6 +14,10 @@ export type SignUpOutcome = 'signed_up' | 'confirm_required'
 
 export interface AuthClient {
   mode: 'demo' | 'cognito' | 'unconfigured'
+  /** "Continue with Google" is available on this site. */
+  google: boolean
+  /** Leaves the page for Google; the user comes back signed in on the assistant. */
+  signInWithGoogle(): Promise<void>
   currentUser(): Promise<AuthUser | null>
   signIn(email: string, password: string): Promise<SignInOutcome>
   signUp(email: string, password: string): Promise<SignUpOutcome>
@@ -37,6 +41,7 @@ const FRIENDLY: Record<string, string> = {
   LimitExceededException: 'Too many attempts. Please wait a few minutes and try again.',
   TooManyRequestsException: 'Too many attempts. Please wait a few minutes and try again.',
   UserAlreadyAuthenticatedException: 'You are already signed in.',
+  OAuthSignInException: 'Google sign-in did not complete. Please try again.',
   NetworkError: 'Could not reach the sign-in service. Check your connection.',
 }
 
@@ -53,6 +58,8 @@ function demoAuth(): AuthClient {
   const signedIn = () => sessionStorage.getItem(DEMO_KEY) === '1'
   return {
     mode: 'demo',
+    google: false,
+    signInWithGoogle: async () => undefined,
     currentUser: async () => (signedIn() ? user : null),
     signIn: async () => {
       sessionStorage.setItem(DEMO_KEY, '1')
@@ -75,6 +82,8 @@ function unconfiguredAuth(): AuthClient {
   }
   return {
     mode: 'unconfigured',
+    google: false,
+    signInWithGoogle: fail,
     currentUser: async () => null,
     signIn: fail,
     signUp: fail,
@@ -85,32 +94,84 @@ function unconfiguredAuth(): AuthClient {
   }
 }
 
+const RETURN_KEY = 'fogcast.oauth.return'
+
+/** True on the page load that comes back from Google with an authorization code. */
+function returningFromOAuth(): boolean {
+  const params = new URLSearchParams(window.location.search)
+  return params.has('state') && (params.has('code') || params.has('error'))
+}
+
 function cognitoAuth(cfg: AppConfig): AuthClient {
+  const home = `${window.location.origin}/`
   let loaded: Promise<typeof import('aws-amplify/auth')> | null = null
   const load = () => {
     loaded ??= (async () => {
-      const [{ Amplify }, auth] = await Promise.all([import('aws-amplify'), import('aws-amplify/auth')])
+      const [{ Amplify }, { Hub }, auth] = await Promise.all([
+        import('aws-amplify'),
+        import('aws-amplify/utils'),
+        import('aws-amplify/auth'),
+        import('aws-amplify/auth/enable-oauth-listener'),
+      ])
+      const oauthDone = returningFromOAuth()
+        ? new Promise<void>((resolve) => {
+            const stop = Hub.listen('auth', ({ payload }) => {
+              if (payload.event === 'signInWithRedirect' || payload.event === 'signInWithRedirect_failure') {
+                stop()
+                resolve()
+              }
+            })
+            setTimeout(resolve, 15_000)
+          })
+        : Promise.resolve()
       Amplify.configure({
         Auth: {
           Cognito: {
             userPoolId: cfg.userPoolId,
             userPoolClientId: cfg.userPoolClientId,
-            loginWith: { email: true },
+            loginWith: {
+              email: true,
+              ...(cfg.googleSignIn && {
+                oauth: {
+                  domain: cfg.authDomain,
+                  scopes: ['openid', 'email', 'profile'],
+                  redirectSignIn: [home],
+                  redirectSignOut: [home],
+                  responseType: 'code' as const,
+                  providers: ['Google' as const],
+                },
+              }),
+            },
             signUpVerificationMethod: 'code',
           },
         },
       })
+      await oauthDone // let the code exchange finish before anyone asks who is signed in
       return auth
     })()
     return loaded
   }
+  // Coming back from Google: the redirect lands on the site root, so reopen the assistant and
+  // start the code exchange straight away.
+  if (cfg.googleSignIn && returningFromOAuth() && sessionStorage.getItem(RETURN_KEY)) {
+    sessionStorage.removeItem(RETURN_KEY)
+    window.location.hash = '#/assistant'
+    void load()
+  }
   return {
     mode: 'cognito',
+    google: cfg.googleSignIn,
+    async signInWithGoogle() {
+      const auth = await load()
+      sessionStorage.setItem(RETURN_KEY, '1')
+      await auth.signInWithRedirect({ provider: 'Google' })
+    },
     async currentUser() {
       const auth = await load()
       try {
         const user = await auth.getCurrentUser()
-        return { email: user.signInDetails?.loginId ?? user.username }
+        const attributes = await auth.fetchUserAttributes().catch(() => null)
+        return { email: attributes?.email ?? user.signInDetails?.loginId ?? user.username }
       } catch {
         return null
       }

@@ -45,9 +45,8 @@ describe('trip check', () => {
 })
 
 describe('assistant', () => {
-  it('signs in to the demo and answers with share and calendar actions', async () => {
+  it('answers a guest straight away with share and calendar actions', async () => {
     render(<AssistantScreen />)
-    await userEvent.click(await screen.findByRole('button', { name: /continue to the demo assistant/i }))
     await userEvent.type(await screen.findByLabelText(/your question/i), 'My flight leaves at 06:05{Enter}')
     expect(
       await screen.findByRole('button', { name: /add to calendar/i }, { timeout: 5000 }),
@@ -56,6 +55,13 @@ describe('assistant', () => {
     expect(screen.getByRole('link', { name: 'WhatsApp' })).toBeInTheDocument()
     expect(screen.getByText(/based on the forecast issued/i)).toBeInTheDocument()
   }, 15_000)
+
+  it('offers sign-in from the guest chat and lets the visitor go back', async () => {
+    render(<AssistantScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /sign in for more questions/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /continue as a guest instead/i }))
+    expect(await screen.findByLabelText(/your question/i)).toBeInTheDocument()
+  })
 })
 
 describe('replay', () => {

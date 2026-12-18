@@ -15,7 +15,7 @@ import {
 } from '../components/icons'
 import { cx } from '../components/cx'
 import { Badge, Button, Card, linkButtonClass, Segmented } from '../components/ui'
-import { api, ApiError, DAILY_QUESTION_LIMIT, MAX_MESSAGE_CHARS } from '../lib/api'
+import { api, ApiError, DAILY_QUESTION_LIMIT, GUEST_QUESTION_LIMIT, MAX_MESSAGE_CHARS } from '../lib/api'
 import { auth, authErrorMessage, PASSWORD_MIN_LENGTH, type AuthUser } from '../lib/auth'
 import { downloadTextFile, safeShareHref } from '../lib/share'
 import { fmtIst } from '../lib/time'
@@ -133,7 +133,16 @@ function Reply({ text }: { text: string }) {
   )
 }
 
-function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: string) => void }) {
+interface ChatProps {
+  /** The signed-in user, or null for a guest. */
+  user: AuthUser | null
+  onSignedOut: (notice?: string) => void
+  onSignInRequested: () => void
+}
+
+function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
+  const guest = user === null
+  const limit = guest ? GUEST_QUESTION_LIMIT : DAILY_QUESTION_LIMIT
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -156,8 +165,8 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
     setError(null)
     setBusy(true)
     try {
-      const token = await auth.idToken()
-      if (!token) throw new ApiError('unauthorized', 401, 'Your session has expired. Please sign in again.')
+      const token = guest ? null : await auth.idToken()
+      if (!guest && !token) throw new ApiError('unauthorized', 401, 'Your session has expired. Please sign in again.')
       const response = await api.askAgent(message, history, token)
       setMessages((list) => [
         ...list,
@@ -177,7 +186,11 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
         return
       }
       if (apiError?.kind === 'rate_limited') setLimitReached(true)
-      setError(apiError?.message ?? 'Something went wrong. Please try again.')
+      setError(
+        apiError?.kind === 'rate_limited' && guest
+          ? `Guest questions for today are used up. Sign in to ask up to ${DAILY_QUESTION_LIMIT} a day.`
+          : (apiError?.message ?? 'Something went wrong. Please try again.'),
+      )
       // Give the question back so it can be retried without retyping.
       setMessages((list) => list.slice(0, -1))
       setDraft(message)
@@ -207,14 +220,22 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
         </p>
         <div className="flex items-center gap-2">
           {auth.mode === 'demo' && <Badge tone="warn">Demo replies</Badge>}
-          <button
-            type="button"
-            className={linkButtonClass}
-            onClick={() => void auth.signOut().then(() => onSignedOut())}
-            aria-label={`Sign out ${user.email}`}
-          >
-            <SignOutIcon width={16} height={16} /> Sign out
-          </button>
+          {guest ? (
+            auth.mode !== 'unconfigured' && (
+              <button type="button" className={linkButtonClass} onClick={onSignInRequested}>
+                Sign in for more questions <ArrowIcon width={16} height={16} />
+              </button>
+            )
+          ) : (
+            <button
+              type="button"
+              className={linkButtonClass}
+              onClick={() => void auth.signOut().then(() => onSignedOut())}
+              aria-label={`Sign out ${user.email}`}
+            >
+              <SignOutIcon width={16} height={16} /> Sign out
+            </button>
+          )}
         </div>
       </div>
 
@@ -361,7 +382,10 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
           </button>
         </div>
         <div className="mt-2 flex justify-between px-2 text-xs text-mist-400">
-          <span>Up to {DAILY_QUESTION_LIMIT} questions a day. Enter to send, Shift+Enter for a new line.</span>
+          <span>
+            {guest ? `As a guest, up to ${limit} questions a day.` : `Up to ${limit} questions a day.`} Enter to send,
+            Shift+Enter for a new line.
+          </span>
           <span className={cx(draft.length > MAX_MESSAGE_CHARS - 100 && 'text-beacon')}>
             {draft.length}/{MAX_MESSAGE_CHARS}
           </span>
@@ -373,7 +397,24 @@ function Chat({ user, onSignedOut }: { user: AuthUser; onSignedOut: (notice?: st
 
 type AuthView = 'signin' | 'signup' | 'confirm'
 
-function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (user: AuthUser) => void }) {
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z" />
+    </svg>
+  )
+}
+
+interface SignInProps {
+  notice: string | null
+  onSignedIn: (user: AuthUser) => void
+  onGuest: () => void
+}
+
+function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
   const [view, setView] = useState<AuthView>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -438,7 +479,7 @@ function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (us
         <p className="eyebrow">Trip assistant</p>
         <h1 className="display mt-3 text-5xl leading-[1.03] sm:text-6xl"><Words text="Plan around the fog, *in plain words*" delay={0.9} /></h1>
         <p className="mt-5 text-lg text-mist-100">
-          Sign in so each traveller gets a fair share of {DAILY_QUESTION_LIMIT} questions a day.
+          Ask {GUEST_QUESTION_LIMIT} questions a day as a guest, or sign in for {DAILY_QUESTION_LIMIT}.
         </p>
         <ul className="mt-7 grid gap-4">
           {[
@@ -478,6 +519,22 @@ function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (us
         ) : auth.mode === 'unconfigured' ? (
           <p className="mt-4 text-mist-200">Sign-in is not configured for this site yet, so the assistant is unavailable.</p>
         ) : (
+          <>
+          {auth.google && view !== 'confirm' && (
+            <div className="mt-5 grid gap-4">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void run(() => auth.signInWithGoogle())}
+                className="flex min-h-12 items-center justify-center gap-3 rounded-full bg-mist-50 px-5 font-semibold text-night-950 transition duration-500 hover:bg-white disabled:opacity-60"
+              >
+                <GoogleMark /> Continue with Google
+              </button>
+              <p className="flex items-center gap-3 text-xs text-mist-400" aria-hidden="true">
+                <span className="h-px flex-1 bg-mist-50/15" /> or with email <span className="h-px flex-1 bg-mist-50/15" />
+              </p>
+            </div>
+          )}
           <form className="mt-5 grid gap-4" onSubmit={onSubmit} noValidate={false}>
             {view !== 'confirm' && (
               <Segmented
@@ -519,7 +576,11 @@ function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (us
               </button>
             )}
           </form>
+          </>
         )}
+        <button type="button" className="mt-4 w-full text-sm font-semibold text-runway underline-offset-4 hover:underline" onClick={onGuest}>
+          Continue as a guest instead
+        </button>
         {info && <p role="status" className="mt-4 text-sm text-risk-low">{info}</p>}
         {error && <p role="alert" className="mt-4 text-sm text-beacon">{error}</p>}
       </Card>
@@ -530,6 +591,7 @@ function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (us
 export default function AssistantScreen() {
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
   const [notice, setNotice] = useState<string | null>(null)
+  const [signingIn, setSigningIn] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -543,6 +605,23 @@ export default function AssistantScreen() {
   }, [])
 
   if (user === undefined) return <div className="skeleton h-96 rounded-2xl" aria-busy="true" />
-  if (user === null) return <SignIn notice={notice} onSignedIn={(next) => { setNotice(null); setUser(next) }} />
-  return <Chat user={user} onSignedOut={(message) => { setNotice(message ?? null); setUser(null) }} />
+  // Nobody needs an account to try the assistant: visitors start as guests with a small daily
+  // allowance and can sign in (Google or email) for more.
+  if (user === null && (signingIn || notice)) {
+    return (
+      <SignIn
+        notice={notice}
+        onSignedIn={(next) => { setNotice(null); setSigningIn(false); setUser(next) }}
+        onGuest={() => { setNotice(null); setSigningIn(false) }}
+      />
+    )
+  }
+  return (
+    <Chat
+      key={user?.email ?? 'guest'}
+      user={user}
+      onSignedOut={(message) => { setNotice(message ?? null); setUser(null) }}
+      onSignInRequested={() => setSigningIn(true)}
+    />
+  )
 }
