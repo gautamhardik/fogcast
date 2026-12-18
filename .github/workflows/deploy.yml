@@ -125,6 +125,7 @@ jobs:
           VITE_AWS_REGION="$AWS_REGION" \
           VITE_AUTH_DOMAIN="$(out AuthDomain)" \
           VITE_GOOGLE_SIGN_IN="$(out GoogleSignIn)" \
+          VITE_EMAIL_SIGN_UP="$(out EmailSignUp)" \
             npm run build
           (cd dist && zip -qr ../site.zip .)
 

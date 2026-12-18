@@ -14,6 +14,7 @@ import {
   SignOutIcon,
 } from '../components/icons'
 import { cx } from '../components/cx'
+import { config } from '../config'
 import { Badge, Button, Card, linkButtonClass, Segmented } from '../components/ui'
 import { api, ApiError, DAILY_QUESTION_LIMIT, GUEST_QUESTION_LIMIT, MAX_MESSAGE_CHARS } from '../lib/api'
 import { auth, authErrorMessage, PASSWORD_MIN_LENGTH, type AuthUser } from '../lib/auth'
@@ -454,6 +455,8 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
   const [info, setInfo] = useState<string | null>(null)
   const id = useId()
   const demo = auth.mode === 'demo'
+  // With email sign-up off, accounts come from Google only, so the email form is not shown.
+  const emailForm = config.emailSignUp
 
   async function finish() {
     const user = await auth.currentUser()
@@ -560,11 +563,17 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
               >
                 <GoogleMark /> Continue with Google
               </button>
-              <p className="flex items-center gap-3 text-xs text-mist-400" aria-hidden="true">
-                <span className="h-px flex-1 bg-mist-50/15" /> or with email <span className="h-px flex-1 bg-mist-50/15" />
-              </p>
+              {emailForm && (
+                <p className="flex items-center gap-3 text-xs text-mist-400" aria-hidden="true">
+                  <span className="h-px flex-1 bg-mist-50/15" /> or with email <span className="h-px flex-1 bg-mist-50/15" />
+                </p>
+              )}
             </div>
           )}
+          {!emailForm && !auth.google && (
+            <p className="mt-4 text-mist-200">Accounts are not available on this site. You can still ask as a guest.</p>
+          )}
+          {emailForm && (
           <form className="mt-5 grid gap-4" onSubmit={onSubmit} noValidate={false}>
             {view !== 'confirm' && (
               <Segmented
@@ -606,6 +615,7 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
               </button>
             )}
           </form>
+          )}
           </>
         )}
         <button type="button" className="mt-4 w-full text-sm font-semibold text-runway underline-offset-4 hover:underline" onClick={onGuest}>

@@ -15,6 +15,8 @@ export interface AppConfig {
   authDomain: string
   /** True when the stack has a Google identity provider and the OAuth domain is known. */
   googleSignIn: boolean
+  /** False when the stack refuses new email + password accounts (Google or guest only). */
+  emailSignUp: boolean
 }
 
 export function readConfig(env: Record<string, string | undefined>): AppConfig {
@@ -31,6 +33,7 @@ export function readConfig(env: Record<string, string | undefined>): AppConfig {
     userPoolClientId,
     authConfigured: demo || (userPoolId !== '' && userPoolClientId !== ''),
     authDomain,
+    emailSignUp: clean(env.VITE_EMAIL_SIGN_UP) !== 'false',
     googleSignIn: !demo && authDomain !== '' && clean(env.VITE_GOOGLE_SIGN_IN) === 'true',
   }
 }

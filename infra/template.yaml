@@ -58,6 +58,14 @@ Parameters:
     MinValue: 0
     MaxValue: 2000
     Description: Questions all guests together may ask per day (IST).
+  EmailSignUp:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: >
+      Allow accounts to be created with an email address and password. Off by default: an open
+      sign-up form lets anyone make Cognito send verification emails to addresses they do not
+      own. With it off, accounts come from Google sign-in only (guests need no account).
   GoogleClientId:
     Type: String
     Default: ""
@@ -80,6 +88,7 @@ Conditions:
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, ""]]
   ReservesConcurrency: !Equals [!Ref ReserveConcurrency, "true"]
   IsProd: !Equals [!Ref Env, prod]
+  BlocksEmailSignUp: !Equals [!Ref EmailSignUp, "false"]
   HasGoogle: !Not [!Equals [!Ref GoogleClientId, ""]]
 
 Globals:
@@ -355,7 +364,45 @@ Resources:
           RequireUppercase: false
           RequireSymbols: false
       UserPoolTier: ESSENTIALS
+      LambdaConfig:
+        PreSignUp: !If [BlocksEmailSignUp, !GetAtt SignUpGateFunction.Arn, !Ref AWS::NoValue]
       DeletionProtection: !If [IsProd, ACTIVE, INACTIVE]
+
+  # Runs before Cognito creates any account. It refuses self-service email sign-ups, so no
+  # verification email is ever sent on a stranger's say-so; Google sign-ins pass through.
+  SignUpGateFunction:
+    Type: AWS::Serverless::Function
+    Condition: BlocksEmailSignUp
+    Properties:
+      FunctionName: !Sub fogcast-${Env}-signup-gate
+      Runtime: python3.13
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 3
+      Tracing: PassThrough
+      LoggingConfig:
+        LogGroup: !Ref SignUpGateLogGroup
+      InlineCode: |
+        def handler(event, context):
+            if event.get("triggerSource") == "PreSignUp_SignUp":
+                raise Exception("Email sign-up is turned off. Continue with Google instead.")
+            return event
+
+  SignUpGateLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: BlocksEmailSignUp
+    Properties:
+      LogGroupName: !Sub /aws/lambda/fogcast-${Env}-signup-gate
+      RetentionInDays: 14
+
+  SignUpGatePermission:
+    Type: AWS::Lambda::Permission
+    Condition: BlocksEmailSignUp
+    Properties:
+      FunctionName: !Ref SignUpGateFunction
+      Action: lambda:InvokeFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt UserPool.Arn
 
   # Cognito's domain hosts the OAuth endpoints Google redirects back to. The suffix comes from the
   # stack id, so the prefix is unique without exposing the account id.
@@ -628,6 +675,8 @@ Outputs:
   AuthDomain:
     Description: Cognito domain for OAuth sign-in (add .../oauth2/idpresponse to the Google client).
     Value: !Sub ${UserPoolDomain}.auth.${AWS::Region}.amazoncognito.com
+  EmailSignUp:
+    Value: !Ref EmailSignUp
   GoogleSignIn:
     Value: !If [HasGoogle, "true", "false"]
   ApiUrl:

@@ -64,6 +64,9 @@ Guarding the Bedrock spend, since the guest route is open to anyone:
   1,000 for all signed-in users together (accounts are free to create).
 - Route throttles: `/agent/guest` 1 request per 2 s (burst 2), `/agent` 1/s (burst 3), other
   routes 10/s. A question that fails on the server side is not counted against any quota.
+- Accounts come from Google sign-in only. Email sign-up is off by default (stack parameter
+  `EmailSignUp`), because an open sign-up form lets anyone make the service send verification
+  emails to addresses they do not own.
 - Each question is bounded: 1,000 characters, 10 history turns, capped tool calls and output tokens.
 - A long answer that used no forecast tool is treated as off-topic and replaced with a short
   refusal, so the assistant cannot be turned into a general chatbot.
@@ -107,7 +110,6 @@ The trip check uses the same rules as the trip agent (`frontend/src/lib/trip.ts`
 | --- | --- | --- |
 | Assistant conversations | Only in the browser tab (`sessionStorage`); the last 10 turns go with each question | Until the tab is closed or you sign out |
 | Question and answer text | Not stored or logged on the server: Bedrock invocation logging is off and traces do not capture responses | Not kept |
-| Account (email sign-up) | Amazon Cognito: email, a random user id and an SRP verifier, never the password | Until the account is deleted |
 | Account (Google) | Amazon Cognito: email, user id and the link to the Google account; no password | Until the account is deleted |
 | Daily question counters | DynamoDB, keyed by user id, or for guests by a keyed hash of the address whose key is deleted after 2 days | 2 days |
 | Agent logs | CloudWatch: question length, token count, tools used; no message text | 14 days |
