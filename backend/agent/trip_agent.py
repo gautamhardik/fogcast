@@ -19,7 +19,9 @@ import logic
 
 MODEL_ID = os.environ.get("BEDROCK_MODEL_ID", "apac.amazon.nova-lite-v1:0")
 REGION = os.environ.get("BEDROCK_REGION", "ap-south-1")
-MAX_OUTPUT_TOKENS_PER_CALL = 800
+# On-topic answers are a verdict and a few bullets; a tight cap bounds what an off-topic
+# request can make the model write before the reply is checked.
+MAX_OUTPUT_TOKENS_PER_CALL = 500
 LIMITS = {"turns": 6, "total_tokens": 30_000}
 
 SYSTEM_PROMPT = """You are Fogcast's trip assistant for travellers using Delhi's Indira Gandhi
