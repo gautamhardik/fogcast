@@ -107,3 +107,20 @@ def test_reply_cleaning_and_prompt_date() -> None:
     assert trip_agent.clean_reply("<thinking>plan</thinking>\nAnswer") == "Answer"
     prompt = trip_agent.system_prompt(HOURS, NOW, NOW.isoformat())
     assert "2026-12-18 (Friday) 01:30 IST" in prompt
+
+
+def test_fill_placeholders_uses_leave_time_and_drops_names() -> None:
+    from trip_agent import fill_placeholders
+
+    text, unresolved = fill_placeholders(
+        "Hi [Driver's Name], I need to leave by [departure time] for my 07:45 flight.", "04:25"
+    )
+    assert text == "Hi, I need to leave by 04:25 for my 07:45 flight."
+    assert unresolved == []
+
+
+def test_fill_placeholders_reports_what_it_cannot_fill() -> None:
+    from trip_agent import fill_placeholders
+
+    text, unresolved = fill_placeholders("Gate [gate number], leave at [time].", None)
+    assert unresolved == ["[gate number]", "[time]"]

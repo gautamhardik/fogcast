@@ -34,8 +34,10 @@ Rules:
 - You cannot see airline schedules, delays or bookings, and you cannot rebook, cancel or send
   anything. If asked, say so and suggest checking the airline's app or website.
 - To help the user tell someone, use prepare_message; to set a reminder, use add_reminder.
-  Both only prepare something for the user to send or save. Never put placeholders such as
-  [Name] in a message; if you do not know a name, write the message without one.
+  Both only prepare something for the user to send or save. Write the final text with the real
+  times and dates from your tools (for example "leave Gurgaon at 04:25 on Sun 20 Dec"). Never
+  put placeholders such as [Name] or [time] in a message; if you do not know a name, write the
+  message without one.
 - Times the user gives are IST. Pass times to tools as 'YYYY-MM-DD HH:MM' using the current
   date below. If the day is unclear (for example "tomorrow" shortly after midnight), pick the
   most likely date and say which date you assumed.
@@ -115,7 +117,37 @@ def plan_leave_time(
     risk = logic.assess(hours, departure, "departure")
     band = risk.get("band", "low") if risk.get("covered") else "low"
     plan = logic.leave_by(departure, band, int(travel_minutes), bool(international))
+    # Remembered so a drafted message can be completed if the model leaves a time placeholder.
+    tool_context.invocation_state["leave_by_hhmm"] = plan["leave_by_iso"][11:16]
     return {**plan, "fog_band_used": band, "fog_covered": bool(risk.get("covered"))}
+
+
+_PLACEHOLDER = re.compile(r"\[([^\[\]]{1,40})\]")
+_TIME_WORDS = ("time", "leave", "departure", "pickup", "pick-up")
+_NAME_WORDS = ("name", "driver", "friend", "recipient", "contact")
+
+
+def fill_placeholders(text: str, leave_hhmm: str | None) -> tuple[str, list[str]]:
+    """Complete or drop [bracketed] placeholders a model sometimes leaves in a draft.
+
+    Time placeholders take the computed leave-by time; name placeholders are dropped (with the
+    comma or space they leave behind). Anything else is returned as unresolved.
+    """
+    unresolved: list[str] = []
+
+    def swap(match: re.Match[str]) -> str:
+        label = match.group(1).lower()
+        if leave_hhmm and any(word in label for word in _TIME_WORDS):
+            return leave_hhmm
+        if any(word in label for word in _NAME_WORDS):
+            return ""
+        unresolved.append(match.group(0))
+        return match.group(0)
+
+    filled = _PLACEHOLDER.sub(swap, text)
+    filled = re.sub(r"\s+([,.!?])", r"\1", filled)  # "Hi ," -> "Hi,"
+    filled = re.sub(r"[ \t]{2,}", " ", filled).strip()
+    return filled, unresolved
 
 
 @tool(context=True)
@@ -125,6 +157,13 @@ def prepare_message(tool_context: ToolContext, text: str) -> dict:
     Args:
         text: The full message, written in the user's voice, under 600 characters.
     """
+    text, unresolved = fill_placeholders(text, tool_context.invocation_state.get("leave_by_hhmm"))
+    if unresolved:
+        return {
+            "prepared": False,
+            "error": f"Replace {', '.join(unresolved)} with real values (or leave them out) and "
+            "call prepare_message again.",
+        }
     links = logic.share_links(text)
     _record(tool_context, {"type": "message", **links})
     return {"prepared": True, "note": "Share links are shown to the user; they send it."}
