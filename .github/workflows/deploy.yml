@@ -71,11 +71,14 @@ jobs:
           # Google sign-in is on only when both are set (repository variable + secret).
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          # Where alarm emails go (repository variable, so the address is not in the repo).
+          ALARM_EMAIL: ${{ vars.ALARM_EMAIL }}
         run: |
           params=("Env=dev" "AllowedOrigin=$ALLOWED_ORIGIN")
           if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; then
             params+=("GoogleClientId=$GOOGLE_CLIENT_ID" "GoogleClientSecret=$GOOGLE_CLIENT_SECRET")
           fi
+          if [ -n "$ALARM_EMAIL" ]; then params+=("AlarmEmail=$ALARM_EMAIL"); fi
           sam deploy \
             --stack-name "$STACK" \
             --region "$AWS_REGION" \
