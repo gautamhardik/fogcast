@@ -38,6 +38,14 @@ Parameters:
     MinValue: 1
     MaxValue: 500
     Description: Questions per signed-in user per day (IST).
+  AgentTotalDailyQuota:
+    Type: Number
+    Default: 1000
+    MinValue: 1
+    MaxValue: 20000
+    Description: >
+      Questions all signed-in users together may ask per day (IST). Accounts are free to create,
+      so the per-user quota alone does not bound the Bedrock spend.
   GuestVisitorQuota:
     Type: Number
     Default: 5
@@ -84,6 +92,8 @@ Globals:
       Variables:
         TABLE_NAME: !Ref ForecastTable
         POWERTOOLS_METRICS_NAMESPACE: fogcast
+        # Traces must not keep what handlers return: the agent's response is the user's answer.
+        POWERTOOLS_TRACER_CAPTURE_RESPONSE: "false"
 
 Resources:
   # ---------- Website ----------
@@ -416,6 +426,7 @@ Resources:
           BEDROCK_MODEL_ID: !Ref BedrockModelId
           BEDROCK_REGION: !Ref AWS::Region
           DAILY_QUOTA: !Ref AgentDailyQuota
+          TOTAL_DAILY_QUOTA: !Ref AgentTotalDailyQuota
           GUEST_VISITOR_QUOTA: !Ref GuestVisitorQuota
           GUEST_DAILY_QUOTA: !Ref GuestDailyQuota
       Policies:

@@ -59,10 +59,14 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
 Guarding the Bedrock spend, since the guest route is open to anyone:
 
 - Daily quotas, counted atomically in DynamoDB: 5 questions per guest visitor (keyed by a hash of
-  the source IP, never the IP itself), 150 for all guests together, 20 per signed-in user.
+  the source IP, never the IP itself), 150 for all guests together, 20 per signed-in user and
+  1,000 for all signed-in users together (accounts are free to create).
 - Route throttles: `/agent/guest` 1 request/s (burst 3), `/agent` 2/s (burst 5), other routes 10/s.
 - Each question is bounded: 1,000 characters, 10 history turns, capped tool calls and output tokens.
-- Alarms on hourly Bedrock token use and on quota refusals; a monthly budget alert on real spend.
+- A long answer that used no forecast tool is treated as off-topic and replaced with a short
+  refusal, so the assistant cannot be turned into a general chatbot.
+- Alarms on hourly Bedrock token use and on quota refusals (emailed to the `ALARM_EMAIL`
+  repository variable, if set); a monthly budget alert on real spend.
 
 ## Web app (`frontend/`)
 
@@ -100,7 +104,7 @@ The trip check uses the same rules as the trip agent (`frontend/src/lib/trip.ts`
 | What | Where it is kept | For how long |
 | --- | --- | --- |
 | Assistant conversations | Only in the browser tab (`sessionStorage`); the last 10 turns go with each question | Until the tab is closed or you sign out |
-| Question and answer text | Not stored or logged on the server; Bedrock invocation logging is off | Not kept |
+| Question and answer text | Not stored or logged on the server: Bedrock invocation logging is off and traces do not capture responses | Not kept |
 | Account (email sign-up) | Amazon Cognito: email, a random user id and an SRP verifier, never the password | Until the account is deleted |
 | Account (Google) | Amazon Cognito: email, user id and the link to the Google account; no password | Until the account is deleted |
 | Daily question counters | DynamoDB, keyed by user id, or by a hash of the IP for guests | 2 days |

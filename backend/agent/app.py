@@ -29,6 +29,7 @@ metrics = Metrics()
 
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 DAILY_QUOTA = int(os.environ.get("DAILY_QUOTA", "20"))
+TOTAL_DAILY_QUOTA = int(os.environ.get("TOTAL_DAILY_QUOTA", "1000"))
 GUEST_VISITOR_QUOTA = int(os.environ.get("GUEST_VISITOR_QUOTA", "5"))
 GUEST_DAILY_QUOTA = int(os.environ.get("GUEST_DAILY_QUOTA", "150"))
 STATION = "VIDP"
@@ -116,7 +117,9 @@ def handler(event: dict, context: LambdaContext) -> dict:
         ) and take_quota("GUEST#ALL", now, GUEST_DAILY_QUOTA)
         limit_text = "guest questions for today are used up; sign in for more"
     else:
-        allowed = take_quota(f"USER#{user_id}", now, DAILY_QUOTA)
+        allowed = take_quota(f"USER#{user_id}", now, DAILY_QUOTA) and take_quota(
+            "USER#ALL", now, TOTAL_DAILY_QUOTA
+        )
         limit_text = f"daily limit of {DAILY_QUOTA} questions reached"
     if not allowed:
         metrics.add_metric(name="AgentQuotaExceeded", unit=MetricUnit.Count, value=1)
@@ -141,6 +144,12 @@ def handler(event: dict, context: LambdaContext) -> dict:
         return _response(status, {"error": "the assistant is busy, please try again shortly"})
 
     usage = dict(result.metrics.accumulated_usage)
+    tools_used = list(result.metrics.tool_metrics.keys())
+    reply = trip_agent.clean_reply(str(result))
+    if trip_agent.is_off_topic(reply, tools_used):
+        # The model was talked into answering something else; do not pass that on.
+        metrics.add_metric(name="AgentOffTopicBlocked", unit=MetricUnit.Count, value=1)
+        reply, state["actions"] = trip_agent.OFF_TOPIC_REPLY, []
     metrics.add_metric(name="AgentRequests", unit=MetricUnit.Count, value=1)
     if guest:
         metrics.add_metric(name="AgentGuestRequests", unit=MetricUnit.Count, value=1)
@@ -149,7 +158,7 @@ def handler(event: dict, context: LambdaContext) -> dict:
         "agent answered",
         extra={
             "stop_reason": str(result.stop_reason),
-            "tools": list(result.metrics.tool_metrics.keys()),
+            "tools": tools_used,
             "tokens": usage.get("totalTokens"),
             "guest": guest,
             "message_chars": len(request.message),
@@ -158,7 +167,7 @@ def handler(event: dict, context: LambdaContext) -> dict:
     return _response(
         200,
         {
-            "reply": trip_agent.clean_reply(str(result)),
+            "reply": reply,
             "actions": state["actions"],
             "forecast": {
                 "issue_time": item["issue_time"],

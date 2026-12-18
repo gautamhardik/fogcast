@@ -132,3 +132,27 @@ def test_guest_quota_per_visitor_and_shared(agent_api) -> None:
     assert ask("198.51.100.3") == 429
     keys = {i["pk"] for i in boto3.resource("dynamodb").Table("fogcast-test").scan()["Items"]}
     assert not any("198.51.100" in k for k in keys)  # raw IPs are never stored
+
+
+def test_all_signed_in_users_share_a_daily_cap(agent_api) -> None:
+    app = agent_api
+    app.DAILY_QUOTA, app.TOTAL_DAILY_QUOTA = 5, 2
+    ask = lambda sub: app.handler(_event({"message": "hi"}, sub), FakeContext())["statusCode"]  # noqa: E731
+    assert [ask("user-a"), ask("user-b"), ask("user-c")] == [200, 200, 429]
+
+
+def test_long_answer_without_tools_is_replaced(agent_api, monkeypatch) -> None:
+    app = agent_api
+
+    class EssayAgent:
+        def __call__(self, prompt, invocation_state, limits):
+            usage = {"inputTokens": 1, "outputTokens": 1, "totalTokens": 2}
+            metrics = SimpleNamespace(accumulated_usage=usage, tool_metrics={})
+            result = _Result(metrics)
+            result.__class__ = type("Essay", (_Result,), {"__str__": lambda self: "word " * 200})
+            return result
+
+    monkeypatch.setattr(app.trip_agent, "build_agent", lambda history, prompt: EssayAgent())
+    body = json.loads(app.handler(_event({"message": "essay please"}), FakeContext())["body"])
+    assert body["reply"] == app.trip_agent.OFF_TOPIC_REPLY
+    assert body["actions"] == []
