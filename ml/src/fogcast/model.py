@@ -89,6 +89,10 @@ class Manifest:
     )
     metrics: dict = field(default_factory=dict)
     training: dict = field(default_factory=dict)
+    # A model shared by several airports: which ones it is released for, and a calibrator for
+    # each (the same raw score does not mean the same fog frequency everywhere).
+    stations: list[str] = field(default_factory=list)
+    calibration_by_station: dict = field(default_factory=dict)
 
 
 def train(
@@ -124,10 +128,17 @@ def predict(
     return np.asarray(booster.predict(frame[features], num_iteration=booster.best_iteration))
 
 
-def predict_calibrated(booster: lgb.Booster, manifest: dict, frame: pd.DataFrame) -> np.ndarray:
-    """Calibrated probabilities using the feature order and calibrator stored in a manifest."""
+def predict_calibrated(
+    booster: lgb.Booster, manifest: dict, frame: pd.DataFrame, station: str | None = None
+) -> np.ndarray:
+    """Calibrated probabilities using the feature order and calibrator stored in a manifest.
+
+    With `station`, that airport's own calibrator is used when the manifest has one.
+    """
     raw = predict(booster, frame, manifest["features"])
-    return Calibrator(**manifest["calibration"]).apply(raw)
+    per_station = manifest.get("calibration_by_station") or {}
+    calibration = per_station.get(station or "", manifest["calibration"])
+    return Calibrator(**calibration).apply(raw)
 
 
 def feature_importance(booster: lgb.Booster) -> pd.Series:

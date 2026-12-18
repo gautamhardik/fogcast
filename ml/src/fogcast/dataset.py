@@ -11,10 +11,12 @@ Leakage rules:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 import pandas as pd
+
+from fogcast.airports import NEIGHBOUR_SLOTS, Airport
 
 IST_OFFSET_H = 5.5
 SEASON_MONTHS = (11, 12, 1, 2)
@@ -79,7 +81,15 @@ FEATURES_V1 = OBS_FEATURES + WX_FEATURES + CAL_FEATURES
 FEATURES_V2 = OBS_FEATURES + WX_FEATURES + WX_CONTEXT_FEATURES + CAL_FEATURES
 FEATURES_V3 = FEATURES_V1 + DIURNAL_FEATURES + STATION_FEATURES
 FEATURES = FEATURES_V3
-ALL_FEATURE_COLUMNS = list(dict.fromkeys(FEATURES_V2 + FEATURES_V3))
+
+# Feature set v4 is station-agnostic, for one model shared by every airport in
+# fogcast.airports. The named airports of v3 become "nearest neighbour" slots (nb1 is the
+# nearest airport, whichever it is), and the airport's position and height let the model learn
+# what differs from place to place.
+NEIGHBOUR_FEATURES = [f"nb{i}_{x}" for i in range(1, NEIGHBOUR_SLOTS + 1) for x in STATION_SUFFIXES]
+STATIC_FEATURES = ["st_lat", "st_lon", "st_elev_m"]
+FEATURES_V4 = FEATURES_V1 + DIURNAL_FEATURES + NEIGHBOUR_FEATURES + STATIC_FEATURES
+ALL_FEATURE_COLUMNS = list(dict.fromkeys(FEATURES_V2 + FEATURES_V3 + FEATURES_V4))
 
 
 def season_of(ts: pd.DatetimeIndex) -> pd.Series:
@@ -142,6 +152,45 @@ def _station_frame(stations: Mapping[str, pd.DataFrame] | None) -> pd.DataFrame:
     parts = [station_features(h, code) for code, h in (stations or {}).items() if len(h)]
     frame = pd.concat(parts, axis=1) if parts else pd.DataFrame()
     return frame.reindex(columns=STATION_FEATURES)
+
+
+def _neighbour_frame(neighbours: Sequence[pd.DataFrame | None] | None) -> pd.DataFrame:
+    """Features of the nearest airports, nearest first; an absent neighbour stays NaN."""
+    parts = [
+        station_features(hourly, f"nb{slot}")
+        for slot, hourly in enumerate(neighbours or [], start=1)
+        if hourly is not None and len(hourly) and slot <= NEIGHBOUR_SLOTS
+    ]
+    frame = pd.concat(parts, axis=1) if parts else pd.DataFrame()
+    return frame.reindex(columns=NEIGHBOUR_FEATURES)
+
+
+def _context_frame(
+    stations: Mapping[str, pd.DataFrame] | None,
+    neighbours: Sequence[pd.DataFrame | None] | None,
+) -> pd.DataFrame:
+    return pd.concat([_station_frame(stations), _neighbour_frame(neighbours)], axis=1)
+
+
+def add_static(data: pd.DataFrame, airport: Airport) -> pd.DataFrame:
+    """Attach the airport's code and its fixed features to every row."""
+    data["station"] = airport.code
+    data["st_lat"] = np.float32(airport.lat)
+    data["st_lon"] = np.float32(airport.lon)
+    data["st_elev_m"] = np.float32(airport.elevation_m)
+    return data
+
+
+def mask_neighbours(data: pd.DataFrame, rate: float, seed: int) -> pd.DataFrame:
+    """Blank each neighbour slot on a random share of rows (see mask_stations)."""
+    if rate <= 0:
+        return data
+    out = data.copy()
+    rng = np.random.default_rng(seed)
+    for slot in range(1, NEIGHBOUR_SLOTS + 1):
+        cols = [f"nb{slot}_{x}" for x in STATION_SUFFIXES]
+        out.loc[rng.random(len(out)) < rate, cols] = np.nan
+    return out
 
 
 def mask_stations(data: pd.DataFrame, rate: float, seed: int) -> pd.DataFrame:
@@ -236,17 +285,19 @@ def build_dataset(
     wx: pd.DataFrame,
     *,
     stations: Mapping[str, pd.DataFrame] | None = None,
+    neighbours: Sequence[pd.DataFrame | None] | None = None,
     issue_every_h: int = 3,
     max_lead_h: int = MAX_LEAD_H,
 ) -> pd.DataFrame:
     """Join issue-time observation features with target-time weather features and labels.
 
-    `stations` maps ICAO codes (see STATIONS) to those airports' hourly observations.
+    `stations` maps ICAO codes (see STATIONS) to those airports' hourly observations (feature
+    set v3); `neighbours` lists the nearest airports' hourly observations, nearest first (v4).
     """
     obs_f = observation_features(hourly)
     wx_f = weather_features(wx).reindex(hourly.index)
     diurnal = _diurnal_frame(hourly)
-    stn_f = _station_frame(stations)
+    stn_f = _context_frame(stations, neighbours)
     index = pd.DatetimeIndex(hourly.index)
     issue_times = index[index.hour % issue_every_h == 0]
     issue_times = issue_times[np.isin(issue_times.month, SEASON_MONTHS)]
@@ -275,6 +326,7 @@ def build_inference_rows(
     issue_time: pd.Timestamp,
     *,
     stations: Mapping[str, pd.DataFrame] | None = None,
+    neighbours: Sequence[pd.DataFrame | None] | None = None,
     max_lead_h: int = MAX_LEAD_H,
 ) -> pd.DataFrame:
     """Rows for one live forecast issued at `issue_time`, leads 1..max_lead_h (no labels).
@@ -292,7 +344,7 @@ def build_inference_rows(
     obs_f = observation_features(hourly)
     wx_f = weather_features(wx)
     diurnal = _diurnal_frame(hourly)
-    stn_f = _station_frame(stations)
+    stn_f = _context_frame(stations, neighbours)
     rows = pd.concat(
         [
             _rows_for_lead(obs_f, wx_f, issue, lead, diurnal, stn_f)
@@ -311,6 +363,7 @@ def build_forecast_input_dataset(
     forecast_day2: pd.DataFrame,
     *,
     stations: Mapping[str, pd.DataFrame] | None = None,
+    neighbours: Sequence[pd.DataFrame | None] | None = None,
     issue_every_h: int = 3,
 ) -> pd.DataFrame:
     """Rows whose weather features come from archived forecasts instead of reanalysis.
@@ -320,10 +373,20 @@ def build_forecast_input_dataset(
     evaluation is deliberately pessimistic.
     """
     short = build_dataset(
-        hourly, forecast_day1, stations=stations, issue_every_h=issue_every_h, max_lead_h=24
+        hourly,
+        forecast_day1,
+        stations=stations,
+        neighbours=neighbours,
+        issue_every_h=issue_every_h,
+        max_lead_h=24,
     )
     long = build_dataset(
-        hourly, forecast_day2, stations=stations, issue_every_h=issue_every_h, max_lead_h=48
+        hourly,
+        forecast_day2,
+        stations=stations,
+        neighbours=neighbours,
+        issue_every_h=issue_every_h,
+        max_lead_h=48,
     )
     long = long[long["lead_h"] > 24]
     return pd.concat([short, long], ignore_index=True)

@@ -74,3 +74,16 @@ def test_calibrated_probability_is_capped() -> None:
     out = cal.apply([0.0, 0.5, 0.97, 1.0])
     assert out.max() == fm.MAX_PROB
     assert out[1] == 0.5
+
+
+def test_calibration_is_per_airport_when_the_manifest_has_one(booster, small_data) -> None:
+    manifest = {
+        "features": list(FEATURES),
+        "calibration": {"x": [0.0, 1.0], "y": [0.0, 1.0]},
+        "calibration_by_station": {"VIAR": {"x": [0.0, 1.0], "y": [0.0, 0.5]}},
+    }
+    raw = fm.predict(booster, small_data)
+    shared = fm.predict_calibrated(booster, manifest, small_data, "VIDP")
+    np.testing.assert_allclose(shared, np.minimum(raw, fm.MAX_PROB))
+    own = fm.predict_calibrated(booster, manifest, small_data, "VIAR")
+    np.testing.assert_allclose(own, raw / 2)
