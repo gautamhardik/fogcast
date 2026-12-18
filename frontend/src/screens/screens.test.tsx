@@ -36,7 +36,8 @@ describe('trip check', () => {
     render(<ForecastProvider><TripScreen /></ForecastProvider>)
     expect(await screen.findByRole('heading', { name: /will fog affect my flight/i })).toBeInTheDocument()
     expect(await screen.findByText(/peak chance of dense fog/i)).toBeInTheDocument()
-    expect(screen.getByText('Leave by')).toBeInTheDocument()
+    // Once in the live answer beside the controls, once in the full result.
+    expect(screen.getAllByText('Leave by')).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/wa\.me\/\?text=/))
     await userEvent.click(screen.getByRole('radio', { name: 'Arriving' }))
     await waitFor(() => expect(screen.queryByText('Leave by')).not.toBeInTheDocument())

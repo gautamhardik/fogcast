@@ -24,6 +24,20 @@ function defaultFlightTime(hours: HourRisk[], now: Date): string {
   return istInputValue(new Date(Math.round(base.getTime() / (5 * 60_000)) * 5 * 60_000))
 }
 
+/** Ready-made flight times, so a first-time visitor can see an answer with one tap. */
+function quickFlightTimes(hours: HourRisk[], now: Date): { label: string; value: string }[] {
+  const ahead = hours.filter((h) => h.time.getTime() - now.getTime() > 5 * HOUR_MS)
+  if (ahead.length === 0) return []
+  const round = (moment: Date) => istInputValue(new Date(Math.round(moment.getTime() / (5 * 60_000)) * 5 * 60_000))
+  const foggiest = ahead.reduce((best, h) => (h.probability > best.probability ? h : best))
+  const clearest = ahead.reduce((best, h) => (h.probability < best.probability ? h : best))
+  const picks = [{ label: `Foggiest · ${fmtIstClock(foggiest.time)}`, value: round(foggiest.time) }]
+  if (clearest.time.getTime() !== foggiest.time.getTime()) {
+    picks.push({ label: `Clearest · ${fmtIstClock(clearest.time)}`, value: round(clearest.time) })
+  }
+  return picks
+}
+
 function Breakdown({ parts }: { parts: { label: string; minutes: number; color: string }[] }) {
   const total = parts.reduce((sum, p) => sum + p.minutes, 0)
   return (
@@ -97,6 +111,7 @@ export function TripScreen() {
   const first = hours[0] as HourRisk
   const last = hours[hours.length - 1] as HourRisk
   const plan = result?.plan ?? null
+  const quickPicks = quickFlightTimes(hours, now)
   const shareText =
     covered && result
       ? `Fog risk for my ${direction} at ${covered.flightTime} (Delhi) is ${covered.band}: ${fmtPercent(covered.peakProbability)} around ${fmtIstClock(covered.peak.time)}.` +
@@ -138,7 +153,25 @@ export function TripScreen() {
               className="glass-soft min-h-12 w-full rounded-2xl px-4 text-lg font-semibold text-mist-50"
               aria-describedby={`${formId}-time-help`}
             />
-            <p id={`${formId}-time-help`} className="mt-2 text-xs text-mist-300">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {quickPicks.map((pick) => (
+                <button
+                  key={pick.label}
+                  type="button"
+                  onClick={() => setFlight(pick.value)}
+                  aria-pressed={flightValue === pick.value}
+                  className={cx(
+                    'min-h-9 rounded-full border px-3.5 text-sm transition duration-300',
+                    flightValue === pick.value
+                      ? 'border-mist-50/60 bg-mist-50/15 text-mist-50'
+                      : 'border-mist-50/15 text-mist-100 hover:border-mist-50/40',
+                  )}
+                >
+                  {pick.label}
+                </button>
+              ))}
+            </div>
+            <p id={`${formId}-time-help`} className="mt-3 text-xs text-mist-300">
               The forecast covers {fmtIst(first.time)} to {fmtIst(last.time)}.
             </p>
           </div>
@@ -164,7 +197,7 @@ export function TripScreen() {
             <div>
               <div className="mb-1 flex items-baseline justify-between">
                 <label htmlFor={`${formId}-travel`} className="eyebrow">
-                  Travel time to the airport
+                  Drive to the airport
                 </label>
                 <output htmlFor={`${formId}-travel`} className="text-lg font-semibold">
                   {fmtDuration(travel)}
@@ -187,10 +220,45 @@ export function TripScreen() {
           {direction === 'arrival' && (
             <p className="-mt-3 text-xs text-mist-300">Flight type and travel time apply to departures only.</p>
           )}
+          {/* The answer, right beside the controls: it changes the moment anything above does. */}
+          {covered && (
+            <a
+              href="#trip-answer"
+              aria-label="Your answer, full details below"
+              className="glass-soft block rounded-2xl p-4 transition duration-500 hover:border-mist-50/25"
+              onClick={(event) => {
+                event.preventDefault()
+                document.getElementById('trip-answer')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }}
+            >
+              <motion.div
+                key={`${flightValue}|${direction}|${scope}|${travel}`}
+                className="flex items-end gap-8"
+                initial={{ opacity: 0.25, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div>
+                  <p className="eyebrow">Fog risk</p>
+                  <p className="figure mt-1.5 text-5xl" style={{ color: BAND_COLOR[covered.band] }}>
+                    {Math.round(covered.peakProbability * 100)}
+                    <span className="text-[0.45em] font-normal tracking-normal">%</span>
+                  </p>
+                </div>
+                {plan && (
+                  <div>
+                    <p className="eyebrow">Leave by</p>
+                    <p className="figure mt-1.5 text-5xl text-mist-50">{fmtIstClock(plan.leaveAt)}</p>
+                  </div>
+                )}
+                <ArrowIcon width={18} height={18} className="mb-2 ml-auto rotate-90 text-mist-300 lg:hidden" />
+              </motion.div>
+            </a>
+          )}
         </form>
       </Card>
 
-      <div className="grid min-w-0 gap-5" aria-live="polite">
+      <div id="trip-answer" className="grid min-w-0 scroll-mt-24 gap-5" aria-live="polite">
         {result && !result.assessment.covered && <ErrorNote message={result.assessment.note} />}
         {!result && <ErrorNote message="Enter a flight date and time to check it." />}
         <AnimatePresence mode="popLayout">
@@ -211,7 +279,7 @@ export function TripScreen() {
                 <div className="mt-6 flex flex-wrap items-end gap-x-10 gap-y-4">
                   <div>
                     <p className="eyebrow">Peak chance of dense fog</p>
-                    <p className="display flex items-start text-8xl leading-none" style={{ color: BAND_COLOR[covered.band] }}>
+                    <p className="figure flex items-start text-8xl leading-none" style={{ color: BAND_COLOR[covered.band] }}>
                       <Roll value={String(Math.round(covered.peakProbability * 100))} />
                       <span className="text-[0.45em]">%</span>
                     </p>
@@ -242,7 +310,7 @@ export function TripScreen() {
                 <Card tilt index={1} aria-labelledby="leave-heading">
                   <p className="eyebrow">Leave by</p>
                   <div className="mt-1 flex flex-wrap items-end justify-between gap-4">
-                    <h2 id="leave-heading" className="display text-6xl leading-none text-mist-50 sm:text-7xl">
+                    <h2 id="leave-heading" className="figure text-6xl leading-none text-mist-50 sm:text-7xl">
                       <Roll value={fmtIstClock(plan.leaveAt)} />
                       <span className="ml-3 text-xl text-mist-300">{fmtIstDay(plan.leaveAt)}</span>
                     </h2>
