@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 import { config } from '../config'
 import { routeHref, type Route } from '../hooks/useHashRoute'
+import { AirportPicker } from './AirportPicker'
 import { cx } from './cx'
 import { ChatIcon, FogIcon, PlaneIcon, ReplayIcon } from './icons'
 
@@ -56,12 +57,14 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         Skip to content
       </a>
       <header className="sticky top-0 z-30 -mx-5 flex h-20 items-center justify-between gap-4 bg-gradient-to-b from-night-950 via-night-950/80 to-transparent px-5 sm:-mx-8 sm:px-8">
-        <a href="#/" className="group flex items-baseline gap-2.5" aria-label="Fogcast home">
-          <span className="display text-[1.9rem] text-mist-50">
-            Fog<em>cast</em>
-          </span>
-          <span className="hidden text-xs text-mist-400 sm:inline">Delhi IGI</span>
-        </a>
+        <div className="flex items-center gap-3 sm:gap-4">
+          <a href="#/" className="group flex items-baseline" aria-label="Fogcast home">
+            <span className="display text-[1.9rem] text-mist-50">
+              Fog<em>cast</em>
+            </span>
+          </a>
+          <AirportPicker />
+        </div>
         <nav
           aria-label="Main"
           className="hidden rounded-full border border-mist-50/10 bg-night-900/55 p-1 backdrop-blur-xl md:block"
@@ -70,14 +73,14 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         </nav>
         {config.demo ? (
           <span
-            className="inline-flex items-center gap-2 rounded-full border border-mist-50/12 bg-night-900/55 px-3.5 py-1.5 text-xs font-medium text-mist-200 backdrop-blur-xl"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-mist-50/12 bg-night-900/55 px-3.5 py-1.5 text-xs font-medium text-mist-200 backdrop-blur-xl"
             title="No API is configured, so the app is showing built-in sample data."
           >
             <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-runway" />
-            Demo data
+            Demo<span className="hidden sm:inline"> data</span>
           </span>
         ) : (
-          <span className="inline-flex items-center gap-2 rounded-full border border-mist-50/12 bg-night-900/55 px-3.5 py-1.5 text-xs font-medium text-mist-200 backdrop-blur-xl">
+          <span className="hidden items-center gap-2 rounded-full border border-mist-50/12 bg-night-900/55 px-3.5 py-1.5 text-xs font-medium text-mist-200 backdrop-blur-xl sm:inline-flex">
             <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-risk-low" />
             Live
           </span>

@@ -21,7 +21,7 @@ const ReplayScreen = lazy(() => import('./screens/ReplayScreen'))
 const CURTAIN_COVER_S = 0.55
 
 const TITLES: Record<Route, string> = {
-  forecast: 'Fogcast · Delhi fog risk, 48 hours ahead',
+  forecast: 'Fogcast · Airport fog risk, 48 hours ahead',
   trip: 'Trip check · Fogcast',
   assistant: 'Trip assistant · Fogcast',
   replay: 'Replay and track record · Fogcast',

@@ -30,7 +30,7 @@ function Loading() {
 }
 
 export function ForecastScreen() {
-  const { forecast, hours, observations, loading, error, reload } = useForecast()
+  const { airport, forecast, hours, observations, loading, error, reload } = useForecast()
   const now = useNow()
   const [showTable, setShowTable] = useState(false)
 
@@ -89,7 +89,7 @@ export function ForecastScreen() {
 
       <WordBand
         className="-mx-5 my-10 sm:-mx-8"
-        words={['Forty-eight hours', 'hour by hour', 'Delhi', 'before you fly']}
+        words={['Forty-eight hours', 'hour by hour', airport.city, 'before you fly']}
       />
 
       <Card index={1} aria-labelledby="timeline-heading">
@@ -182,7 +182,7 @@ export function ForecastScreen() {
           </p>
           <div className="mt-4">
             {points.length > 1 ? (
-              <VisibilityChart points={points} label="Observed visibility at Delhi airport over the past 48 hours" />
+              <VisibilityChart points={points} label={`Observed visibility at ${airport.city} airport over the past 48 hours`} />
             ) : (
               <p className="text-mist-300">No observations are available yet.</p>
             )}

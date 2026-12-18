@@ -3,7 +3,7 @@
  * screen renders it. A field that is missing or the wrong type is dropped or defaulted, so one
  * malformed item can never take the page down.
  */
-import type { AgentAction, AgentResponse, ChatTurn, Forecast, ForecastHour, Observation } from './types'
+import type { AgentAction, AgentResponse, Airport, ChatTurn, Forecast, ForecastHour, Observation } from './types'
 
 type Json = Record<string, unknown>
 
@@ -62,6 +62,7 @@ export function cleanForecast(value: unknown): Forecast | null {
   if (hours.length === 0) return null
   const inputs = isObject(value.inputs) ? (value.inputs as Forecast['inputs']) : undefined
   return {
+    station: isText(value.station) ? value.station : undefined,
     issue_time: value.issue_time,
     generated_at: isTime(value.generated_at) ? value.generated_at : value.issue_time,
     model_version: isText(value.model_version) ? value.model_version : 'unknown',
@@ -71,6 +72,27 @@ export function cleanForecast(value: unknown): Forecast | null {
     age_minutes: isNumber(value.age_minutes) ? value.age_minutes : 0,
     stale: value.stale === true,
   }
+}
+
+/** The airport directory: entries without a code and a city are left out. */
+export function cleanAirports(value: unknown): Airport[] {
+  const list = isObject(value) ? value.airports : value
+  if (!Array.isArray(list)) return []
+  const airports: Airport[] = []
+  for (const item of list as unknown[]) {
+    if (!isObject(item) || !isText(item.code) || !/^[A-Z]{4}$/.test(item.code) || !isText(item.city)) continue
+    if (airports.some((a) => a.code === item.code)) continue
+    airports.push({
+      code: item.code,
+      iata: isText(item.iata) ? item.iata : item.code,
+      city: item.city,
+      name: isText(item.name) ? item.name : item.city,
+      lat: isNumber(item.lat) ? item.lat : 0,
+      lon: isNumber(item.lon) ? item.lon : 0,
+      peak_24h: isNumber(item.peak_24h) ? Math.min(1, Math.max(0, item.peak_24h)) : null,
+    })
+  }
+  return airports
 }
 
 export function cleanObservations(value: unknown): Observation[] {

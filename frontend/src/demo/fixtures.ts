@@ -7,7 +7,8 @@ import { icsEvent, shareLinks } from '../lib/share'
 import { fmtIst, fmtIstClock, HOUR_MS, istParts, MINUTE_MS, parseIst } from '../lib/time'
 import { assess, hoursFromItem, leaveBy, saferWindows, type Direction } from '../lib/trip'
 import { BAND_LABEL, fmtPercent } from '../lib/risk'
-import type { AgentAction, AgentResponse, Forecast, Observation } from '../lib/types'
+import { DEFAULT_AIRPORT } from '../lib/airports'
+import type { AgentAction, AgentResponse, Airport, Forecast, Observation } from '../lib/types'
 
 export const DEMO_MODEL_VERSION = 'demo-sample'
 
@@ -35,7 +36,34 @@ function dayIndex(moment: Date): number {
   return Math.floor(Date.UTC(p.year, p.month - 1, p.day) / (24 * HOUR_MS))
 }
 
-export function demoForecast(now: Date = new Date()): Forecast {
+/** Sample airports with how foggy each is made to look relative to Delhi. */
+const DEMO_AIRPORTS: (Omit<Airport, 'peak_24h'> & { fog: number })[] = [
+  { code: 'VIDP', iata: 'DEL', city: 'Delhi', name: 'Indira Gandhi International', lat: 28.57, lon: 77.1, fog: 1 },
+  { code: 'VIAR', iata: 'ATQ', city: 'Amritsar', name: 'Sri Guru Ram Dass Jee International', lat: 31.71, lon: 74.8, fog: 1.5 },
+  { code: 'VILK', iata: 'LKO', city: 'Lucknow', name: 'Chaudhary Charan Singh International', lat: 26.76, lon: 80.89, fog: 0.8 },
+  { code: 'VIJP', iata: 'JAI', city: 'Jaipur', name: 'Jaipur International', lat: 26.82, lon: 75.81, fog: 0.15 },
+  { code: 'VEBN', iata: 'VNS', city: 'Varanasi', name: 'Lal Bahadur Shastri International', lat: 25.45, lon: 82.86, fog: 1.2 },
+  { code: 'VEPT', iata: 'PAT', city: 'Patna', name: 'Jay Prakash Narayan International', lat: 25.59, lon: 85.09, fog: 1.1 },
+  { code: 'VECC', iata: 'CCU', city: 'Kolkata', name: 'Netaji Subhas Chandra Bose International', lat: 22.65, lon: 88.45, fog: 0.35 },
+  { code: 'VEGT', iata: 'GAU', city: 'Guwahati', name: 'Lokpriya Gopinath Bordoloi International', lat: 26.11, lon: 91.59, fog: 0.45 },
+]
+
+const fogFactor = (station: string): number => DEMO_AIRPORTS.find((a) => a.code === station)?.fog ?? 1
+
+export function demoAirports(now: Date = new Date()): Airport[] {
+  return DEMO_AIRPORTS.map(({ code, iata, city, name, lat, lon }) => ({
+    code,
+    iata,
+    city,
+    name,
+    lat,
+    lon,
+    peak_24h: Math.max(...demoForecast(now, code).hours.slice(0, 24).map((h) => h.p_low_vis ?? 0)),
+  }))
+}
+
+export function demoForecast(now: Date = new Date(), station: string = DEFAULT_AIRPORT): Forecast {
+  const fog = fogFactor(station)
   const issue = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS)
   const generated = new Date(now.getTime() - 12 * MINUTE_MS)
   const targets = Array.from({ length: 48 }, (_, i) => new Date(issue.getTime() + (i + 1) * HOUR_MS))
@@ -43,7 +71,7 @@ export function demoForecast(now: Date = new Date()): Forecast {
   const firstMorning = dayIndex(firstFoggy)
   const hours = targets.map((target, i) => {
     // The first morning in view is a dense-fog night; the following one is milder.
-    const strength = dayIndex(target) === firstMorning ? 0.56 : 0.24
+    const strength = (dayIndex(target) === firstMorning ? 0.56 : 0.24) * fog
     const p = 0.015 + strength * fogShape(istClock(target)) + 0.012 * wobble(i + 1)
     return {
       target_time: target.toISOString(),
@@ -53,6 +81,7 @@ export function demoForecast(now: Date = new Date()): Forecast {
   })
   const age = (now.getTime() - generated.getTime()) / MINUTE_MS
   return {
+    station,
     issue_time: issue.toISOString(),
     generated_at: generated.toISOString(),
     model_version: DEMO_MODEL_VERSION,
@@ -70,7 +99,8 @@ export function demoForecast(now: Date = new Date()): Forecast {
   }
 }
 
-export function demoObservations(now: Date = new Date()): Observation[] {
+export function demoObservations(now: Date = new Date(), station: string = DEFAULT_AIRPORT): Observation[] {
+  const fog = Math.min(1, fogFactor(station))
   const latest = Math.floor(now.getTime() / HOUR_MS) * HOUR_MS
   const today = dayIndex(now)
   return Array.from({ length: 48 }, (_, i) => {
@@ -79,7 +109,7 @@ export function demoObservations(now: Date = new Date()): Observation[] {
     // Yesterday morning was foggy; the morning before only hazy.
     const depth = dayIndex(time) === today - 1 ? 0.97 : dayIndex(time) === today ? 0.55 : 0.72
     const haze = 3200 + 900 * Math.sin(((clock - 9) / 24) * 2 * Math.PI) + 250 * wobble(i + 60)
-    const vis = Math.max(50, haze * (1 - depth * fogShape(clock)))
+    const vis = Math.max(50, haze * (1 - depth * fog * fogShape(clock)))
     const rounded = vis < 800 ? Math.round(vis / 50) * 50 : Math.round(vis / 100) * 100
     return { time: time.toISOString(), vis_m: rounded, low_vis: rounded < 550 }
   })
@@ -111,8 +141,13 @@ function flightTimeFrom(message: string, now: Date): Date | null {
  * forecast and wraps the result in a reply with a share draft and a calendar reminder, so
  * the chat screen shows the real response shape.
  */
-export function demoAgentReply(message: string, now: Date = new Date()): AgentResponse {
-  const forecast = demoForecast(now)
+export function demoAgentReply(
+  message: string,
+  now: Date = new Date(),
+  station: string = DEFAULT_AIRPORT,
+): AgentResponse {
+  const forecast = demoForecast(now, station)
+  const city = DEMO_AIRPORTS.find((a) => a.code === station)?.city ?? 'Delhi'
   const hours = hoursFromItem(forecast)
   const meta = { issue_time: forecast.issue_time, model_version: forecast.model_version }
   const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 }
@@ -121,7 +156,7 @@ export function demoAgentReply(message: string, now: Date = new Date()): AgentRe
     const peak = hours.reduce((best, h) => (h.probability > best.probability ? h : best))
     return {
       reply:
-        `Over the next 48 hours the highest dense-fog risk at Delhi airport is ` +
+        `Over the next 48 hours the highest dense-fog risk at ${city} airport is ` +
         `${fmtPercent(peak.probability)} around ${fmtIst(peak.time)}.\n\n` +
         `Tell me your flight time (for example "my flight leaves at 06:05") and whether you ` +
         `are departing or arriving, and I will check the risk, suggest when to leave and ` +

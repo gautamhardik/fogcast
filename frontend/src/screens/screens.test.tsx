@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { routeFromHash } from '../hooks/useHashRoute'
+import { AirportPicker } from '../components/AirportPicker'
 import { ForecastProvider } from '../lib/forecastStore'
 import AssistantScreen from './AssistantScreen'
 import { ForecastScreen } from './ForecastScreen'
@@ -28,6 +29,27 @@ describe('forecast screen', () => {
     await userEvent.click(screen.getByRole('button', { name: /show as table/i }))
     const table = screen.getByRole('table', { name: /hourly fog risk/i })
     expect(within(table).getAllByRole('row')).toHaveLength(49)
+  })
+})
+
+describe('airports', () => {
+  it('switches every figure to the airport picked in the header', async () => {
+    localStorage.clear()
+    render(
+      <ForecastProvider>
+        <AirportPicker />
+        <ForecastScreen />
+      </ForecastProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /airport: delhi/i }))
+    const list = screen.getByRole('listbox')
+    expect(within(list).getAllByRole('option')).toHaveLength(8)
+    await userEvent.click(within(list).getByRole('option', { name: /jaipur/i }))
+    expect(await screen.findByRole('button', { name: /airport: jaipur/i })).toBeInTheDocument()
+    expect(localStorage.getItem('fogcast.airport')).toBe('VIJP')
+    // Jaipur is the least foggy sample airport, so its headline differs from Delhi's.
+    expect(await screen.findByRole('heading', { level: 1, name: /dense fog is/i })).toBeInTheDocument()
+    localStorage.clear()
   })
 })
 

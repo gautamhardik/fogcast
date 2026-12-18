@@ -1,9 +1,11 @@
 /** Client for the Fogcast HTTP API, with a demo mode that serves local sample data. */
 import { config, type AppConfig } from '../config'
-import { cleanAgentResponse, cleanForecast, cleanObservations } from './validate'
-import { demoAgentReply, demoForecast, demoObservations } from '../demo/fixtures'
+import { DEFAULT_AIRPORT } from './airports'
+import { cleanAgentResponse, cleanAirports, cleanForecast, cleanObservations } from './validate'
+import { demoAgentReply, demoAirports, demoForecast, demoObservations } from '../demo/fixtures'
 import type {
   AgentResponse,
+  Airport,
   ChatTurn,
   Forecast,
   Observation,
@@ -84,32 +86,49 @@ export function trimHistory(history: ChatTurn[]): ChatTurn[] {
 }
 
 export interface ApiClient {
-  forecast(): Promise<Forecast>
-  observations(): Promise<Observation[]>
+  /** Airports with a published forecast. */
+  airports(): Promise<Airport[]>
+  /** `station` is an ICAO code; Delhi when left out. */
+  forecast(station?: string): Promise<Forecast>
+  observations(station?: string): Promise<Observation[]>
   /** Signed in with an id token, or as a guest (tighter limits) when idToken is null. */
-  askAgent(message: string, history: ChatTurn[], idToken: string | null): Promise<AgentResponse>
+  askAgent(
+    message: string,
+    history: ChatTurn[],
+    idToken: string | null,
+    station?: string,
+  ): Promise<AgentResponse>
 }
+
+/** Query string for one airport; the default airport needs none. */
+const forStation = (station: string | undefined): string =>
+  station && station !== DEFAULT_AIRPORT ? `?station=${encodeURIComponent(station)}` : ''
 
 export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
   if (cfg.demo) {
     return {
-      forecast: async () => demoForecast(),
-      observations: async () => demoObservations(),
-      askAgent: async (message) => {
+      airports: async () => demoAirports(),
+      forecast: async (station) => demoForecast(new Date(), station),
+      observations: async (station) => demoObservations(new Date(), station),
+      askAgent: async (message, _history, _token, station) => {
         await delay(demoDelayMs)
-        return demoAgentReply(message.slice(0, MAX_MESSAGE_CHARS))
+        return demoAgentReply(message.slice(0, MAX_MESSAGE_CHARS), new Date(), station)
       },
     }
   }
   return {
-    forecast: async () => {
-      const forecast = cleanForecast(await request<unknown>(`${cfg.apiUrl}/forecast`, {}, 15_000))
+    airports: async () => cleanAirports(await request<unknown>(`${cfg.apiUrl}/airports`, {}, 15_000)),
+    forecast: async (station) => {
+      const url = `${cfg.apiUrl}/forecast${forStation(station)}`
+      const forecast = cleanForecast(await request<unknown>(url, {}, 15_000))
       if (!forecast) throw new ApiError('unknown', 200, MESSAGES.unknown)
       return forecast
     },
-    observations: async () =>
-      cleanObservations(await request<unknown>(`${cfg.apiUrl}/observations`, {}, 15_000)),
-    askAgent: async (message, history, idToken) =>
+    observations: async (station) =>
+      cleanObservations(
+        await request<unknown>(`${cfg.apiUrl}/observations${forStation(station)}`, {}, 15_000),
+      ),
+    askAgent: async (message, history, idToken, station) =>
       cleanAgentResponse(await request<unknown>(
         idToken ? `${cfg.apiUrl}/agent` : `${cfg.apiUrl}/agent/guest`,
         {
@@ -120,6 +139,7 @@ export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
           body: JSON.stringify({
             message: message.slice(0, MAX_MESSAGE_CHARS),
             history: trimHistory(history),
+            ...(station && station !== DEFAULT_AIRPORT ? { station } : {}),
           }),
         },
         35_000,

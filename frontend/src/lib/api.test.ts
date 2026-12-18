@@ -86,6 +86,35 @@ describe('live client', () => {
     await expect(createApi(live).forecast()).rejects.toMatchObject({ kind: 'network' })
   })
 
+  it('asks for the chosen airport, and for the default one without a parameter', async () => {
+    const forecast = { issue_time: '2026-12-19T00:00:00+00:00', hours: [{ target_time: '2026-12-19T01:00:00+00:00', p_low_vis: 0.4 }] }
+    respond(200, { ...forecast, station: 'VIAR' })
+    expect((await createApi(live).forecast('VIAR')).station).toBe('VIAR')
+    expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe('https://api.example.test/forecast?station=VIAR')
+    respond(200, forecast)
+    await createApi(live).forecast('VIDP')
+    expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe('https://api.example.test/forecast')
+    respond(200, { reply: 'ok', actions: [], forecast: { issue_time: 'x' } })
+    await createApi(live).askAgent('hi', [], null, 'VIAR')
+    const init = vi.mocked(fetch).mock.calls[0]?.[1] as RequestInit
+    expect(JSON.parse(String(init.body))).toMatchObject({ station: 'VIAR' })
+  })
+
+  it('lists airports and drops malformed entries', async () => {
+    respond(200, {
+      default: 'VIDP',
+      airports: [
+        { code: 'VIDP', iata: 'DEL', city: 'Delhi', name: 'IGI', lat: 28.6, lon: 77.1, peak_24h: 0.32 },
+        { code: 'VIAR', city: 'Amritsar', peak_24h: 7 },
+        { code: 'nope', city: 'Nowhere' },
+        { city: 'No code' },
+      ],
+    })
+    const airports = await createApi(live).airports()
+    expect(airports.map((a) => a.code)).toEqual(['VIDP', 'VIAR'])
+    expect(airports[1]).toMatchObject({ iata: 'VIAR', peak_24h: 1 })
+  })
+
   it('unwraps the observations list', async () => {
     respond(200, { observations: [{ time: '2026-12-19T00:00:00+00:00', vis_m: 400, low_vis: true }, { time: 'not a time' }] })
     expect(await createApi(live).observations()).toHaveLength(1)

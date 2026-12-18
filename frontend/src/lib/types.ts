@@ -14,7 +14,21 @@ export interface ForecastInputs {
   degraded?: boolean
 }
 
+/** One airport in the directory, with its highest fog risk in the next 24 hours. */
+export interface Airport {
+  /** ICAO code, e.g. VIDP. */
+  code: string
+  iata: string
+  city: string
+  name: string
+  lat: number
+  lon: number
+  peak_24h: number | null
+}
+
 export interface Forecast {
+  /** ICAO code of the airport the forecast is for (absent on older items: Delhi). */
+  station?: string
   issue_time: string
   generated_at: string
   model_version: string

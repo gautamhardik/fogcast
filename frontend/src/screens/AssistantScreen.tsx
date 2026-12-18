@@ -16,7 +16,9 @@ import {
 import { cx } from '../components/cx'
 import { config } from '../config'
 import { Badge, Button, Card, linkButtonClass, Segmented } from '../components/ui'
+import { DEFAULT_AIRPORT } from '../lib/airports'
 import { api, ApiError, DAILY_QUESTION_LIMIT, GUEST_QUESTION_LIMIT, MAX_MESSAGE_CHARS } from '../lib/api'
+import { useAirport } from '../lib/forecastStore'
 import { auth, authErrorMessage, PASSWORD_MIN_LENGTH, type AuthUser } from '../lib/auth'
 import { copyText, downloadTextFile, safeShareHref } from '../lib/share'
 import { fmtIst } from '../lib/time'
@@ -143,7 +145,8 @@ interface ChatProps {
  * The conversation is kept in this tab's sessionStorage so a reload does not lose it. It never
  * leaves the browser, is separate per account, and is gone when the tab closes.
  */
-const chatKey = (user: AuthUser | null) => `fogcast.chat.${user?.email ?? 'guest'}`
+const chatKey = (user: AuthUser | null, station: string) =>
+  `fogcast.chat.${user?.email ?? 'guest'}${station === DEFAULT_AIRPORT ? '' : `.${station}`}`
 
 function loadChat(key: string): Message[] {
   try {
@@ -156,7 +159,8 @@ function loadChat(key: string): Message[] {
 function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
   const guest = user === null
   const limit = guest ? GUEST_QUESTION_LIMIT : DAILY_QUESTION_LIMIT
-  const storageKey = chatKey(user)
+  const airport = useAirport()
+  const storageKey = chatKey(user, airport.code)
   const [messages, setMessages] = useState<Message[]>(() => loadChat(storageKey))
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -190,7 +194,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
     try {
       const token = guest ? null : await auth.idToken()
       if (!guest && !token) throw new ApiError('unauthorized', 401, 'Your session has expired. Please sign in again.')
-      const response = await api.askAgent(message, history, token)
+      const response = await api.askAgent(message, history, token, airport.code)
       setMessages((list) => [
         ...list,
         {
@@ -624,6 +628,7 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
 }
 
 export default function AssistantScreen() {
+  const airport = useAirport()
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
   const [notice, setNotice] = useState<string | null>(null)
   const [signingIn, setSigningIn] = useState(false)
@@ -653,7 +658,7 @@ export default function AssistantScreen() {
   }
   return (
     <Chat
-      key={user?.email ?? 'guest'}
+      key={`${user?.email ?? 'guest'}.${airport.code}`}
       user={user}
       onSignedOut={(message) => { setNotice(message ?? null); setUser(null) }}
       onSignInRequested={() => setSigningIn(true)}

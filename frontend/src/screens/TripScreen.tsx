@@ -82,7 +82,7 @@ function Breakdown({ parts }: { parts: { label: string; minutes: number; color: 
 }
 
 export function TripScreen() {
-  const { forecast, hours, loading, error, reload } = useForecast()
+  const { airport, forecast, hours, loading, error, reload } = useForecast()
   const now = useNow()
   const formId = useId()
   const [flight, setFlight] = useState('')
@@ -126,7 +126,7 @@ export function TripScreen() {
   const quickPicks = quickFlightTimes(hours, now)
   const shareText =
     covered && result
-      ? `Fog risk for my ${direction} at ${covered.flightTime} (Delhi) is ${covered.band}: ${fmtPercent(covered.peakProbability)} around ${fmtIstClock(covered.peak.time)}.` +
+      ? `Fog risk for my ${direction} at ${covered.flightTime} (${airport.city}) is ${covered.band}: ${fmtPercent(covered.peakProbability)} around ${fmtIstClock(covered.peak.time)}.` +
         (plan ? ` I plan to leave by ${fmtIstClock(plan.leaveAt)} IST.` : '')
       : ''
   const links = shareText ? shareLinks(shareText, 'Fog risk for my flight') : null
