@@ -9,6 +9,13 @@ Parameters:
     Type: String
     Default: gautamhardik/fogcast
     Description: owner/name of the repository allowed to deploy.
+  GitHubImmutableRepository:
+    Type: String
+    Default: gautamhardik@181812168/fogcast@1501034682
+    Description: >
+      The same repository in GitHub's immutable form (owner@ownerId/name@repoId), which GitHub
+      now puts in the OIDC subject claim. Read it with
+      `gh api repos/<owner>/<name>/actions/oidc/customization/sub` (sub_claim_prefix).
   CreateOidcProvider:
     Type: String
     AllowedValues: ["true", "false"]
@@ -166,7 +173,11 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepository}:ref:refs/heads/main
+                # Both subject forms, still main branch only: the immutable one is what GitHub
+                # issues today; the name-based one keeps working if the repo opts out.
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${GitHubImmutableRepository}:ref:refs/heads/main
+                  - !Sub repo:${GitHubRepository}:ref:refs/heads/main
       Policies:
         - PolicyName: fogcast-deploy
           PolicyDocument:
