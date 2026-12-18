@@ -7,6 +7,7 @@ import { PauseIcon, PlayIcon } from '../components/icons'
 import { Roll, Words } from '../components/kinetic'
 import { AnimatedNumber, Badge, Card, ErrorNote } from '../components/ui'
 import trackRecord from '../data/trackRecord.json'
+import { useAirport } from '../lib/forecastStore'
 import { fetchReplayIndex, fetchReplayNight } from '../lib/api'
 import { replayHours, scoreIssue } from '../lib/replay'
 import { BAND_COLOR, fmtPercent, riskBand } from '../lib/risk'
@@ -172,7 +173,7 @@ function Replay() {
     <Card index={0} aria-labelledby="replay-heading">
       <div ref={root} className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="eyebrow">Replay · forecast against reality</p>
+          <p className="eyebrow">Replay · Delhi · forecast against reality</p>
           <h1 id="replay-heading" className="display mt-2 text-4xl leading-[1.05] sm:text-5xl">
             <Words text="Watch a foggy night *unfold*" delay={0.9} />
           </h1>
@@ -397,11 +398,19 @@ const METHODS = [
   { key: 'persistence', label: 'Assume it stays as it is now', color: '#56619c' },
 ] as const
 
+type StationRecord = Omit<typeof trackRecord, 'stations'> & { city?: string }
+
 function TrackRecord() {
   const reduced = useReducedMotion() ?? false
-  const leads = trackRecord.leads.filter((lead) => lead.bucket in LEAD_LABEL)
-  const overall = trackRecord.leads.find((lead) => lead.bucket === '1-48h')
-  const { pod, far } = trackRecord.alert
+  const airport = useAirport()
+  // Airports served by the shared model have their own record; anything else falls back to
+  // the single-airport Delhi report.
+  const others = (trackRecord as { stations?: Record<string, StationRecord> }).stations ?? {}
+  const record: StationRecord = others[airport.code] ?? trackRecord
+  const city = others[airport.code] ? airport.city : 'Delhi'
+  const leads = record.leads.filter((lead) => lead.bucket in LEAD_LABEL)
+  const overall = record.leads.find((lead) => lead.bucket === '1-48h')
+  const { pod, far } = record.alert
   const size = 220
   const pad = 30
   const scale = (value: number) => pad + value * (size - 2 * pad)
@@ -409,7 +418,7 @@ function TrackRecord() {
   return (
     <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
       <Card index={1} aria-labelledby="skill-heading">
-        <p className="eyebrow">Track record · winters {trackRecord.testSeasons.join(' and ')}</p>
+        <p className="eyebrow">Track record · {city} · winters {record.testSeasons.join(' and ')}</p>
         <h2 id="skill-heading" className="display mt-2 text-3xl sm:text-4xl">
           <Words text="Better than the two obvious guesses, *at every range*" />
         </h2>
@@ -457,7 +466,7 @@ function TrackRecord() {
           ))}
         </div>
         <p className="mt-5 text-xs text-mist-400">
-          Model {trackRecord.modelVersion}. Source: ml/reports/model_eval.json in the project repository.
+          Model {record.modelVersion}. Source: ml/reports in the project repository.
         </p>
       </Card>
 
@@ -501,7 +510,7 @@ function TrackRecord() {
             viewBox={`0 0 ${size} ${size}`}
             className="mx-auto mt-3 w-full max-w-[280px]"
             role="img"
-            aria-label={`Reliability: ${trackRecord.reliability
+            aria-label={`Reliability: ${record.reliability
               .filter((bin) => bin.hours >= 500)
               .map((bin) => `forecast ${Math.round(bin.predicted * 100)}%, observed ${Math.round(bin.observed * 100)}%`)
               .join('; ')}`}
@@ -518,7 +527,7 @@ function TrackRecord() {
               </g>
             ))}
             <line x1={scale(0)} y1={size - scale(0)} x2={scale(1)} y2={size - scale(1)} stroke="#fff" strokeOpacity="0.35" strokeDasharray="3 5" />
-            {trackRecord.reliability
+            {record.reliability
               .filter((bin) => bin.hours >= 500)
               .map((bin, i) => (
                 <motion.circle

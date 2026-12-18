@@ -50,5 +50,44 @@ const trackRecord = {
   gatePassed: report.gate.passed,
 }
 
+// Airports served by the shared regional model: the same figures, one entry per airport.
+const regionalSource = resolve(here, '../../ml/reports/regional_eval.json')
+if (existsSync(regionalSource)) {
+  const regional = JSON.parse(readFileSync(regionalSource, 'utf8'))
+  trackRecord.stations = Object.fromEntries(
+    regional.released
+      .map((code) => {
+        const station = regional.by_station[code]
+        const point = station['alert_13_24h_at_0.30']
+        return [
+          code,
+          {
+            city: station.city,
+            modelVersion: regional.version,
+            testSeasons: regional.test_seasons,
+            leads: buckets.map((bucket) => ({
+              bucket,
+              hours: station.scores.calibrated[bucket].n,
+              baseRate: station.scores.calibrated[bucket].base_rate,
+              prAuc: {
+                model: station.scores.calibrated[bucket].pr_auc,
+                climatology: station.scores.climatology[bucket].pr_auc,
+                persistence: station.scores.persistence[bucket].pr_auc,
+              },
+              brierSkill: station.scores.calibrated[bucket].brier_skill,
+            })),
+            alert: { threshold: 0.3, lead: '13-24h', pod: point.pod, far: point.far, csi: point.csi },
+            reliability: Object.values(station.reliability ?? {}).map((bin) => ({
+              predicted: bin.mean_prob,
+              observed: bin.observed,
+              hours: bin.n,
+            })),
+            gatePassed: station.gate.passed,
+          },
+        ]
+      }),
+  )
+}
+
 writeFileSync(target, `${JSON.stringify(trackRecord, null, 2)}\n`)
 console.warn(`sync-reports: wrote track record for model ${report.version}`)

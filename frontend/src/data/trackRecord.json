@@ -120,5 +120,1002 @@
       "hours": 325
     }
   ],
-  "gatePassed": true
+  "gatePassed": true,
+  "stations": {
+    "VIDP": {
+      "city": "Delhi",
+      "modelVersion": "r20261218-2345",
+      "testSeasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "leads": [
+        {
+          "bucket": "1-6h",
+          "hours": 11420,
+          "baseRate": 0.0823,
+          "prAuc": {
+            "model": 0.7933,
+            "climatology": 0.3147,
+            "persistence": 0.3589
+          },
+          "brierSkill": 0.5633
+        },
+        {
+          "bucket": "7-12h",
+          "hours": 11396,
+          "baseRate": 0.0825,
+          "prAuc": {
+            "model": 0.6026,
+            "climatology": 0.3149,
+            "persistence": 0.0941
+          },
+          "brierSkill": 0.3874
+        },
+        {
+          "bucket": "13-24h",
+          "hours": 22720,
+          "baseRate": 0.0827,
+          "prAuc": {
+            "model": 0.563,
+            "climatology": 0.315,
+            "persistence": 0.1396
+          },
+          "brierSkill": 0.3551
+        },
+        {
+          "bucket": "25-48h",
+          "hours": 45152,
+          "baseRate": 0.0833,
+          "prAuc": {
+            "model": 0.469,
+            "climatology": 0.3156,
+            "persistence": 0.1135
+          },
+          "brierSkill": 0.2809
+        },
+        {
+          "bucket": "1-48h",
+          "hours": 90688,
+          "baseRate": 0.0829,
+          "prAuc": {
+            "model": 0.5641,
+            "climatology": 0.3152,
+            "persistence": 0.1343
+          },
+          "brierSkill": 0.3481
+        }
+      ],
+      "alert": {
+        "threshold": 0.3,
+        "lead": "13-24h",
+        "pod": 0.684,
+        "far": 0.4955,
+        "csi": 0.4092
+      },
+      "reliability": [
+        {
+          "predicted": 0.0119,
+          "observed": 0.0127,
+          "hours": 71416
+        },
+        {
+          "predicted": 0.1447,
+          "observed": 0.1614,
+          "hours": 6102
+        },
+        {
+          "predicted": 0.2525,
+          "observed": 0.2108,
+          "hours": 3501
+        },
+        {
+          "predicted": 0.3593,
+          "observed": 0.3593,
+          "hours": 3170
+        },
+        {
+          "predicted": 0.4597,
+          "observed": 0.4717,
+          "hours": 2493
+        },
+        {
+          "predicted": 0.5334,
+          "observed": 0.5249,
+          "hours": 1770
+        },
+        {
+          "predicted": 0.6314,
+          "observed": 0.6293,
+          "hours": 982
+        },
+        {
+          "predicted": 0.731,
+          "observed": 0.786,
+          "hours": 598
+        },
+        {
+          "predicted": 0.8449,
+          "observed": 0.8288,
+          "hours": 257
+        },
+        {
+          "predicted": 0.9301,
+          "observed": 0.8571,
+          "hours": 399
+        }
+      ],
+      "gatePassed": true
+    },
+    "VIAR": {
+      "city": "Amritsar",
+      "modelVersion": "r20261218-2345",
+      "testSeasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "leads": [
+        {
+          "bucket": "1-6h",
+          "hours": 11125,
+          "baseRate": 0.2242,
+          "prAuc": {
+            "model": 0.8989,
+            "climatology": 0.4855,
+            "persistence": 0.5552
+          },
+          "brierSkill": 0.6597
+        },
+        {
+          "bucket": "7-12h",
+          "hours": 11102,
+          "baseRate": 0.2246,
+          "prAuc": {
+            "model": 0.8308,
+            "climatology": 0.4859,
+            "persistence": 0.3318
+          },
+          "brierSkill": 0.5547
+        },
+        {
+          "bucket": "13-24h",
+          "hours": 22132,
+          "baseRate": 0.2254,
+          "prAuc": {
+            "model": 0.7787,
+            "climatology": 0.486,
+            "persistence": 0.404
+          },
+          "brierSkill": 0.4918
+        },
+        {
+          "bucket": "25-48h",
+          "hours": 43976,
+          "baseRate": 0.2256,
+          "prAuc": {
+            "model": 0.7339,
+            "climatology": 0.4862,
+            "persistence": 0.3452
+          },
+          "brierSkill": 0.4468
+        },
+        {
+          "bucket": "1-48h",
+          "hours": 88335,
+          "baseRate": 0.2253,
+          "prAuc": {
+            "model": 0.7861,
+            "climatology": 0.486,
+            "persistence": 0.379
+          },
+          "brierSkill": 0.4983
+        }
+      ],
+      "alert": {
+        "threshold": 0.3,
+        "lead": "13-24h",
+        "pod": 0.842,
+        "far": 0.3801,
+        "csi": 0.5553
+      },
+      "reliability": [
+        {
+          "predicted": 0.0197,
+          "observed": 0.0198,
+          "hours": 50593
+        },
+        {
+          "predicted": 0.155,
+          "observed": 0.1574,
+          "hours": 6676
+        },
+        {
+          "predicted": 0.2354,
+          "observed": 0.231,
+          "hours": 4295
+        },
+        {
+          "predicted": 0.3535,
+          "observed": 0.3595,
+          "hours": 6123
+        },
+        {
+          "predicted": 0.4441,
+          "observed": 0.433,
+          "hours": 1880
+        },
+        {
+          "predicted": 0.5406,
+          "observed": 0.5468,
+          "hours": 3939
+        },
+        {
+          "predicted": 0.6365,
+          "observed": 0.6554,
+          "hours": 3926
+        },
+        {
+          "predicted": 0.741,
+          "observed": 0.731,
+          "hours": 3256
+        },
+        {
+          "predicted": 0.8442,
+          "observed": 0.8291,
+          "hours": 3844
+        },
+        {
+          "predicted": 0.9283,
+          "observed": 0.9314,
+          "hours": 3803
+        }
+      ],
+      "gatePassed": true
+    },
+    "VILK": {
+      "city": "Lucknow",
+      "modelVersion": "r20261218-2345",
+      "testSeasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "leads": [
+        {
+          "bucket": "1-6h",
+          "hours": 8376,
+          "baseRate": 0.0781,
+          "prAuc": {
+            "model": 0.7671,
+            "climatology": 0.3584,
+            "persistence": 0.3239
+          },
+          "brierSkill": 0.5628
+        },
+        {
+          "bucket": "7-12h",
+          "hours": 8352,
+          "baseRate": 0.0783,
+          "prAuc": {
+            "model": 0.5554,
+            "climatology": 0.3584,
+            "persistence": 0.0811
+          },
+          "brierSkill": 0.3556
+        },
+        {
+          "bucket": "13-24h",
+          "hours": 16632,
+          "baseRate": 0.0786,
+          "prAuc": {
+            "model": 0.5114,
+            "climatology": 0.3584,
+            "persistence": 0.1145
+          },
+          "brierSkill": 0.3145
+        },
+        {
+          "bucket": "25-48h",
+          "hours": 32984,
+          "baseRate": 0.0793,
+          "prAuc": {
+            "model": 0.4599,
+            "climatology": 0.3585,
+            "persistence": 0.0921
+          },
+          "brierSkill": 0.2749
+        },
+        {
+          "bucket": "1-48h",
+          "hours": 66344,
+          "baseRate": 0.0789,
+          "prAuc": {
+            "model": 0.5373,
+            "climatology": 0.3585,
+            "persistence": 0.1099
+          },
+          "brierSkill": 0.3309
+        }
+      ],
+      "alert": {
+        "threshold": 0.3,
+        "lead": "13-24h",
+        "pod": 0.7339,
+        "far": 0.4971,
+        "csi": 0.4253
+      },
+      "reliability": [
+        {
+          "predicted": 0.0082,
+          "observed": 0.0071,
+          "hours": 51890
+        },
+        {
+          "predicted": 0.1418,
+          "observed": 0.1282,
+          "hours": 4969
+        },
+        {
+          "predicted": 0.2504,
+          "observed": 0.2341,
+          "hours": 2153
+        },
+        {
+          "predicted": 0.362,
+          "observed": 0.3479,
+          "hours": 2015
+        },
+        {
+          "predicted": 0.4485,
+          "observed": 0.5238,
+          "hours": 735
+        },
+        {
+          "predicted": 0.5365,
+          "observed": 0.5871,
+          "hours": 1676
+        },
+        {
+          "predicted": 0.6437,
+          "observed": 0.4627,
+          "hours": 750
+        },
+        {
+          "predicted": 0.7184,
+          "observed": 0.5645,
+          "hours": 597
+        },
+        {
+          "predicted": 0.8814,
+          "observed": 0.5475,
+          "hours": 621
+        },
+        {
+          "predicted": 0.9314,
+          "observed": 0.6684,
+          "hours": 938
+        }
+      ],
+      "gatePassed": true
+    },
+    "VIJP": {
+      "city": "Jaipur",
+      "modelVersion": "r20261218-2345",
+      "testSeasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "leads": [
+        {
+          "bucket": "1-6h",
+          "hours": 11354,
+          "baseRate": 0.0233,
+          "prAuc": {
+            "model": 0.6781,
+            "climatology": 0.1463,
+            "persistence": 0.2998
+          },
+          "brierSkill": 0.4866
+        },
+        {
+          "bucket": "7-12h",
+          "hours": 11330,
+          "baseRate": 0.0233,
+          "prAuc": {
+            "model": 0.5367,
+            "climatology": 0.1463,
+            "persistence": 0.0542
+          },
+          "brierSkill": 0.3478
+        },
+        {
+          "bucket": "13-24h",
+          "hours": 22592,
+          "baseRate": 0.0234,
+          "prAuc": {
+            "model": 0.4596,
+            "climatology": 0.1463,
+            "persistence": 0.0712
+          },
+          "brierSkill": 0.2889
+        },
+        {
+          "bucket": "25-48h",
+          "hours": 44896,
+          "baseRate": 0.0235,
+          "prAuc": {
+            "model": 0.301,
+            "climatology": 0.1464,
+            "persistence": 0.0433
+          },
+          "brierSkill": 0.1837
+        },
+        {
+          "bucket": "1-48h",
+          "hours": 90172,
+          "baseRate": 0.0234,
+          "prAuc": {
+            "model": 0.4298,
+            "climatology": 0.1463,
+            "persistence": 0.0686
+          },
+          "brierSkill": 0.2684
+        }
+      ],
+      "alert": {
+        "threshold": 0.3,
+        "lead": "13-24h",
+        "pod": 0.4583,
+        "far": 0.5328,
+        "csi": 0.301
+      },
+      "reliability": [
+        {
+          "predicted": 0.0064,
+          "observed": 0.0067,
+          "hours": 84649
+        },
+        {
+          "predicted": 0.1484,
+          "observed": 0.1778,
+          "hours": 1541
+        },
+        {
+          "predicted": 0.24,
+          "observed": 0.2086,
+          "hours": 2315
+        },
+        {
+          "predicted": 0.3256,
+          "observed": 0.323,
+          "hours": 870
+        },
+        {
+          "predicted": 0.4665,
+          "observed": 0.5095,
+          "hours": 367
+        },
+        {
+          "predicted": 0.5986,
+          "observed": 0.55,
+          "hours": 40
+        },
+        {
+          "predicted": 0.6079,
+          "observed": 0.5133,
+          "hours": 113
+        },
+        {
+          "predicted": 0.7285,
+          "observed": 0.85,
+          "hours": 120
+        },
+        {
+          "predicted": 0.8358,
+          "observed": 0.9118,
+          "hours": 34
+        },
+        {
+          "predicted": 0.9422,
+          "observed": 0.8618,
+          "hours": 123
+        }
+      ],
+      "gatePassed": true
+    },
+    "VEBN": {
+      "city": "Varanasi",
+      "modelVersion": "r20261218-2345",
+      "testSeasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "leads": [
+        {
+          "bucket": "1-6h",
+          "hours": 8313,
+          "baseRate": 0.109,
+          "prAuc": {
+            "model": 0.7253,
+            "climatology": 0.3755,
+            "persistence": 0.3262
+          },
+          "brierSkill": 0.4953
+        },
+        {
+          "bucket": "7-12h",
+          "hours": 8299,
+          "baseRate": 0.1092,
+          "prAuc": {
+            "model": 0.5741,
+            "climatology": 0.3755,
+            "persistence": 0.1173
+          },
+          "brierSkill": 0.3579
+        },
+        {
+          "bucket": "13-24h",
+          "hours": 16554,
+          "baseRate": 0.1095,
+          "prAuc": {
+            "model": 0.5163,
+            "climatology": 0.3755,
+            "persistence": 0.1453
+          },
+          "brierSkill": 0.3069
+        },
+        {
+          "bucket": "25-48h",
+          "hours": 32944,
+          "baseRate": 0.11,
+          "prAuc": {
+            "model": 0.4638,
+            "climatology": 0.3757,
+            "persistence": 0.1305
+          },
+          "brierSkill": 0.2564
+        },
+        {
+          "bucket": "1-48h",
+          "hours": 66110,
+          "baseRate": 0.1096,
+          "prAuc": {
+            "model": 0.5318,
+            "climatology": 0.3756,
+            "persistence": 0.1458
+          },
+          "brierSkill": 0.3116
+        }
+      ],
+      "alert": {
+        "threshold": 0.3,
+        "lead": "13-24h",
+        "pod": 0.617,
+        "far": 0.5086,
+        "csi": 0.3766
+      },
+      "reliability": [
+        {
+          "predicted": 0.0179,
+          "observed": 0.0188,
+          "hours": 47305
+        },
+        {
+          "predicted": 0.1531,
+          "observed": 0.1478,
+          "hours": 4243
+        },
+        {
+          "predicted": 0.2285,
+          "observed": 0.2255,
+          "hours": 5384
+        },
+        {
+          "predicted": 0.3324,
+          "observed": 0.3412,
+          "hours": 2494
+        },
+        {
+          "predicted": 0.4581,
+          "observed": 0.4669,
+          "hours": 3335
+        },
+        {
+          "predicted": 0.5379,
+          "observed": 0.5166,
+          "hours": 1115
+        },
+        {
+          "predicted": 0.6498,
+          "observed": 0.663,
+          "hours": 1439
+        },
+        {
+          "predicted": 0.7256,
+          "observed": 0.6568,
+          "hours": 437
+        },
+        {
+          "predicted": 0.8632,
+          "observed": 0.9293,
+          "hours": 99
+        },
+        {
+          "predicted": 0.9267,
+          "observed": 0.7761,
+          "hours": 259
+        }
+      ],
+      "gatePassed": true
+    },
+    "VEPT": {
+      "city": "Patna",
+      "modelVersion": "r20261218-2345",
+      "testSeasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "leads": [
+        {
+          "bucket": "1-6h",
+          "hours": 11476,
+          "baseRate": 0.0319,
+          "prAuc": {
+            "model": 0.5587,
+            "climatology": 0.1668,
+            "persistence": 0.2414
+          },
+          "brierSkill": 0.3679
+        },
+        {
+          "bucket": "7-12h",
+          "hours": 11452,
+          "baseRate": 0.032,
+          "prAuc": {
+            "model": 0.3814,
+            "climatology": 0.1668,
+            "persistence": 0.037
+          },
+          "brierSkill": 0.2357
+        },
+        {
+          "bucket": "13-24h",
+          "hours": 22832,
+          "baseRate": 0.0321,
+          "prAuc": {
+            "model": 0.3223,
+            "climatology": 0.1668,
+            "persistence": 0.0678
+          },
+          "brierSkill": 0.1984
+        },
+        {
+          "bucket": "25-48h",
+          "hours": 45377,
+          "baseRate": 0.0323,
+          "prAuc": {
+            "model": 0.2134,
+            "climatology": 0.1669,
+            "persistence": 0.0407
+          },
+          "brierSkill": 0.1029
+        },
+        {
+          "bucket": "1-48h",
+          "hours": 91137,
+          "baseRate": 0.0321,
+          "prAuc": {
+            "model": 0.3082,
+            "climatology": 0.1669,
+            "persistence": 0.0576
+          },
+          "brierSkill": 0.1765
+        }
+      ],
+      "alert": {
+        "threshold": 0.3,
+        "lead": "13-24h",
+        "pod": 0.2855,
+        "far": 0.5282,
+        "csi": 0.2164
+      },
+      "reliability": [
+        {
+          "predicted": 0.0112,
+          "observed": 0.0124,
+          "hours": 82183
+        },
+        {
+          "predicted": 0.1425,
+          "observed": 0.1428,
+          "hours": 5175
+        },
+        {
+          "predicted": 0.246,
+          "observed": 0.1796,
+          "hours": 1921
+        },
+        {
+          "predicted": 0.3677,
+          "observed": 0.3508,
+          "hours": 935
+        },
+        {
+          "predicted": 0.4602,
+          "observed": 0.6136,
+          "hours": 295
+        },
+        {
+          "predicted": 0.5667,
+          "observed": 0.4335,
+          "hours": 233
+        },
+        {
+          "predicted": 0.6208,
+          "observed": 0.503,
+          "hours": 332
+        },
+        {
+          "predicted": 0.764,
+          "observed": 0.7714,
+          "hours": 35
+        },
+        {
+          "predicted": 0.8529,
+          "observed": 0.8,
+          "hours": 5
+        },
+        {
+          "predicted": 0.95,
+          "observed": 0.8696,
+          "hours": 23
+        }
+      ],
+      "gatePassed": true
+    },
+    "VECC": {
+      "city": "Kolkata",
+      "modelVersion": "r20261218-2345",
+      "testSeasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "leads": [
+        {
+          "bucket": "1-6h",
+          "hours": 11508,
+          "baseRate": 0.0177,
+          "prAuc": {
+            "model": 0.5163,
+            "climatology": 0.0838,
+            "persistence": 0.1428
+          },
+          "brierSkill": 0.3072
+        },
+        {
+          "bucket": "7-12h",
+          "hours": 11484,
+          "baseRate": 0.0178,
+          "prAuc": {
+            "model": 0.3344,
+            "climatology": 0.0838,
+            "persistence": 0.0177
+          },
+          "brierSkill": 0.1909
+        },
+        {
+          "bucket": "13-24h",
+          "hours": 22896,
+          "baseRate": 0.0178,
+          "prAuc": {
+            "model": 0.2494,
+            "climatology": 0.0838,
+            "persistence": 0.0338
+          },
+          "brierSkill": 0.142
+        },
+        {
+          "bucket": "25-48h",
+          "hours": 45504,
+          "baseRate": 0.0179,
+          "prAuc": {
+            "model": 0.186,
+            "climatology": 0.0838,
+            "persistence": 0.0194
+          },
+          "brierSkill": 0.1034
+        },
+        {
+          "bucket": "1-48h",
+          "hours": 91392,
+          "baseRate": 0.0179,
+          "prAuc": {
+            "model": 0.2613,
+            "climatology": 0.0838,
+            "persistence": 0.0271
+          },
+          "brierSkill": 0.1495
+        }
+      ],
+      "alert": {
+        "threshold": 0.3,
+        "lead": "13-24h",
+        "pod": 0.201,
+        "far": 0.6221,
+        "csi": 0.151
+      },
+      "reliability": [
+        {
+          "predicted": 0.0087,
+          "observed": 0.009,
+          "hours": 88033
+        },
+        {
+          "predicted": 0.1381,
+          "observed": 0.2129,
+          "hours": 2480
+        },
+        {
+          "predicted": 0.2552,
+          "observed": 0.1443,
+          "hours": 194
+        },
+        {
+          "predicted": 0.3684,
+          "observed": 0.329,
+          "hours": 231
+        },
+        {
+          "predicted": 0.4304,
+          "observed": 0.4218,
+          "hours": 403
+        },
+        {
+          "predicted": 0.5317,
+          "observed": 0.6,
+          "hours": 10
+        },
+        {
+          "predicted": 0.6404,
+          "observed": 1,
+          "hours": 2
+        },
+        {
+          "predicted": 0.7426,
+          "observed": 1,
+          "hours": 4
+        },
+        {
+          "predicted": 0.8511,
+          "observed": 0.75,
+          "hours": 8
+        },
+        {
+          "predicted": 0.9492,
+          "observed": 0.8889,
+          "hours": 27
+        }
+      ],
+      "gatePassed": true
+    },
+    "VEGT": {
+      "city": "Guwahati",
+      "modelVersion": "r20261218-2345",
+      "testSeasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "leads": [
+        {
+          "bucket": "1-6h",
+          "hours": 11482,
+          "baseRate": 0.0159,
+          "prAuc": {
+            "model": 0.3759,
+            "climatology": 0.0934,
+            "persistence": 0.1535
+          },
+          "brierSkill": 0.2075
+        },
+        {
+          "bucket": "7-12h",
+          "hours": 11458,
+          "baseRate": 0.0159,
+          "prAuc": {
+            "model": 0.1849,
+            "climatology": 0.0934,
+            "persistence": 0.0158
+          },
+          "brierSkill": 0.0984
+        },
+        {
+          "bucket": "13-24h",
+          "hours": 22844,
+          "baseRate": 0.0159,
+          "prAuc": {
+            "model": 0.1552,
+            "climatology": 0.0934,
+            "persistence": 0.0238
+          },
+          "brierSkill": 0.0772
+        },
+        {
+          "bucket": "25-48h",
+          "hours": 45401,
+          "baseRate": 0.016,
+          "prAuc": {
+            "model": 0.1204,
+            "climatology": 0.0936,
+            "persistence": 0.0176
+          },
+          "brierSkill": 0.0632
+        },
+        {
+          "bucket": "1-48h",
+          "hours": 91185,
+          "baseRate": 0.016,
+          "prAuc": {
+            "model": 0.1633,
+            "climatology": 0.0935,
+            "persistence": 0.0239
+          },
+          "brierSkill": 0.0891
+        }
+      ],
+      "alert": {
+        "threshold": 0.3,
+        "lead": "13-24h",
+        "pod": 0.0082,
+        "far": 0.9167,
+        "csi": 0.0076
+      },
+      "reliability": [
+        {
+          "predicted": 0.0103,
+          "observed": 0.0105,
+          "hours": 88306
+        },
+        {
+          "predicted": 0.1426,
+          "observed": 0.1268,
+          "hours": 1585
+        },
+        {
+          "predicted": 0.2237,
+          "observed": 0.2467,
+          "hours": 1139
+        },
+        {
+          "predicted": 0.3222,
+          "observed": 0.3182,
+          "hours": 88
+        },
+        {
+          "predicted": 0.4494,
+          "observed": 0.1714,
+          "hours": 35
+        },
+        {
+          "predicted": 0.5872,
+          "observed": 0.1667,
+          "hours": 6
+        },
+        {
+          "predicted": 0.6823,
+          "observed": 1,
+          "hours": 1
+        },
+        {
+          "predicted": 0.7778,
+          "observed": 0.1667,
+          "hours": 6
+        },
+        {
+          "predicted": 0.95,
+          "observed": 0.7368,
+          "hours": 19
+        }
+      ],
+      "gatePassed": true
+    }
+  }
 }
