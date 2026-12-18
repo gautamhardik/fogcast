@@ -48,6 +48,16 @@ class Turn(BaseModel):
 class AgentRequest(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     history: list[Turn] = Field(default_factory=list, max_length=10)
+    # ICAO code of the airport the question is about; Delhi when left out.
+    station: str = Field(default=STATION, pattern=r"^[A-Z]{4}$")
+
+
+def _airport(station: str) -> dict[str, Any] | None:
+    """Name and city of an airport from the directory the forecast job publishes."""
+    if station == STATION:
+        return trip_agent.DELHI
+    listed = TABLE.get_item(Key={"pk": "AIRPORTS", "sk": "LATEST"}).get("Item") or {}
+    return next((a for a in listed.get("airports", []) if a.get("code") == station), None)
 
 
 def _response(status: int, body: dict[str, Any]) -> dict[str, Any]:
@@ -205,15 +215,18 @@ def handler(event: dict, context: LambdaContext) -> dict:
         metrics.add_metric(name="AgentQuotaExceeded", unit=MetricUnit.Count, value=1)
         return _response(429, {"error": limit_text})
 
-    item = TABLE.get_item(Key={"pk": STATION, "sk": "LATEST"}).get("Item")
-    if item is None:
+    airport = _airport(request.station)
+    item = airport and TABLE.get_item(Key={"pk": request.station, "sk": "LATEST"}).get("Item")
+    if not airport or item is None:
         give_back(spent, now)
+        if request.station != STATION:
+            return _response(404, {"error": "no forecast for that airport"})
         return _response(503, {"error": "no forecast is available yet"})
     hours = logic.hours_from_item(item)
 
     agent = trip_agent.build_agent(
         _history_messages(request.history),
-        trip_agent.system_prompt(hours, now, str(item["issue_time"])),
+        trip_agent.system_prompt(hours, now, str(item["issue_time"]), airport),
     )
     state: dict[str, Any] = {"hours": hours, "now": now, "actions": []}
     try:
@@ -259,6 +272,7 @@ def handler(event: dict, context: LambdaContext) -> dict:
             "reply": reply,
             "actions": state["actions"],
             "forecast": {
+                "station": request.station,
                 "issue_time": item["issue_time"],
                 "model_version": item.get("model_version"),
             },
