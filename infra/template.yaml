@@ -454,9 +454,7 @@ Resources:
           Properties:
             ApiId: !Ref HttpApi
             Path: /agent/guest
-            Method: POST
-            Auth:
-              Authorizer: NONE
+            Method: POST # no authorizer: public, guarded by quotas and the route throttle
     Metadata:
       Dockerfile: backend/agent/Dockerfile
       DockerContext: ..
