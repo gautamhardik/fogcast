@@ -38,6 +38,27 @@ Parameters:
     MinValue: 1
     MaxValue: 500
     Description: Questions per signed-in user per day (IST).
+  GuestVisitorQuota:
+    Type: Number
+    Default: 5
+    MinValue: 0
+    MaxValue: 50
+    Description: Questions per guest visitor (hashed source IP) per day (IST); 0 turns guests off.
+  GuestDailyQuota:
+    Type: Number
+    Default: 150
+    MinValue: 0
+    MaxValue: 2000
+    Description: Questions all guests together may ask per day (IST).
+  GoogleClientId:
+    Type: String
+    Default: ""
+    Description: Google OAuth client id for "Continue with Google"; empty leaves Google sign-in off.
+  GoogleClientSecret:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Google OAuth client secret (passed from a deploy secret, never committed).
   ReserveConcurrency:
     Type: String
     AllowedValues: ["true", "false"]
@@ -51,6 +72,7 @@ Conditions:
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, ""]]
   ReservesConcurrency: !Equals [!Ref ReserveConcurrency, "true"]
   IsProd: !Equals [!Ref Env, prod]
+  HasGoogle: !Not [!Equals [!Ref GoogleClientId, ""]]
 
 Globals:
   Function:
@@ -238,6 +260,14 @@ Resources:
       DefaultRouteSettings:
         ThrottlingBurstLimit: 20
         ThrottlingRateLimit: 10
+      # The agent routes call Bedrock, so they get far tighter limits than the read-only routes.
+      RouteSettings:
+        "POST /agent":
+          ThrottlingBurstLimit: 5
+          ThrottlingRateLimit: 2
+        "POST /agent/guest":
+          ThrottlingBurstLimit: 3
+          ThrottlingRateLimit: 1
       AccessLogSettings:
         DestinationArn: !GetAtt ApiAccessLogGroup.Arn
         Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","route":"$context.routeKey","status":"$context.status","latencyMs":"$context.responseLatency"}'
@@ -315,6 +345,33 @@ Resources:
       UserPoolTier: ESSENTIALS
       DeletionProtection: !If [IsProd, ACTIVE, INACTIVE]
 
+  # Cognito's domain hosts the OAuth endpoints Google redirects back to. The suffix comes from the
+  # stack id, so the prefix is unique without exposing the account id.
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref UserPool
+      Domain: !Join
+        - "-"
+        - - !Sub fogcast-${Env}
+          - !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      ManagedLoginVersion: 1
+
+  GoogleIdentityProvider:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Condition: HasGoogle
+    Properties:
+      UserPoolId: !Ref UserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleClientId
+        client_secret: !Ref GoogleClientSecret
+        authorize_scopes: openid email profile
+      AttributeMapping:
+        email: email
+        email_verified: email_verified
+
   UserPoolClient:
     Type: AWS::Cognito::UserPoolClient
     Properties:
@@ -322,6 +379,16 @@ Resources:
       ClientName: !Sub fogcast-${Env}-web
       GenerateSecret: false
       ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      SupportedIdentityProviders: !If [HasGoogle, [COGNITO, !Ref GoogleIdentityProvider], [COGNITO]]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      CallbackURLs:
+        - !Sub https://${WebBranchName}.${WebApp.DefaultDomain}/
+        - !Sub ${AllowedOrigin}/
+      LogoutURLs:
+        - !Sub https://${WebBranchName}.${WebApp.DefaultDomain}/
+        - !Sub ${AllowedOrigin}/
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
       AccessTokenValidity: 60
@@ -349,6 +416,8 @@ Resources:
           BEDROCK_MODEL_ID: !Ref BedrockModelId
           BEDROCK_REGION: !Ref AWS::Region
           DAILY_QUOTA: !Ref AgentDailyQuota
+          GUEST_VISITOR_QUOTA: !Ref GuestVisitorQuota
+          GUEST_DAILY_QUOTA: !Ref GuestDailyQuota
       Policies:
         - Statement:
             - Sid: ReadLatestForecast
@@ -364,7 +433,7 @@ Resources:
               Resource: !GetAtt ForecastTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ["USER#*"]
+                  dynamodb:LeadingKeys: ["USER#*", "GUEST#*"]
             - Sid: InvokeNovaLiteViaApacProfile
               Effect: Allow
               Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
@@ -380,6 +449,14 @@ Resources:
             Method: POST
             Auth:
               Authorizer: CognitoJwt
+        AskAsGuest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /agent/guest
+            Method: POST
+            Auth:
+              Authorizer: NONE
     Metadata:
       Dockerfile: backend/agent/Dockerfile
       DockerContext: ..
@@ -491,6 +568,41 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlarmTopic]
 
+  # Cost guard: about 4k tokens per question, so this fires near 1,000 questions a day (~$0.30).
+  AgentTokenUsageAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Trip agent used an unusual number of Bedrock tokens today (possible abuse).
+      Namespace: fogcast
+      MetricName: AgentTokens
+      Dimensions:
+        - Name: service
+          Value: agent
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 400000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  AgentGuestCapReachedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Requests were refused by a quota (guests or users hitting their daily cap).
+      Namespace: fogcast
+      MetricName: AgentQuotaExceeded
+      Dimensions:
+        - Name: service
+          Value: agent
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 50
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
 Outputs:
   WebAppId:
     Value: !GetAtt WebApp.AppId
@@ -502,6 +614,11 @@ Outputs:
     Value: !Ref UserPool
   UserPoolClientId:
     Value: !Ref UserPoolClient
+  AuthDomain:
+    Description: Cognito domain for OAuth sign-in (add .../oauth2/idpresponse to the Google client).
+    Value: !Sub ${UserPoolDomain}.auth.${AWS::Region}.amazoncognito.com
+  GoogleSignIn:
+    Value: !If [HasGoogle, "true", "false"]
   ApiUrl:
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
   ArtifactBucketName:

@@ -37,6 +37,10 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
    against the stack's outputs and publishes it to Amplify Hosting (`.github/workflows/deploy.yml`).
    The site URL is the stack output `WebUrl`; the API accepts browser calls only from that site
    and the extra origin.
+   Optional "Continue with Google": create an OAuth client (Web application) in Google Cloud with
+   the redirect URI `https://<AuthDomain>/oauth2/idpresponse` (stack output `AuthDomain`), then
+   set the repository variable `GOOGLE_CLIENT_ID` and the secret `GOOGLE_CLIENT_SECRET`. The next
+   deploy adds Google to the user pool and shows the button.
 4. Publish a model that passed its release gate (rollback = publish the previous version):
 
    ```bash
@@ -50,11 +54,20 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
 | `GET /observations` | public | Observed visibility, last 48 h |
 | `GET /health` | public | 200 when a forecast is fresher than 90 min, else 503 |
 | `POST /agent` | Cognito JWT | Trip agent (20 questions per user per day) |
+| `POST /agent/guest` | public | Trip agent for visitors without an account (see limits below) |
+
+Guarding the Bedrock spend, since the guest route is open to anyone:
+
+- Daily quotas, counted atomically in DynamoDB: 5 questions per guest visitor (keyed by a hash of
+  the source IP, never the IP itself), 150 for all guests together, 20 per signed-in user.
+- Route throttles: `/agent/guest` 1 request/s (burst 3), `/agent` 2/s (burst 5), other routes 10/s.
+- Each question is bounded: 1,000 characters, 10 history turns, capped tool calls and output tokens.
+- Alarms on hourly Bedrock token use and on quota refusals; a monthly budget alert on real spend.
 
 ## Web app (`frontend/`)
 
 A static single-page app with four screens: the 48 h fog timeline, a trip check that needs no
-sign-in, the trip assistant (Cognito sign-in) and a replay of past nights with the model's track
+sign-in, the trip assistant (open to guests; sign in with Google or email for more questions) and a replay of past nights with the model's track
 record. The backdrop is a WebGL runway scene whose fog thickens with the forecast risk; it falls
 back to a CSS sky without WebGL and holds still under `prefers-reduced-motion`.
 

@@ -18,6 +18,16 @@ def _event(body: dict | str, sub: str | None = "user-1") -> dict:
     }
 
 
+def _guest_event(body: dict, ip: str = "203.0.113.7") -> dict:
+    return {
+        "version": "2.0",
+        "routeKey": "POST /agent/guest",
+        "rawPath": "/agent/guest",
+        "body": json.dumps(body),
+        "requestContext": {"http": {"sourceIp": ip}},
+    }
+
+
 class FakeAgent:
     """Stands in for the Bedrock-backed agent; records calls and adds one action."""
 
@@ -104,3 +114,21 @@ def test_history_must_start_with_user(agent_api) -> None:
     turns = [{"role": "assistant", "text": "a"}, {"role": "user", "text": "b"}]
     msgs = agent_api._history_messages([agent_api.Turn(**t) for t in turns])
     assert [m["role"] for m in msgs] == ["user"]
+
+
+def test_guest_route_answers_without_sign_in(agent_api) -> None:
+    app = agent_api
+    response = app.handler(_guest_event({"message": "Flight at 06:05?"}), FakeContext())
+    assert response["statusCode"] == 200
+
+
+def test_guest_quota_per_visitor_and_shared(agent_api) -> None:
+    app = agent_api
+    app.GUEST_VISITOR_QUOTA = 2
+    app.GUEST_DAILY_QUOTA = 3
+    ask = lambda ip: app.handler(_guest_event({"message": "hi"}, ip), FakeContext())["statusCode"]  # noqa: E731
+    assert [ask("198.51.100.1") for _ in range(3)] == [200, 200, 429]
+    assert ask("198.51.100.2") == 200  # the shared cap is now used up (3 answered)
+    assert ask("198.51.100.3") == 429
+    keys = {i["pk"] for i in boto3.resource("dynamodb").Table("fogcast-test").scan()["Items"]}
+    assert not any("198.51.100" in k for k in keys)  # raw IPs are never stored

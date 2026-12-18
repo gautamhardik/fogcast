@@ -1,7 +1,13 @@
-"""POST /agent: the trip agent behind a Cognito-authenticated HTTP API route."""
+"""The trip agent over HTTP.
+
+POST /agent is for signed-in users (Cognito JWT, per-user daily quota). POST /agent/guest needs no
+account: each visitor (a hash of the source IP, never the IP itself) gets a few questions a day,
+and all guests together share one daily cap, so an open endpoint cannot run up the Bedrock bill.
+"""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from datetime import UTC, datetime, timedelta
@@ -23,6 +29,8 @@ metrics = Metrics()
 
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 DAILY_QUOTA = int(os.environ.get("DAILY_QUOTA", "20"))
+GUEST_VISITOR_QUOTA = int(os.environ.get("GUEST_VISITOR_QUOTA", "5"))
+GUEST_DAILY_QUOTA = int(os.environ.get("GUEST_DAILY_QUOTA", "150"))
 STATION = "VIDP"
 
 
@@ -49,19 +57,28 @@ def _user_id(event: dict) -> str | None:
     return claims.get("sub")
 
 
+def _is_guest(event: dict) -> bool:
+    return str(event.get("routeKey", "")).endswith("/agent/guest")
+
+
+def _visitor_id(event: dict) -> str:
+    ip = event.get("requestContext", {}).get("http", {}).get("sourceIp", "unknown")
+    return hashlib.sha256(f"fogcast-guest:{ip}".encode()).hexdigest()[:24]
+
+
 @tracer.capture_method
-def take_quota(user_id: str, now: datetime) -> bool:
-    """Atomically count one request against the user's daily (IST) quota."""
+def take_quota(key: str, now: datetime, limit: int) -> bool:
+    """Atomically count one request against a daily (IST) quota; False when it is used up."""
     day = now.astimezone(logic.IST).strftime("%Y-%m-%d")
     try:
         TABLE.update_item(
-            Key={"pk": f"USER#{user_id}", "sk": f"QUOTA#{day}"},
+            Key={"pk": key, "sk": f"QUOTA#{day}"},
             UpdateExpression="ADD #c :one SET #t = if_not_exists(#t, :ttl)",
             ConditionExpression="attribute_not_exists(#c) OR #c < :limit",
             ExpressionAttributeNames={"#c": "count", "#t": "ttl"},
             ExpressionAttributeValues={
                 ":one": 1,
-                ":limit": DAILY_QUOTA,
+                ":limit": limit,
                 ":ttl": int((now + timedelta(days=2)).timestamp()),
             },
         )
@@ -83,8 +100,9 @@ def _history_messages(history: list[Turn]) -> list[dict]:
 @tracer.capture_lambda_handler
 @metrics.log_metrics(capture_cold_start_metric=True)
 def handler(event: dict, context: LambdaContext) -> dict:
+    guest = _is_guest(event)
     user_id = _user_id(event)
-    if not user_id:
+    if not guest and not user_id:
         return _response(401, {"error": "sign in required"})
     try:
         request = AgentRequest.model_validate_json(event.get("body") or "{}")
@@ -92,9 +110,17 @@ def handler(event: dict, context: LambdaContext) -> dict:
         return _response(400, {"error": "invalid request", "details": err.errors()[:3]})
 
     now = datetime.now(UTC)
-    if not take_quota(user_id, now):
+    if guest:
+        allowed = take_quota(
+            f"GUEST#{_visitor_id(event)}", now, GUEST_VISITOR_QUOTA
+        ) and take_quota("GUEST#ALL", now, GUEST_DAILY_QUOTA)
+        limit_text = "guest questions for today are used up; sign in for more"
+    else:
+        allowed = take_quota(f"USER#{user_id}", now, DAILY_QUOTA)
+        limit_text = f"daily limit of {DAILY_QUOTA} questions reached"
+    if not allowed:
         metrics.add_metric(name="AgentQuotaExceeded", unit=MetricUnit.Count, value=1)
-        return _response(429, {"error": f"daily limit of {DAILY_QUOTA} questions reached"})
+        return _response(429, {"error": limit_text})
 
     item = TABLE.get_item(Key={"pk": STATION, "sk": "LATEST"}).get("Item")
     if item is None:
@@ -116,6 +142,8 @@ def handler(event: dict, context: LambdaContext) -> dict:
 
     usage = dict(result.metrics.accumulated_usage)
     metrics.add_metric(name="AgentRequests", unit=MetricUnit.Count, value=1)
+    if guest:
+        metrics.add_metric(name="AgentGuestRequests", unit=MetricUnit.Count, value=1)
     metrics.add_metric(name="AgentTokens", unit=MetricUnit.Count, value=usage.get("totalTokens", 0))
     logger.info(
         "agent answered",
@@ -123,6 +151,7 @@ def handler(event: dict, context: LambdaContext) -> dict:
             "stop_reason": str(result.stop_reason),
             "tools": list(result.metrics.tool_metrics.keys()),
             "tokens": usage.get("totalTokens"),
+            "guest": guest,
             "message_chars": len(request.message),
         },
     )
