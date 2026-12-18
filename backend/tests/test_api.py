@@ -76,3 +76,34 @@ def test_observations_route(api) -> None:
     )
     body = json.loads(api.handler(_event("/observations"), FakeContext())["body"])
     assert len(body["observations"]) == 1 and body["observations"][0]["vis_m"] == 300
+
+
+def test_station_parameter_selects_the_airport(aws) -> None:
+    table = boto3.resource("dynamodb").Table("fogcast-test")
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    table.put_item(
+        Item={"pk": "VIAR", "sk": "LATEST", "station": "VIAR", "hours": [], "generated_at": now}
+    )
+    table.put_item(
+        Item={
+            "pk": "AIRPORTS",
+            "sk": "LATEST",
+            "airports": [{"code": "VIDP", "city": "Delhi"}, {"code": "VIAR", "city": "Amritsar"}],
+        }
+    )
+    app = import_handler("api")
+
+    def get(path: str, station: str | None = None) -> dict:
+        event = _event(path)
+        if station is not None:
+            event["queryStringParameters"] = {"station": station}
+            event["rawQueryString"] = f"station={station}"
+        return app.handler(event, FakeContext())
+
+    assert json.loads(get("/forecast", "viar")["body"])["station"] == "VIAR"
+    assert get("/forecast", "VEPT")["statusCode"] == 404  # no forecast published for it
+    assert get("/forecast", "x' OR 1")["statusCode"] == 404
+    assert get("/observations", "VIAR")["statusCode"] == 200
+    listed = json.loads(get("/airports")["body"])
+    assert listed["default"] == "VIDP"
+    assert [a["code"] for a in listed["airports"]] == ["VIDP", "VIAR"]

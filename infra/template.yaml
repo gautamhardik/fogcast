@@ -223,7 +223,7 @@ Resources:
       FunctionName: !Sub fogcast-${Env}-forecast
       PackageType: Image
       MemorySize: 1024
-      Timeout: 120
+      Timeout: 300 # several airports, each with its own feeds
       # One run at a time when reserved. Emergency stop either way: put-function-concurrency 0.
       ReservedConcurrentExecutions: !If [ReservesConcurrency, 1, !Ref AWS::NoValue]
       LoggingConfig:
@@ -232,11 +232,12 @@ Resources:
         Variables:
           ARTIFACT_BUCKET: !Ref ArtifactBucket
           MODEL_VERSION_PARAM: !Sub /fogcast/${Env}/model-version
+          REGIONAL_MODEL_VERSION_PARAM: !Sub /fogcast/${Env}/regional-model-version
           POWERTOOLS_SERVICE_NAME: forecast
       Policies:
         - Statement:
             - Effect: Allow
-              Action: [dynamodb:PutItem, dynamodb:BatchWriteItem]
+              Action: [dynamodb:PutItem, dynamodb:BatchWriteItem, dynamodb:GetItem]
               Resource: !GetAtt ForecastTable.Arn
             - Effect: Allow
               Action: s3:GetObject
@@ -246,7 +247,9 @@ Resources:
               Resource: !Sub "${ArtifactBucket.Arn}/raw/*"
             - Effect: Allow
               Action: ssm:GetParameter
-              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fogcast/${Env}/model-version
+              Resource:
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fogcast/${Env}/model-version
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fogcast/${Env}/regional-model-version
       Events:
         Every30Minutes:
           Type: ScheduleV2
@@ -342,6 +345,12 @@ Resources:
           Properties:
             ApiId: !Ref HttpApi
             Path: /observations
+            Method: GET
+        Airports:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /airports
             Method: GET
         Health:
           Type: HttpApi

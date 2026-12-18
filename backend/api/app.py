@@ -1,9 +1,14 @@
-"""Read API for published forecasts (API Gateway HTTP API -> Lambda)."""
+"""Read API for published forecasts (API Gateway HTTP API -> Lambda).
+
+Every route takes an optional `station` query parameter (an ICAO code such as VIAR); without it
+the default airport is used. GET /airports lists the airports that have a forecast.
+"""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -19,7 +24,8 @@ tracer = Tracer()
 app = APIGatewayHttpResolver(serializer=lambda obj: json.dumps(obj, default=str))
 
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
-STATION = "VIDP"
+DEFAULT_STATION = "VIDP"
+_CODE = re.compile(r"[A-Z]{4}")
 STALE_AFTER_MIN = 90
 
 
@@ -39,15 +45,43 @@ def _age_minutes(item: dict) -> float:
     return (datetime.now(UTC) - generated).total_seconds() / 60
 
 
-def _latest() -> dict | None:
-    return TABLE.get_item(Key={"pk": STATION, "sk": "LATEST"}).get("Item")
+def _station() -> str | None:
+    """The requested airport, or None when the parameter is not an ICAO code."""
+    code = (app.current_event.get_query_string_value("station") or DEFAULT_STATION).upper()
+    return code if _CODE.fullmatch(code) else None
+
+
+def _unknown() -> Response:
+    return Response(404, content_types.APPLICATION_JSON, {"error": "unknown airport"})
+
+
+def _latest(station: str) -> dict | None:
+    return TABLE.get_item(Key={"pk": station, "sk": "LATEST"}).get("Item")
+
+
+@app.get("/airports")
+@tracer.capture_method
+def get_airports() -> Response:
+    """Airports with a published forecast, written by the forecast job."""
+    item = TABLE.get_item(Key={"pk": "AIRPORTS", "sk": "LATEST"}).get("Item") or {}
+    return Response(
+        200,
+        content_types.APPLICATION_JSON,
+        _plain({"default": DEFAULT_STATION, "airports": item.get("airports", [])}),
+        headers={"Cache-Control": "public, max-age=300"},
+    )
 
 
 @app.get("/forecast")
 @tracer.capture_method
 def get_forecast() -> Response:
-    item = _latest()
+    station = _station()
+    if station is None:
+        return _unknown()
+    item = _latest(station)
     if item is None:
+        if station != DEFAULT_STATION:
+            return _unknown()
         return Response(503, content_types.APPLICATION_JSON, {"error": "no forecast yet"})
     body = _plain({k: v for k, v in item.items() if k not in ("pk", "sk", "ttl")})
     body["age_minutes"] = round(_age_minutes(item), 1)
@@ -61,9 +95,12 @@ def get_forecast() -> Response:
 @tracer.capture_method
 def get_observations() -> Response:
     """Observed visibility for the last 48 hours (for forecast-vs-actual displays)."""
+    station = _station()
+    if station is None:
+        return _unknown()
     since = datetime.now(UTC).replace(minute=0, second=0, microsecond=0) - timedelta(hours=48)
     resp = TABLE.query(
-        KeyConditionExpression=Key("pk").eq(f"{STATION}#OBS") & Key("sk").gte(since.isoformat())
+        KeyConditionExpression=Key("pk").eq(f"{station}#OBS") & Key("sk").gte(since.isoformat())
     )
     items = [
         {"time": i["sk"], "vis_m": i.get("vis_m"), "low_vis": i.get("low_vis")}
@@ -79,7 +116,7 @@ def get_observations() -> Response:
 
 @app.get("/health")
 def health() -> Response:
-    item = _latest()
+    item = _latest(DEFAULT_STATION)
     if item is None:
         return Response(503, content_types.APPLICATION_JSON, {"status": "no forecast"})
     age = _age_minutes(item)
