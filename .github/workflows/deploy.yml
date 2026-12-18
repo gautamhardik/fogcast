@@ -71,7 +71,7 @@ jobs:
           --image-repositories "AgentFunction=${{ vars.AGENT_IMAGE_REPO }}"
           --role-arn "${{ vars.CFN_EXECUTION_ROLE_ARN }}"
           --capabilities CAPABILITY_IAM
-          --parameter-overrides "Env=dev AllowedOrigin=${{ vars.ALLOWED_ORIGIN || '*' }}"
+          --parameter-overrides "Env=dev AllowedOrigin=${{ vars.ALLOWED_ORIGIN || 'http://localhost:5173' }}"
           --no-confirm-changeset
           --no-fail-on-empty-changeset
 
@@ -87,3 +87,49 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' "$api/health")
           echo "GET /health -> $code (503 is expected until the first forecast is published)"
           test "$code" = "200" -o "$code" = "503"
+
+      # The site is built against this stack's outputs, then uploaded to Amplify Hosting as a
+      # manual deployment (the stack owns the Amplify app; Amplify needs no repository access).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the website
+        working-directory: frontend
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name "$STACK" \
+            --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          npm ci
+          VITE_API_URL="$(out ApiUrl)" \
+          VITE_USER_POOL_ID="$(out UserPoolId)" \
+          VITE_USER_POOL_CLIENT_ID="$(out UserPoolClientId)" \
+          VITE_AWS_REGION="$AWS_REGION" \
+            npm run build
+          (cd dist && zip -qr ../site.zip .)
+
+      - name: Publish the website
+        working-directory: frontend
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name "$STACK" \
+            --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          app="$(out WebAppId)"
+          branch="$(out WebBranchName)"
+          read -r job upload < <(aws amplify create-deployment --app-id "$app" \
+            --branch-name "$branch" --query '[jobId,zipUploadUrl]' --output text)
+          curl -sSf -X PUT -H "Content-Type: application/zip" --upload-file site.zip "$upload"
+          aws amplify start-deployment --app-id "$app" --branch-name "$branch" --job-id "$job" \
+            > /dev/null
+          for _ in $(seq 60); do
+            status=$(aws amplify get-job --app-id "$app" --branch-name "$branch" --job-id "$job" \
+              --query job.summary.status --output text)
+            case "$status" in SUCCEED|FAILED|CANCELLED) break ;; esac
+            sleep 10
+          done
+          echo "Amplify job $job: $status"
+          test "$status" = "SUCCEED"
+          site="$(out WebUrl)"
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$site")
+          echo "GET $site -> $code"
+          test "$code" = "200"

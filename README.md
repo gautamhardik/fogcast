@@ -32,8 +32,11 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
 
 2. Store its outputs as repository variables: `AWS_DEPLOY_ROLE_ARN`, `CFN_EXECUTION_ROLE_ARN`,
    `DEPLOY_ARTIFACTS_BUCKET`, `FORECAST_IMAGE_REPO`, `AGENT_IMAGE_REPO` (optional:
-   `ALLOWED_ORIGIN`).
-3. Every push to `main` that passes CI deploys the `fogcast-dev` stack (`.github/workflows/deploy.yml`).
+   `ALLOWED_ORIGIN`, one extra CORS origin; default `http://localhost:5173`).
+3. Every push to `main` that passes CI deploys the `fogcast-dev` stack, then builds the web app
+   against the stack's outputs and publishes it to Amplify Hosting (`.github/workflows/deploy.yml`).
+   The site URL is the stack output `WebUrl`; the API accepts browser calls only from that site
+   and the extra origin.
 4. Publish a model that passed its release gate (rollback = publish the previous version):
 
    ```bash

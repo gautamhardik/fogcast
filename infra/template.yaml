@@ -11,8 +11,15 @@ Parameters:
     Default: dev
   AllowedOrigin:
     Type: String
-    Default: "*"
-    Description: CORS origin allowed to call the API (set to the website URL in prod).
+    Default: http://localhost:5173
+    Description: >
+      One extra CORS origin allowed to call the API besides the hosted site (local development
+      by default).
+  WebBranchName:
+    Type: String
+    Default: main
+    AllowedPattern: "[a-z0-9-]+"
+    Description: Amplify branch that serves the site; it is also the site's subdomain.
   AlarmEmail:
     Type: String
     Default: ""
@@ -57,6 +64,40 @@ Globals:
         POWERTOOLS_METRICS_NAMESPACE: fogcast
 
 Resources:
+  # ---------- Website ----------
+  # Amplify Hosting serves the built web app. The deploy workflow builds it against this
+  # stack's outputs and uploads it as a manual deployment, so Amplify needs no repository access.
+  WebApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Sub fogcast-${Env}
+      Description: Fogcast web app (Delhi IGI fog forecast and trip assistant).
+      Platform: WEB
+      CustomRules:
+        - Source: /<*>
+          Target: /index.html
+          Status: "404-200"
+      CustomHeaders: |
+        customHeaders:
+          - pattern: '**'
+            headers:
+              - key: Strict-Transport-Security
+                value: max-age=31536000; includeSubDomains
+              - key: X-Content-Type-Options
+                value: nosniff
+              - key: X-Frame-Options
+                value: DENY
+              - key: Referrer-Policy
+                value: strict-origin-when-cross-origin
+
+  WebBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt WebApp.AppId
+      BranchName: !Ref WebBranchName
+      Stage: !If [IsProd, PRODUCTION, DEVELOPMENT]
+      EnableAutoBuild: false
+
   # ---------- Storage ----------
   ArtifactBucket:
     Type: AWS::S3::Bucket
@@ -180,7 +221,9 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
-        AllowOrigins: [!Ref AllowedOrigin]
+        AllowOrigins:
+          - !Sub https://${WebBranchName}.${WebApp.DefaultDomain}
+          - !Ref AllowedOrigin
         AllowMethods: [GET, POST, OPTIONS]
         AllowHeaders: [content-type, authorization]
         MaxAge: 600
@@ -449,6 +492,12 @@ Resources:
       AlarmActions: [!Ref AlarmTopic]
 
 Outputs:
+  WebAppId:
+    Value: !GetAtt WebApp.AppId
+  WebBranchName:
+    Value: !GetAtt WebBranch.BranchName
+  WebUrl:
+    Value: !Sub https://${WebBranch.BranchName}.${WebApp.DefaultDomain}
   UserPoolId:
     Value: !Ref UserPool
   UserPoolClientId:

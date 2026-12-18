@@ -134,6 +134,7 @@ Resources:
                   - logs:*
                   - scheduler:*
                   - cognito-idp:*
+                  - amplify:*
                   - kms:DescribeKey
                   - ssm:GetParameters
                 Resource: "*"
@@ -232,6 +233,14 @@ Resources:
                 Effect: Allow
                 Action: ecr:GetAuthorizationToken
                 Resource: "*"
+              # The stack creates the Amplify app; the workflow only uploads builds to it.
+              - Sid: PublishWebsiteBuilds
+                Effect: Allow
+                Action:
+                  - amplify:CreateDeployment
+                  - amplify:StartDeployment
+                  - amplify:GetJob
+                Resource: !Sub arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/*
 
 Outputs:
   DeployRoleArn:
