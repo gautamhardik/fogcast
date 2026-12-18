@@ -18,15 +18,12 @@ import { config } from '../config'
 import { Badge, Button, Card, linkButtonClass, Segmented } from '../components/ui'
 import { api, ApiError, DAILY_QUESTION_LIMIT, GUEST_QUESTION_LIMIT, MAX_MESSAGE_CHARS } from '../lib/api'
 import { auth, authErrorMessage, PASSWORD_MIN_LENGTH, type AuthUser } from '../lib/auth'
-import { downloadTextFile, safeShareHref } from '../lib/share'
+import { copyText, downloadTextFile, safeShareHref } from '../lib/share'
 import { fmtIst } from '../lib/time'
-import type { AgentAction, AgentResponse, ChatTurn } from '../lib/types'
+import type { AgentAction, ChatTurn } from '../lib/types'
+import { cleanSavedChat, type SavedMessage } from '../lib/validate'
 
-interface Message extends ChatTurn {
-  id: number
-  actions?: AgentAction[]
-  forecast?: AgentResponse['forecast']
-}
+type Message = SavedMessage
 
 const SUGGESTIONS = [
   'My flight leaves at 06:05 tomorrow. When should I leave home?',
@@ -35,7 +32,7 @@ const SUGGESTIONS = [
 ]
 
 function Actions({ actions }: { actions: AgentAction[] }) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
   return (
     <div className="mt-4 grid gap-3">
       {actions.map((action, i) => {
@@ -81,14 +78,15 @@ function Actions({ actions }: { actions: AgentAction[] }) {
                 type="button"
                 className={linkButtonClass}
                 onClick={() => {
-                  void navigator.clipboard.writeText(action.text).then(() => {
-                    setCopied(true)
-                    setTimeout(() => setCopied(false), 1800)
+                  // The browser can refuse clipboard access; say so and leave the text selectable.
+                  void copyText(action.text).then((ok) => {
+                    setCopied(ok ? 'yes' : 'failed')
+                    setTimeout(() => setCopied(null), 2400)
                   })
                 }}
               >
-                {copied ? <CheckIcon width={16} height={16} /> : <CopyIcon width={16} height={16} />}
-                {copied ? 'Copied' : 'Copy'}
+                {copied === 'yes' ? <CheckIcon width={16} height={16} /> : <CopyIcon width={16} height={16} />}
+                <span aria-live="polite">{copied === 'yes' ? 'Copied' : copied === 'failed' ? 'Select the text to copy' : 'Copy'}</span>
               </button>
             </div>
           </motion.div>
@@ -149,10 +147,7 @@ const chatKey = (user: AuthUser | null) => `fogcast.chat.${user?.email ?? 'guest
 
 function loadChat(key: string): Message[] {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? '[]') as unknown
-    return Array.isArray(saved)
-      ? saved.filter((m): m is Message => typeof m?.text === 'string' && (m.role === 'user' || m.role === 'assistant')).slice(-40)
-      : []
+    return cleanSavedChat(JSON.parse(sessionStorage.getItem(key) ?? '[]'))
   } catch {
     return []
   }

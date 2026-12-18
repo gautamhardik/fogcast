@@ -87,7 +87,7 @@ describe('live client', () => {
   })
 
   it('unwraps the observations list', async () => {
-    respond(200, { observations: [{ time: 't', vis_m: 400, low_vis: true }] })
+    respond(200, { observations: [{ time: '2026-12-19T00:00:00+00:00', vis_m: 400, low_vis: true }, { time: 'not a time' }] })
     expect(await createApi(live).observations()).toHaveLength(1)
   })
 })

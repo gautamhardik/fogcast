@@ -1,12 +1,12 @@
 /** Client for the Fogcast HTTP API, with a demo mode that serves local sample data. */
 import { config, type AppConfig } from '../config'
+import { cleanAgentResponse, cleanForecast, cleanObservations } from './validate'
 import { demoAgentReply, demoForecast, demoObservations } from '../demo/fixtures'
 import type {
   AgentResponse,
   ChatTurn,
   Forecast,
   Observation,
-  ObservationsResponse,
   ReplayIndex,
   ReplayNight,
 } from './types'
@@ -14,9 +14,9 @@ import type {
 export const MAX_MESSAGE_CHARS = 1000
 export const MAX_HISTORY_TURNS = 10
 export const MAX_TURN_CHARS = 2000
-export const DAILY_QUESTION_LIMIT = 20
+export const DAILY_QUESTION_LIMIT = config.dailyLimit
 /** Questions a visitor can ask without an account each day (the server enforces it). */
-export const GUEST_QUESTION_LIMIT = 5
+export const GUEST_QUESTION_LIMIT = config.guestLimit
 
 export type ApiErrorKind =
   | 'unauthorized'
@@ -102,12 +102,15 @@ export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
     }
   }
   return {
-    forecast: () => request<Forecast>(`${cfg.apiUrl}/forecast`, {}, 15_000),
+    forecast: async () => {
+      const forecast = cleanForecast(await request<unknown>(`${cfg.apiUrl}/forecast`, {}, 15_000))
+      if (!forecast) throw new ApiError('unknown', 200, MESSAGES.unknown)
+      return forecast
+    },
     observations: async () =>
-      (await request<ObservationsResponse>(`${cfg.apiUrl}/observations`, {}, 15_000))
-        .observations ?? [],
-    askAgent: (message, history, idToken) =>
-      request<AgentResponse>(
+      cleanObservations(await request<unknown>(`${cfg.apiUrl}/observations`, {}, 15_000)),
+    askAgent: async (message, history, idToken) =>
+      cleanAgentResponse(await request<unknown>(
         idToken ? `${cfg.apiUrl}/agent` : `${cfg.apiUrl}/agent/guest`,
         {
           method: 'POST',
@@ -120,7 +123,7 @@ export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
           }),
         },
         35_000,
-      ),
+      )),
   }
 }
 

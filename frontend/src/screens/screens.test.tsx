@@ -107,3 +107,26 @@ describe('replay', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('crash protection', () => {
+  it('shows a message instead of a blank page when a screen throws', async () => {
+    const { ErrorBoundary } = await import('../components/ErrorBoundary')
+    const Broken = (): never => {
+      throw new Error('boom')
+    }
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(
+      <ErrorBoundary>
+        <Broken />
+      </ErrorBoundary>,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not be shown/i)
+  })
+
+  it('opens the assistant even when the saved chat is damaged', async () => {
+    sessionStorage.setItem('fogcast.chat.guest', JSON.stringify([{ id: 1, role: 'assistant', text: 'ok', actions: [{ type: 'message' }, 7] }]))
+    render(<AssistantScreen />)
+    expect(await screen.findByLabelText(/your question/i)).toBeInTheDocument()
+    sessionStorage.clear()
+  })
+})

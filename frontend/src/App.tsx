@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react'
 import { lazy, Suspense, useEffect } from 'react'
 import { Curtain } from './components/effects'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Intro } from './components/Intro'
 import { Shell } from './components/Shell'
 import { useHashRoute, type Route } from './hooks/useHashRoute'
@@ -45,7 +46,9 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Backdrop />
+      <ErrorBoundary silent>
+        <Backdrop />
+      </ErrorBoundary>
       <Intro />
       <Curtain route={route} />
       <ForecastProvider>
@@ -59,9 +62,11 @@ export default function App() {
               animate={{ opacity: 1, transition: { duration: 0.01 } }}
               exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.01, delay: CURTAIN_COVER_S } }}
             >
-              <Suspense fallback={<div className="skeleton h-72" aria-busy="true" />}>
-                <Screen route={route} />
-              </Suspense>
+              <ErrorBoundary>
+                <Suspense fallback={<div className="skeleton h-72" aria-busy="true" />}>
+                  <Screen route={route} />
+                </Suspense>
+              </ErrorBoundary>
             </motion.div>
           </AnimatePresence>
         </Shell>

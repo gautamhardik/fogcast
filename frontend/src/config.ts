@@ -17,6 +17,14 @@ export interface AppConfig {
   googleSignIn: boolean
   /** False when the stack refuses new email + password accounts (Google or guest only). */
   emailSignUp: boolean
+  /** Questions a day for a signed-in user and for a guest, as the deployed stack enforces them. */
+  dailyLimit: number
+  guestLimit: number
+}
+
+const count = (value: string | undefined, fallback: number): number => {
+  const parsed = Number.parseInt(clean(value), 10)
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback
 }
 
 export function readConfig(env: Record<string, string | undefined>): AppConfig {
@@ -33,6 +41,8 @@ export function readConfig(env: Record<string, string | undefined>): AppConfig {
     userPoolClientId,
     authConfigured: demo || (userPoolId !== '' && userPoolClientId !== ''),
     authDomain,
+    dailyLimit: count(env.VITE_DAILY_LIMIT, 20),
+    guestLimit: count(env.VITE_GUEST_LIMIT, 5),
     emailSignUp: clean(env.VITE_EMAIL_SIGN_UP) !== 'false',
     googleSignIn: !demo && authDomain !== '' && clean(env.VITE_GOOGLE_SIGN_IN) === 'true',
   }

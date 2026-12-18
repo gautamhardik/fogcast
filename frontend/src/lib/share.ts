@@ -67,7 +67,8 @@ export function icsEvent(title: string, start: Date, minutes = 30, notes = ''): 
  * Share links arrive from the API, so only the three expected schemes are ever put in an
  * href. Anything else (for example a javascript: URL) is dropped.
  */
-export function safeShareHref(kind: 'whatsapp' | 'sms' | 'email', href: string): string | null {
+export function safeShareHref(kind: 'whatsapp' | 'sms' | 'email', href: unknown): string | null {
+  if (typeof href !== 'string') return null
   if (kind === 'whatsapp') return href.startsWith('https://wa.me/') ? href : null
   if (kind === 'sms') return href.startsWith('sms:') ? href : null
   return href.startsWith('mailto:') ? href : null
@@ -83,4 +84,14 @@ export function downloadTextFile(filename: string, content: string, mime: string
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** Copy text to the clipboard; false when the browser does not allow it. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false
+  }
 }
