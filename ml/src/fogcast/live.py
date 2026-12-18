@@ -114,14 +114,20 @@ def fetch_metars(
 
 
 def fetch_forecast(
-    past_days: int = 2, forecast_days: int = 4, *, timeout: float = 15, retries: int = 3
+    past_days: int = 2,
+    forecast_days: int = 4,
+    *,
+    lat: float = VIDP_LAT,
+    lon: float = VIDP_LON,
+    timeout: float = 15,
+    retries: int = 3,
 ) -> pd.DataFrame:
-    """Hourly forecast for the VIDP grid point (UTC), including recent past hours."""
+    """Hourly forecast for one grid point (UTC), including recent past hours."""
     payload = _get_json(
         FORECAST_URL,
         {
-            "latitude": VIDP_LAT,
-            "longitude": VIDP_LON,
+            "latitude": lat,
+            "longitude": lon,
             "hourly": ",".join(HOURLY_VARS),
             "past_days": past_days,
             "forecast_days": forecast_days,

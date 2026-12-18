@@ -34,11 +34,19 @@ ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 PREVIOUS_RUNS_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
 
 
-def fetch_era5(start: str, end: str, *, timeout: int = 120, retries: int = 3) -> pd.DataFrame:
-    """Fetch hourly ERA5 data (UTC) for the VIDP grid point between two ISO dates, inclusive."""
+def fetch_era5(
+    start: str,
+    end: str,
+    *,
+    lat: float = VIDP_LAT,
+    lon: float = VIDP_LON,
+    timeout: int = 120,
+    retries: int = 3,
+) -> pd.DataFrame:
+    """Fetch hourly ERA5 data (UTC) for one grid point between two ISO dates, inclusive."""
     params: dict[str, str | float] = {
-        "latitude": VIDP_LAT,
-        "longitude": VIDP_LON,
+        "latitude": lat,
+        "longitude": lon,
         "start_date": start,
         "end_date": end,
         "hourly": ",".join(HOURLY_VARS),
@@ -54,7 +62,8 @@ def fetch_era5(start: str, end: str, *, timeout: int = 120, retries: int = 3) ->
             return hourly_json_to_frame(resp.json())
         except (requests.RequestException, ValueError) as err:
             last_err = err
-            time.sleep(2**attempt)
+            # Open-Meteo answers 429 when a minute's allowance is used up; wait it out.
+            time.sleep(20 * (attempt + 1))
     raise RuntimeError(f"ERA5 fetch failed for {start}..{end}") from last_err
 
 
@@ -63,6 +72,8 @@ def fetch_previous_run(
     end: str,
     days_ahead: int,
     *,
+    lat: float = VIDP_LAT,
+    lon: float = VIDP_LON,
     model: str | None = None,
     timeout: int = 120,
     retries: int = 3,
@@ -75,8 +86,8 @@ def fetch_previous_run(
     """
     suffix = f"_previous_day{days_ahead}"
     params: dict[str, str | float] = {
-        "latitude": VIDP_LAT,
-        "longitude": VIDP_LON,
+        "latitude": lat,
+        "longitude": lon,
         "start_date": start,
         "end_date": end,
         "hourly": ",".join(v + suffix for v in HOURLY_VARS),
@@ -95,7 +106,8 @@ def fetch_previous_run(
             return hourly_json_to_frame(payload)
         except (requests.RequestException, ValueError) as err:
             last_err = err
-            time.sleep(2**attempt)
+            # Open-Meteo answers 429 when a minute's allowance is used up; wait it out.
+            time.sleep(20 * (attempt + 1))
     raise RuntimeError(f"Previous-runs fetch failed for {start}..{end}") from last_err
 
 
