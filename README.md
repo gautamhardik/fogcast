@@ -58,10 +58,12 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
 
 Guarding the Bedrock spend, since the guest route is open to anyone:
 
-- Daily quotas, counted atomically in DynamoDB: 5 questions per guest visitor (keyed by a hash of
-  the source IP, never the IP itself), 150 for all guests together, 20 per signed-in user and
+- Daily quotas, counted atomically in DynamoDB: 5 questions per guest visitor (keyed by an HMAC of
+  the network address under a random key replaced every day, never the address itself), 400
+  for all guests together, 20 per signed-in user and
   1,000 for all signed-in users together (accounts are free to create).
-- Route throttles: `/agent/guest` 1 request/s (burst 3), `/agent` 2/s (burst 5), other routes 10/s.
+- Route throttles: `/agent/guest` 1 request per 2 s (burst 2), `/agent` 1/s (burst 3), other
+  routes 10/s. A question that fails on the server side is not counted against any quota.
 - Each question is bounded: 1,000 characters, 10 history turns, capped tool calls and output tokens.
 - A long answer that used no forecast tool is treated as off-topic and replaced with a short
   refusal, so the assistant cannot be turned into a general chatbot.
@@ -107,7 +109,7 @@ The trip check uses the same rules as the trip agent (`frontend/src/lib/trip.ts`
 | Question and answer text | Not stored or logged on the server: Bedrock invocation logging is off and traces do not capture responses | Not kept |
 | Account (email sign-up) | Amazon Cognito: email, a random user id and an SRP verifier, never the password | Until the account is deleted |
 | Account (Google) | Amazon Cognito: email, user id and the link to the Google account; no password | Until the account is deleted |
-| Daily question counters | DynamoDB, keyed by user id, or by a hash of the IP for guests | 2 days |
+| Daily question counters | DynamoDB, keyed by user id, or for guests by a keyed hash of the address whose key is deleted after 2 days | 2 days |
 | Agent logs | CloudWatch: question length, token count, tools used; no message text | 14 days |
 | API access logs | CloudWatch: source IP, route, status, latency | 14 days |
 

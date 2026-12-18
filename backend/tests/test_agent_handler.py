@@ -156,3 +156,26 @@ def test_long_answer_without_tools_is_replaced(agent_api, monkeypatch) -> None:
     body = json.loads(app.handler(_event({"message": "essay please"}), FakeContext())["body"])
     assert body["reply"] == app.trip_agent.OFF_TOPIC_REPLY
     assert body["actions"] == []
+
+
+def test_failed_answers_are_not_charged(agent_api, monkeypatch) -> None:
+    app = agent_api
+
+    class Broken:
+        def __call__(self, prompt, invocation_state, limits):
+            raise RuntimeError("model fell over")
+
+    monkeypatch.setattr(app.trip_agent, "build_agent", lambda history, prompt: Broken())
+    codes = [app.handler(_event({"message": "hi"}), FakeContext())["statusCode"] for _ in range(4)]
+    assert codes == [502] * 4  # the quota is 2, so charging failures would end in 429
+
+
+def test_visitor_ids_are_keyed_and_ipv6_counts_per_network(agent_api) -> None:
+    app = agent_api
+    now = app.datetime.now(app.UTC)
+    one = app._visitor_id(_guest_event({}, "2001:db8:1:2::1"), now)
+    same_network = app._visitor_id(_guest_event({}, "2001:db8:1:2:ffff::9"), now)
+    other = app._visitor_id(_guest_event({}, "2001:db8:1:3::1"), now)
+    assert one == same_network != other
+    plain = app.hashlib.sha256(b"fogcast-guest:2001:db8:1:2::1").hexdigest()[:24]
+    assert one != plain  # cannot be reproduced without the day's key

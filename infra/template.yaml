@@ -54,7 +54,7 @@ Parameters:
     Description: Questions per guest visitor (hashed source IP) per day (IST); 0 turns guests off.
   GuestDailyQuota:
     Type: Number
-    Default: 150
+    Default: 400
     MinValue: 0
     MaxValue: 2000
     Description: Questions all guests together may ask per day (IST).
@@ -272,12 +272,14 @@ Resources:
         ThrottlingRateLimit: 10
       # The agent routes call Bedrock, so they get far tighter limits than the read-only routes.
       RouteSettings:
+        # An answer takes about 5 s and a new account allows 10 concurrent executions in total,
+        # so these rates also keep the agent from starving the forecast job and the read API.
         "POST /agent":
-          ThrottlingBurstLimit: 5
-          ThrottlingRateLimit: 2
-        "POST /agent/guest":
           ThrottlingBurstLimit: 3
           ThrottlingRateLimit: 1
+        "POST /agent/guest":
+          ThrottlingBurstLimit: 2
+          ThrottlingRateLimit: 0.5
       AccessLogSettings:
         DestinationArn: !GetAtt ApiAccessLogGroup.Arn
         Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","route":"$context.routeKey","status":"$context.status","latencyMs":"$context.responseLatency"}'
