@@ -56,6 +56,17 @@ describe('assistant', () => {
     expect(screen.getByText(/based on the forecast issued/i)).toBeInTheDocument()
   }, 15_000)
 
+  it('keeps the conversation across a reload of the screen', async () => {
+    sessionStorage.clear()
+    const first = render(<AssistantScreen />)
+    await userEvent.type(await screen.findByLabelText(/your question/i), 'My flight leaves at 06:05{Enter}')
+    await screen.findByRole('button', { name: /add to calendar/i }, { timeout: 5000 })
+    first.unmount()
+    render(<AssistantScreen />)
+    expect(await screen.findByText('My flight leaves at 06:05')).toBeInTheDocument()
+    sessionStorage.clear()
+  }, 15_000)
+
   it('offers sign-in from the guest chat and lets the visitor go back', async () => {
     render(<AssistantScreen />)
     await userEvent.click(await screen.findByRole('button', { name: /sign in for more questions/i }))

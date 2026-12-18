@@ -95,6 +95,18 @@ The trip check uses the same rules as the trip agent (`frontend/src/lib/trip.ts`
 `frontend/public/data/replay/`, listed in `index.json`; the track record is copied from
 `ml/reports/model_eval.json` at build time.
 
+## Privacy
+
+| What | Where it is kept | For how long |
+| --- | --- | --- |
+| Assistant conversations | Only in the browser tab (`sessionStorage`); the last 10 turns go with each question | Until the tab is closed or you sign out |
+| Question and answer text | Not stored or logged on the server; Bedrock invocation logging is off | Not kept |
+| Account (email sign-up) | Amazon Cognito: email, a random user id and an SRP verifier, never the password | Until the account is deleted |
+| Account (Google) | Amazon Cognito: email, user id and the link to the Google account; no password | Until the account is deleted |
+| Daily question counters | DynamoDB, keyed by user id, or by a hash of the IP for guests | 2 days |
+| Agent logs | CloudWatch: question length, token count, tools used; no message text | 14 days |
+| API access logs | CloudWatch: source IP, route, status, latency | 14 days |
+
 ## Data sources
 
 - METAR/SPECI reports for VIDP: [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/request/download.phtml?network=IN__ASOS)

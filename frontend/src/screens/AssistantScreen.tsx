@@ -140,17 +140,44 @@ interface ChatProps {
   onSignInRequested: () => void
 }
 
+/**
+ * The conversation is kept in this tab's sessionStorage so a reload does not lose it. It never
+ * leaves the browser, is separate per account, and is gone when the tab closes.
+ */
+const chatKey = (user: AuthUser | null) => `fogcast.chat.${user?.email ?? 'guest'}`
+
+function loadChat(key: string): Message[] {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? '[]') as unknown
+    return Array.isArray(saved)
+      ? saved.filter((m): m is Message => typeof m?.text === 'string' && (m.role === 'user' || m.role === 'assistant')).slice(-40)
+      : []
+  } catch {
+    return []
+  }
+}
+
 function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
   const guest = user === null
   const limit = guest ? GUEST_QUESTION_LIMIT : DAILY_QUESTION_LIMIT
-  const [messages, setMessages] = useState<Message[]>([])
+  const storageKey = chatKey(user)
+  const [messages, setMessages] = useState<Message[]>(() => loadChat(storageKey))
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [limitReached, setLimitReached] = useState(false)
-  const nextId = useRef(1)
+  const nextId = useRef(Math.max(0, ...messages.map((m) => m.id)) + 1)
   const end = useRef<HTMLDivElement>(null)
   const inputId = useId()
+
+  useEffect(() => {
+    try {
+      if (messages.length > 0) sessionStorage.setItem(storageKey, JSON.stringify(messages.slice(-40)))
+      else sessionStorage.removeItem(storageKey)
+    } catch {
+      // Storage full or blocked: the chat still works, it just will not survive a reload.
+    }
+  }, [messages, storageKey])
 
   useEffect(() => {
     end.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
@@ -230,7 +257,10 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
             <button
               type="button"
               className={linkButtonClass}
-              onClick={() => void auth.signOut().then(() => onSignedOut())}
+              onClick={() => {
+                sessionStorage.removeItem(storageKey)
+                void auth.signOut().then(() => onSignedOut())
+              }}
               aria-label={`Sign out ${user.email}`}
             >
               <SignOutIcon width={16} height={16} /> Sign out
