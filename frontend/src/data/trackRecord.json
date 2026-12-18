@@ -1,5 +1,5 @@
 {
-  "modelVersion": "v20261217-1948",
+  "modelVersion": "v20261217-2313",
   "testSeasons": [
     "2024-25",
     "2025-26"
@@ -10,114 +10,114 @@
       "hours": 11420,
       "baseRate": 0.0823,
       "prAuc": {
-        "model": 0.7217,
+        "model": 0.7718,
         "climatology": 0.3147,
         "persistence": 0.3589
       },
-      "brierSkill": 0.4887
+      "brierSkill": 0.543
     },
     {
       "bucket": "7-12h",
       "hours": 11396,
       "baseRate": 0.0825,
       "prAuc": {
-        "model": 0.55,
+        "model": 0.6139,
         "climatology": 0.3149,
         "persistence": 0.0941
       },
-      "brierSkill": 0.3474
+      "brierSkill": 0.3962
     },
     {
       "bucket": "13-24h",
       "hours": 22720,
       "baseRate": 0.0827,
       "prAuc": {
-        "model": 0.5024,
+        "model": 0.5699,
         "climatology": 0.315,
         "persistence": 0.1396
       },
-      "brierSkill": 0.3156
+      "brierSkill": 0.3583
     },
     {
       "bucket": "25-48h",
       "hours": 45152,
       "baseRate": 0.0833,
       "prAuc": {
-        "model": 0.4414,
+        "model": 0.4462,
         "climatology": 0.3156,
         "persistence": 0.1135
       },
-      "brierSkill": 0.2532
+      "brierSkill": 0.2652
     },
     {
       "bucket": "1-48h",
       "hours": 90688,
       "baseRate": 0.0829,
       "prAuc": {
-        "model": 0.5107,
+        "model": 0.5483,
         "climatology": 0.3152,
         "persistence": 0.1343
       },
-      "brierSkill": 0.31
+      "brierSkill": 0.3396
     }
   ],
   "alert": {
     "threshold": 0.3,
     "lead": "13-24h",
-    "pod": 0.6059,
-    "far": 0.4982,
-    "csi": 0.3783
+    "pod": 0.6665,
+    "far": 0.4907,
+    "csi": 0.4059
   },
   "reliability": [
     {
-      "predicted": 0.0148,
-      "observed": 0.0156,
-      "hours": 70358
+      "predicted": 0.0127,
+      "observed": 0.0136,
+      "hours": 71374
     },
     {
-      "predicted": 0.1419,
-      "observed": 0.1424,
-      "hours": 7253
+      "predicted": 0.146,
+      "observed": 0.1393,
+      "hours": 5478
     },
     {
-      "predicted": 0.2557,
-      "observed": 0.2498,
-      "hours": 4839
+      "predicted": 0.2486,
+      "observed": 0.2467,
+      "hours": 4431
     },
     {
-      "predicted": 0.3495,
-      "observed": 0.3468,
-      "hours": 2186
+      "predicted": 0.3558,
+      "observed": 0.3523,
+      "hours": 2844
     },
     {
-      "predicted": 0.4586,
-      "observed": 0.4694,
-      "hours": 2028
+      "predicted": 0.4701,
+      "observed": 0.4783,
+      "hours": 3138
     },
     {
-      "predicted": 0.5549,
-      "observed": 0.5502,
-      "hours": 2063
+      "predicted": 0.5688,
+      "observed": 0.5524,
+      "hours": 1852
     },
     {
-      "predicted": 0.6507,
-      "observed": 0.6432,
-      "hours": 1152
+      "predicted": 0.6378,
+      "observed": 0.6122,
+      "hours": 526
     },
     {
-      "predicted": 0.7368,
-      "observed": 0.7258,
-      "hours": 722
+      "predicted": 0.7542,
+      "observed": 0.7494,
+      "hours": 427
     },
     {
-      "predicted": 0.8108,
-      "observed": 0.75,
-      "hours": 16
+      "predicted": 0.8087,
+      "observed": 0.8225,
+      "hours": 293
     },
     {
-      "predicted": 0.9344,
-      "observed": 0.8169,
-      "hours": 71
+      "predicted": 0.9229,
+      "observed": 0.8769,
+      "hours": 325
     }
   ],
   "gatePassed": true
