@@ -179,3 +179,42 @@ def test_visitor_ids_are_keyed_and_ipv6_counts_per_network(agent_api) -> None:
     assert one == same_network != other
     plain = app.hashlib.sha256(b"fogcast-guest:2001:db8:1:2::1").hexdigest()[:24]
     assert one != plain  # cannot be reproduced without the day's key
+
+
+def test_answers_for_the_airport_named_in_the_request(agent_api, monkeypatch) -> None:
+    table = boto3.resource("dynamodb").Table("fogcast-test")
+    table.put_item(
+        Item={
+            "pk": "VIAR",
+            "sk": "LATEST",
+            "issue_time": "2026-12-17T20:00:00+00:00",
+            "model_version": "rtest",
+            "hours": [{"target_time": "2026-12-17T21:00:00+00:00", "p_low_vis": Decimal("0.6")}],
+        }
+    )
+    amritsar = {"code": "VIAR", "iata": "ATQ", "city": "Amritsar", "name": "Sri Guru Ram Dass Jee"}
+    table.put_item(Item={"pk": "AIRPORTS", "sk": "LATEST", "airports": [amritsar]})
+    prompts: list[str] = []
+
+    def build(history, prompt):
+        prompts.append(prompt)
+        return FakeAgent()
+
+    monkeypatch.setattr(agent_api.trip_agent, "build_agent", build)
+    response = agent_api.handler(_event({"message": "Fog?", "station": "VIAR"}), FakeContext())
+    assert response["statusCode"] == 200
+    assert json.loads(response["body"])["forecast"]["station"] == "VIAR"
+    assert "Amritsar" in prompts[0] and "ATQ" in prompts[0] and "Delhi" not in prompts[0]
+
+    agent_api.handler(_event({"message": "Fog?"}), FakeContext())
+    assert "Delhi" in prompts[1] and "(DEL)" in prompts[1]
+
+
+def test_an_airport_without_a_forecast_is_refused_and_not_charged(agent_api) -> None:
+    unknown = agent_api.handler(_event({"message": "Fog?", "station": "VEPT"}), FakeContext())
+    assert unknown["statusCode"] == 404
+    malformed = agent_api.handler(_event({"message": "Fog?", "station": "patna"}), FakeContext())
+    assert malformed["statusCode"] == 400
+    # The daily quota is 2 in this fixture; both refusals above cost nothing.
+    for _ in range(2):
+        assert agent_api.handler(_event({"message": "Fog?"}), FakeContext())["statusCode"] == 200
