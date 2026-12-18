@@ -259,3 +259,32 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
     </div>
   )
 }
+
+/**
+ * A small gauge: a ring that fills to a probability. It turns a number into something that is
+ * read at a glance, and it sweeps to its new value whenever the number changes.
+ */
+export function RiskRing({ value, color, size = 56 }: { value: number; color: string; size?: number }) {
+  const stroke = 4
+  const radius = (size - stroke) / 2
+  const length = 2 * Math.PI * radius
+  const share = Math.min(1, Math.max(0, value))
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0 -rotate-90" aria-hidden="true">
+      <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="rgb(245 242 235 / 0.14)" strokeWidth={stroke} />
+      <motion.circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        stroke={color}
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeDasharray={length}
+        initial={{ strokeDashoffset: length }}
+        animate={{ strokeDashoffset: length * (1 - share), stroke: color }}
+        transition={{ type: 'spring', stiffness: 60, damping: 16 }}
+      />
+    </svg>
+  )
+}

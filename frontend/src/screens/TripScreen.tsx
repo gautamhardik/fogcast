@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
-import { ArrowIcon, CalendarIcon, ChatIcon, CheckIcon, CopyIcon, ShareIcon } from '../components/icons'
+import { ArrowIcon, CalendarIcon, ChatIcon, CheckIcon, CopyIcon, PlaneIcon, ShareIcon } from '../components/icons'
 import { cx } from '../components/cx'
 import { Roll, Words } from '../components/kinetic'
-import { Card, ErrorNote, linkButtonClass, RiskPill, Segmented } from '../components/ui'
+import { Card, ErrorNote, linkButtonClass, RiskPill, RiskRing, Segmented } from '../components/ui'
 import { useNow } from '../hooks/useNow'
 import { useForecast } from '../lib/forecastStore'
 import { BAND_ADVICE, BAND_COLOR, fmtPercent } from '../lib/risk'
@@ -42,6 +42,18 @@ function Breakdown({ parts }: { parts: { label: string; minutes: number; color: 
   const total = parts.reduce((sum, p) => sum + p.minutes, 0)
   return (
     <div>
+      {/* The journey in miniature: a plane taxis along the bar each time the plan changes. */}
+      <div className="relative mb-2 h-6" aria-hidden="true">
+        <motion.span
+          key={parts.map((p) => p.minutes).join('-')}
+          className="absolute top-0 -ml-3 text-mist-50"
+          initial={{ left: '0%', opacity: 0 }}
+          animate={{ left: '100%', opacity: [0, 1, 1, 1] }}
+          transition={{ duration: 2.2, delay: 0.3, ease: [0.45, 0, 0.2, 1] }}
+        >
+          <PlaneIcon width={22} height={22} className="rotate-45" />
+        </motion.span>
+      </div>
       <div className="flex h-3 overflow-hidden rounded-xl bg-white/10" aria-hidden="true">
         {parts.map((part, i) => (
           <motion.div
@@ -148,28 +160,28 @@ export function TripScreen() {
               document.getElementById('trip-answer')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
             }}
           >
-            <motion.div
-              key={`${flightValue}|${direction}|${scope}|${travel}`}
-              className="flex items-end gap-8"
-              initial={{ opacity: 0.25, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            >
+            <div className="flex items-center gap-5">
+              <RiskRing value={covered.peakProbability} color={BAND_COLOR[covered.band]} size={64} />
               <div>
                 <p className="eyebrow">Fog risk</p>
-                <p className="figure mt-1.5 text-6xl !font-light" style={{ color: BAND_COLOR[covered.band] }}>
-                  {Math.round(covered.peakProbability * 100)}
-                  <span className="text-[0.45em] font-normal tracking-normal">%</span>
+                <p
+                  className="figure mt-1.5 flex items-start text-6xl !font-light transition-colors duration-700"
+                  style={{ color: BAND_COLOR[covered.band] }}
+                >
+                  <Roll value={String(Math.round(covered.peakProbability * 100))} />
+                  <span className="mt-[0.1em] text-[0.45em] font-normal tracking-normal">%</span>
                 </p>
               </div>
               {plan && (
-                <div>
+                <div className="ml-4">
                   <p className="eyebrow">Leave by</p>
-                  <p className="figure mt-1.5 text-6xl !font-light text-mist-50">{fmtIstClock(plan.leaveAt)}</p>
+                  <p className="figure mt-1.5 flex text-6xl !font-light text-mist-50">
+                    <Roll value={fmtIstClock(plan.leaveAt)} />
+                  </p>
                 </div>
               )}
-              <ArrowIcon width={18} height={18} className="mb-2 ml-auto rotate-90 text-mist-300 lg:hidden" />
-            </motion.div>
+              <ArrowIcon width={18} height={18} className="ml-auto rotate-90 text-mist-300 lg:hidden" />
+            </div>
           </a>
         )}
         <form className="mt-7 grid gap-6" onSubmit={(event) => event.preventDefault()}>

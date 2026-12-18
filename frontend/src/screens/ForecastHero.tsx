@@ -8,7 +8,7 @@ import { useRef } from 'react'
 import { cx } from '../components/cx'
 import { AlertIcon, ArrowIcon, ClockIcon } from '../components/icons'
 import { HourTicker, Letters, Roll } from '../components/kinetic'
-import { Badge, RiskPill } from '../components/ui'
+import { Badge, RiskPill, RiskRing } from '../components/ui'
 import { STALE_AFTER_MIN } from '../lib/forecastStore'
 import { BAND_ADVICE, BAND_COLOR, BAND_LABEL, type RiskBand } from '../lib/risk'
 import { fmtAge, fmtIst, fmtIstClock, relativeIstDay } from '../lib/time'
@@ -67,7 +67,7 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
           className={cx(pin && 'absolute inset-x-0 top-[12%]')}
           style={pin ? { opacity: titleOpacity, filter: titleFilter } : undefined}
         >
-          <h1 id="forecast-heading" aria-label={headline} className="[filter:drop-shadow(0_4px_30px_rgb(6_8_10/0.55))]">
+          <h1 id="forecast-heading" aria-label={headline} className="[filter:drop-shadow(0_2px_18px_rgb(5_7_20/0.7))]">
             <motion.span className="block" style={pin ? { x: lineAX } : undefined}>
               <Letters text="Dense fog" delay={0.2} className="display text-[min(17vw,11rem,23svh)] leading-[0.92]" />
             </motion.span>
@@ -87,6 +87,7 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
           >
             {/* The answer at a glance, before any scrolling: how likely, and when. */}
             <div className="flex items-center gap-5">
+              <RiskRing value={peak.probability} color={color} size={68} />
               <p className="figure text-6xl !font-light sm:text-7xl" style={{ color }}>
                 {Math.round(peak.probability * 100)}
                 <span className="ml-0.5 text-[0.42em] font-normal tracking-normal">%</span>

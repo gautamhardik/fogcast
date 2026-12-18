@@ -199,7 +199,7 @@ export function Intro() {
               >
                 <span className="eyebrow">Visibility</span>
                 <span
-                  className="display mono w-[4.6ch] text-right text-3xl transition-colors duration-700"
+                  className="figure w-[4.6ch] text-right text-4xl !font-light transition-colors duration-700"
                   style={{ color: visibility <= 600 ? 'var(--color-risk-high)' : 'var(--color-mist-50)' }}
                 >
                   {visibility.toLocaleString('en-IN')}
