@@ -1,0 +1,1471 @@
+{
+  "version": "r20261218-2328",
+  "params": {
+    "objective": "binary",
+    "metric": "binary_logloss",
+    "learning_rate": 0.04127181177578376,
+    "num_leaves": 326,
+    "min_data_in_leaf": 3217,
+    "feature_fraction": 0.7278014590671701,
+    "bagging_fraction": 0.3283156994043921,
+    "bagging_freq": 1,
+    "lambda_l2": 0.004578361706976281,
+    "verbosity": -1,
+    "seed": 42,
+    "deterministic": true,
+    "force_row_wise": true,
+    "min_gain_to_split": 0.2582699183749656
+  },
+  "best_iteration": 353,
+  "test_seasons": [
+    "2024-25",
+    "2025-26"
+  ],
+  "inputs": "archived forecasts, per-airport cross-fitted calibration",
+  "by_station": {
+    "VIDP": {
+      "city": "Delhi",
+      "neighbours": [
+        "VIJP",
+        "VIAR",
+        "VILK"
+      ],
+      "test_rows": 90688,
+      "test_fog_rate": 0.0829,
+      "scores": {
+        "calibrated": {
+          "1-6h": {
+            "n": 11420.0,
+            "base_rate": 0.0823,
+            "pr_auc": 0.7937,
+            "brier": 0.0326,
+            "brier_skill": 0.5679
+          },
+          "7-12h": {
+            "n": 11396.0,
+            "base_rate": 0.0825,
+            "pr_auc": 0.6165,
+            "brier": 0.0457,
+            "brier_skill": 0.3958
+          },
+          "13-24h": {
+            "n": 22720.0,
+            "base_rate": 0.0827,
+            "pr_auc": 0.5728,
+            "brier": 0.0489,
+            "brier_skill": 0.3557
+          },
+          "25-48h": {
+            "n": 45152.0,
+            "base_rate": 0.0833,
+            "pr_auc": 0.4637,
+            "brier": 0.0553,
+            "brier_skill": 0.276
+          },
+          "1-48h": {
+            "n": 90688.0,
+            "base_rate": 0.0829,
+            "pr_auc": 0.5652,
+            "brier": 0.0496,
+            "brier_skill": 0.3474
+          }
+        },
+        "model": {
+          "1-6h": {
+            "n": 11420.0,
+            "base_rate": 0.0823,
+            "pr_auc": 0.8079,
+            "brier": 0.0321,
+            "brier_skill": 0.5752
+          },
+          "7-12h": {
+            "n": 11396.0,
+            "base_rate": 0.0825,
+            "pr_auc": 0.6308,
+            "brier": 0.0455,
+            "brier_skill": 0.3983
+          },
+          "13-24h": {
+            "n": 22720.0,
+            "base_rate": 0.0827,
+            "pr_auc": 0.5878,
+            "brier": 0.0501,
+            "brier_skill": 0.3394
+          },
+          "25-48h": {
+            "n": 45152.0,
+            "base_rate": 0.0833,
+            "pr_auc": 0.4754,
+            "brier": 0.0561,
+            "brier_skill": 0.2651
+          },
+          "1-48h": {
+            "n": 90688.0,
+            "base_rate": 0.0829,
+            "pr_auc": 0.5795,
+            "brier": 0.0503,
+            "brier_skill": 0.3391
+          }
+        },
+        "climatology": {
+          "1-6h": {
+            "n": 11420.0,
+            "base_rate": 0.0823,
+            "pr_auc": 0.3147,
+            "brier": 0.0664,
+            "brier_skill": 0.1209
+          },
+          "7-12h": {
+            "n": 11396.0,
+            "base_rate": 0.0825,
+            "pr_auc": 0.3149,
+            "brier": 0.0665,
+            "brier_skill": 0.1214
+          },
+          "13-24h": {
+            "n": 22720.0,
+            "base_rate": 0.0827,
+            "pr_auc": 0.315,
+            "brier": 0.0667,
+            "brier_skill": 0.1214
+          },
+          "25-48h": {
+            "n": 45152.0,
+            "base_rate": 0.0833,
+            "pr_auc": 0.3156,
+            "brier": 0.067,
+            "brier_skill": 0.1229
+          },
+          "1-48h": {
+            "n": 90688.0,
+            "base_rate": 0.0829,
+            "pr_auc": 0.3152,
+            "brier": 0.0668,
+            "brier_skill": 0.1221
+          }
+        },
+        "persistence": {
+          "1-6h": {
+            "n": 11420.0,
+            "base_rate": 0.0823,
+            "pr_auc": 0.3589,
+            "brier": 0.0704,
+            "brier_skill": 0.068
+          },
+          "7-12h": {
+            "n": 11396.0,
+            "base_rate": 0.0825,
+            "pr_auc": 0.0941,
+            "brier": 0.1376,
+            "brier_skill": -0.818
+          },
+          "13-24h": {
+            "n": 22720.0,
+            "base_rate": 0.0827,
+            "pr_auc": 0.1396,
+            "brier": 0.1176,
+            "brier_skill": -0.5489
+          },
+          "25-48h": {
+            "n": 45152.0,
+            "base_rate": 0.0833,
+            "pr_auc": 0.1135,
+            "brier": 0.1285,
+            "brier_skill": -0.6833
+          },
+          "1-48h": {
+            "n": 90688.0,
+            "base_rate": 0.0829,
+            "pr_auc": 0.1343,
+            "brier": 0.1196,
+            "brier_skill": -0.5726
+          }
+        }
+      },
+      "gate": {
+        "buckets": {
+          "7-12h": true,
+          "13-24h": true
+        },
+        "passed": true
+      },
+      "alert_13_24h_at_0.30": {
+        "threshold": 0.3,
+        "pod": 0.6856,
+        "far": 0.5076,
+        "csi": 0.4017
+      }
+    },
+    "VIAR": {
+      "city": "Amritsar",
+      "neighbours": [
+        "VIDP",
+        "VIJP",
+        "VILK"
+      ],
+      "test_rows": 88335,
+      "test_fog_rate": 0.2253,
+      "scores": {
+        "calibrated": {
+          "1-6h": {
+            "n": 11125.0,
+            "base_rate": 0.2242,
+            "pr_auc": 0.8871,
+            "brier": 0.062,
+            "brier_skill": 0.6437
+          },
+          "7-12h": {
+            "n": 11102.0,
+            "base_rate": 0.2246,
+            "pr_auc": 0.8212,
+            "brier": 0.0791,
+            "brier_skill": 0.5459
+          },
+          "13-24h": {
+            "n": 22132.0,
+            "base_rate": 0.2254,
+            "pr_auc": 0.7669,
+            "brier": 0.0908,
+            "brier_skill": 0.48
+          },
+          "25-48h": {
+            "n": 43976.0,
+            "base_rate": 0.2256,
+            "pr_auc": 0.7283,
+            "brier": 0.0971,
+            "brier_skill": 0.444
+          },
+          "1-48h": {
+            "n": 88335.0,
+            "base_rate": 0.2253,
+            "pr_auc": 0.777,
+            "brier": 0.0889,
+            "brier_skill": 0.4909
+          }
+        },
+        "model": {
+          "1-6h": {
+            "n": 11125.0,
+            "base_rate": 0.2242,
+            "pr_auc": 0.8949,
+            "brier": 0.0629,
+            "brier_skill": 0.6381
+          },
+          "7-12h": {
+            "n": 11102.0,
+            "base_rate": 0.2246,
+            "pr_auc": 0.8318,
+            "brier": 0.0816,
+            "brier_skill": 0.5313
+          },
+          "13-24h": {
+            "n": 22132.0,
+            "base_rate": 0.2254,
+            "pr_auc": 0.7797,
+            "brier": 0.0927,
+            "brier_skill": 0.4688
+          },
+          "25-48h": {
+            "n": 43976.0,
+            "base_rate": 0.2256,
+            "pr_auc": 0.7355,
+            "brier": 0.102,
+            "brier_skill": 0.4163
+          },
+          "1-48h": {
+            "n": 88335.0,
+            "base_rate": 0.2253,
+            "pr_auc": 0.7867,
+            "brier": 0.0922,
+            "brier_skill": 0.4717
+          }
+        },
+        "climatology": {
+          "1-6h": {
+            "n": 11125.0,
+            "base_rate": 0.2242,
+            "pr_auc": 0.4855,
+            "brier": 0.1532,
+            "brier_skill": 0.1189
+          },
+          "7-12h": {
+            "n": 11102.0,
+            "base_rate": 0.2246,
+            "pr_auc": 0.4859,
+            "brier": 0.1535,
+            "brier_skill": 0.1186
+          },
+          "13-24h": {
+            "n": 22132.0,
+            "base_rate": 0.2254,
+            "pr_auc": 0.486,
+            "brier": 0.154,
+            "brier_skill": 0.1179
+          },
+          "25-48h": {
+            "n": 43976.0,
+            "base_rate": 0.2256,
+            "pr_auc": 0.4862,
+            "brier": 0.1541,
+            "brier_skill": 0.1179
+          },
+          "1-48h": {
+            "n": 88335.0,
+            "base_rate": 0.2253,
+            "pr_auc": 0.486,
+            "brier": 0.1539,
+            "brier_skill": 0.1181
+          }
+        },
+        "persistence": {
+          "1-6h": {
+            "n": 11125.0,
+            "base_rate": 0.2242,
+            "pr_auc": 0.5552,
+            "brier": 0.1356,
+            "brier_skill": 0.2206
+          },
+          "7-12h": {
+            "n": 11102.0,
+            "base_rate": 0.2246,
+            "pr_auc": 0.3318,
+            "brier": 0.2436,
+            "brier_skill": -0.3983
+          },
+          "13-24h": {
+            "n": 22132.0,
+            "base_rate": 0.2254,
+            "pr_auc": 0.404,
+            "brier": 0.2027,
+            "brier_skill": -0.1613
+          },
+          "25-48h": {
+            "n": 43976.0,
+            "base_rate": 0.2256,
+            "pr_auc": 0.3452,
+            "brier": 0.236,
+            "brier_skill": -0.3506
+          },
+          "1-48h": {
+            "n": 88335.0,
+            "base_rate": 0.2253,
+            "pr_auc": 0.379,
+            "brier": 0.216,
+            "brier_skill": -0.2374
+          }
+        }
+      },
+      "gate": {
+        "buckets": {
+          "7-12h": true,
+          "13-24h": true
+        },
+        "passed": true
+      },
+      "alert_13_24h_at_0.30": {
+        "threshold": 0.3,
+        "pod": 0.8252,
+        "far": 0.3698,
+        "csi": 0.556
+      }
+    },
+    "VILK": {
+      "city": "Lucknow",
+      "neighbours": [
+        "VEBN",
+        "VIDP",
+        "VEPT"
+      ],
+      "test_rows": 66344,
+      "test_fog_rate": 0.0789,
+      "scores": {
+        "calibrated": {
+          "1-6h": {
+            "n": 8376.0,
+            "base_rate": 0.0781,
+            "pr_auc": 0.7483,
+            "brier": 0.0327,
+            "brier_skill": 0.5459
+          },
+          "7-12h": {
+            "n": 8352.0,
+            "base_rate": 0.0783,
+            "pr_auc": 0.5303,
+            "brier": 0.0472,
+            "brier_skill": 0.3465
+          },
+          "13-24h": {
+            "n": 16632.0,
+            "base_rate": 0.0786,
+            "pr_auc": 0.4902,
+            "brier": 0.0508,
+            "brier_skill": 0.2996
+          },
+          "25-48h": {
+            "n": 32984.0,
+            "base_rate": 0.0793,
+            "pr_auc": 0.464,
+            "brier": 0.0519,
+            "brier_skill": 0.2891
+          },
+          "1-48h": {
+            "n": 66344.0,
+            "base_rate": 0.0789,
+            "pr_auc": 0.5265,
+            "brier": 0.0486,
+            "brier_skill": 0.331
+          }
+        },
+        "model": {
+          "1-6h": {
+            "n": 8376.0,
+            "base_rate": 0.0781,
+            "pr_auc": 0.7963,
+            "brier": 0.032,
+            "brier_skill": 0.556
+          },
+          "7-12h": {
+            "n": 8352.0,
+            "base_rate": 0.0783,
+            "pr_auc": 0.5894,
+            "brier": 0.0445,
+            "brier_skill": 0.3835
+          },
+          "13-24h": {
+            "n": 16632.0,
+            "base_rate": 0.0786,
+            "pr_auc": 0.5613,
+            "brier": 0.0476,
+            "brier_skill": 0.3425
+          },
+          "25-48h": {
+            "n": 32984.0,
+            "base_rate": 0.0793,
+            "pr_auc": 0.5231,
+            "brier": 0.0497,
+            "brier_skill": 0.3192
+          },
+          "1-48h": {
+            "n": 66344.0,
+            "base_rate": 0.0789,
+            "pr_auc": 0.5891,
+            "brier": 0.0463,
+            "brier_skill": 0.3627
+          }
+        },
+        "climatology": {
+          "1-6h": {
+            "n": 8376.0,
+            "base_rate": 0.0781,
+            "pr_auc": 0.3584,
+            "brier": 0.0574,
+            "brier_skill": 0.2025
+          },
+          "7-12h": {
+            "n": 8352.0,
+            "base_rate": 0.0783,
+            "pr_auc": 0.3584,
+            "brier": 0.0576,
+            "brier_skill": 0.2024
+          },
+          "13-24h": {
+            "n": 16632.0,
+            "base_rate": 0.0786,
+            "pr_auc": 0.3584,
+            "brier": 0.0578,
+            "brier_skill": 0.2022
+          },
+          "25-48h": {
+            "n": 32984.0,
+            "base_rate": 0.0793,
+            "pr_auc": 0.3585,
+            "brier": 0.0583,
+            "brier_skill": 0.2019
+          },
+          "1-48h": {
+            "n": 66344.0,
+            "base_rate": 0.0789,
+            "pr_auc": 0.3585,
+            "brier": 0.058,
+            "brier_skill": 0.2021
+          }
+        },
+        "persistence": {
+          "1-6h": {
+            "n": 8376.0,
+            "base_rate": 0.0781,
+            "pr_auc": 0.3239,
+            "brier": 0.0701,
+            "brier_skill": 0.0264
+          },
+          "7-12h": {
+            "n": 8352.0,
+            "base_rate": 0.0783,
+            "pr_auc": 0.0811,
+            "brier": 0.1299,
+            "brier_skill": -0.8
+          },
+          "13-24h": {
+            "n": 16632.0,
+            "base_rate": 0.0786,
+            "pr_auc": 0.1145,
+            "brier": 0.1083,
+            "brier_skill": -0.4944
+          },
+          "25-48h": {
+            "n": 32984.0,
+            "base_rate": 0.0793,
+            "pr_auc": 0.0921,
+            "brier": 0.1218,
+            "brier_skill": -0.6674
+          },
+          "1-48h": {
+            "n": 66344.0,
+            "base_rate": 0.0789,
+            "pr_auc": 0.1099,
+            "brier": 0.1129,
+            "brier_skill": -0.5539
+          }
+        }
+      },
+      "gate": {
+        "buckets": {
+          "7-12h": true,
+          "13-24h": true
+        },
+        "passed": true
+      },
+      "alert_13_24h_at_0.30": {
+        "threshold": 0.3,
+        "pod": 0.7561,
+        "far": 0.5166,
+        "csi": 0.4182
+      }
+    },
+    "VIJP": {
+      "city": "Jaipur",
+      "neighbours": [
+        "VIDP",
+        "VILK",
+        "VIAR"
+      ],
+      "test_rows": 90172,
+      "test_fog_rate": 0.0234,
+      "scores": {
+        "calibrated": {
+          "1-6h": {
+            "n": 11354.0,
+            "base_rate": 0.0233,
+            "pr_auc": 0.6892,
+            "brier": 0.0116,
+            "brier_skill": 0.4891
+          },
+          "7-12h": {
+            "n": 11330.0,
+            "base_rate": 0.0233,
+            "pr_auc": 0.5263,
+            "brier": 0.0148,
+            "brier_skill": 0.349
+          },
+          "13-24h": {
+            "n": 22592.0,
+            "base_rate": 0.0234,
+            "pr_auc": 0.4341,
+            "brier": 0.0164,
+            "brier_skill": 0.2837
+          },
+          "25-48h": {
+            "n": 44896.0,
+            "base_rate": 0.0235,
+            "pr_auc": 0.329,
+            "brier": 0.0182,
+            "brier_skill": 0.2067
+          },
+          "1-48h": {
+            "n": 90172.0,
+            "base_rate": 0.0234,
+            "pr_auc": 0.4411,
+            "brier": 0.0165,
+            "brier_skill": 0.279
+          }
+        },
+        "model": {
+          "1-6h": {
+            "n": 11354.0,
+            "base_rate": 0.0233,
+            "pr_auc": 0.709,
+            "brier": 0.0123,
+            "brier_skill": 0.4574
+          },
+          "7-12h": {
+            "n": 11330.0,
+            "base_rate": 0.0233,
+            "pr_auc": 0.5581,
+            "brier": 0.0157,
+            "brier_skill": 0.3081
+          },
+          "13-24h": {
+            "n": 22592.0,
+            "base_rate": 0.0234,
+            "pr_auc": 0.4986,
+            "brier": 0.0167,
+            "brier_skill": 0.2688
+          },
+          "25-48h": {
+            "n": 44896.0,
+            "base_rate": 0.0235,
+            "pr_auc": 0.3628,
+            "brier": 0.0187,
+            "brier_skill": 0.1863
+          },
+          "1-48h": {
+            "n": 90172.0,
+            "base_rate": 0.0234,
+            "pr_auc": 0.478,
+            "brier": 0.017,
+            "brier_skill": 0.256
+          }
+        },
+        "climatology": {
+          "1-6h": {
+            "n": 11354.0,
+            "base_rate": 0.0233,
+            "pr_auc": 0.1463,
+            "brier": 0.0221,
+            "brier_skill": 0.029
+          },
+          "7-12h": {
+            "n": 11330.0,
+            "base_rate": 0.0233,
+            "pr_auc": 0.1463,
+            "brier": 0.0221,
+            "brier_skill": 0.0289
+          },
+          "13-24h": {
+            "n": 22592.0,
+            "base_rate": 0.0234,
+            "pr_auc": 0.1463,
+            "brier": 0.0222,
+            "brier_skill": 0.0289
+          },
+          "25-48h": {
+            "n": 44896.0,
+            "base_rate": 0.0235,
+            "pr_auc": 0.1464,
+            "brier": 0.0223,
+            "brier_skill": 0.0287
+          },
+          "1-48h": {
+            "n": 90172.0,
+            "base_rate": 0.0234,
+            "pr_auc": 0.1463,
+            "brier": 0.0222,
+            "brier_skill": 0.0288
+          }
+        },
+        "persistence": {
+          "1-6h": {
+            "n": 11354.0,
+            "base_rate": 0.0233,
+            "pr_auc": 0.2998,
+            "brier": 0.0221,
+            "brier_skill": 0.0266
+          },
+          "7-12h": {
+            "n": 11330.0,
+            "base_rate": 0.0233,
+            "pr_auc": 0.0542,
+            "brier": 0.0388,
+            "brier_skill": -0.7064
+          },
+          "13-24h": {
+            "n": 22592.0,
+            "base_rate": 0.0234,
+            "pr_auc": 0.0712,
+            "brier": 0.0371,
+            "brier_skill": -0.627
+          },
+          "25-48h": {
+            "n": 44896.0,
+            "base_rate": 0.0235,
+            "pr_auc": 0.0433,
+            "brier": 0.0411,
+            "brier_skill": -0.7912
+          },
+          "1-48h": {
+            "n": 90172.0,
+            "base_rate": 0.0234,
+            "pr_auc": 0.0686,
+            "brier": 0.0375,
+            "brier_skill": -0.6373
+          }
+        }
+      },
+      "gate": {
+        "buckets": {
+          "7-12h": true,
+          "13-24h": true
+        },
+        "passed": true
+      },
+      "alert_13_24h_at_0.30": {
+        "threshold": 0.3,
+        "pod": 0.5265,
+        "far": 0.5296,
+        "csi": 0.3306
+      }
+    },
+    "VEBN": {
+      "city": "Varanasi",
+      "neighbours": [
+        "VEPT",
+        "VILK",
+        "VECC"
+      ],
+      "test_rows": 66110,
+      "test_fog_rate": 0.1096,
+      "scores": {
+        "calibrated": {
+          "1-6h": {
+            "n": 8313.0,
+            "base_rate": 0.109,
+            "pr_auc": 0.7297,
+            "brier": 0.0489,
+            "brier_skill": 0.4963
+          },
+          "7-12h": {
+            "n": 8299.0,
+            "base_rate": 0.1092,
+            "pr_auc": 0.5746,
+            "brier": 0.0628,
+            "brier_skill": 0.3542
+          },
+          "13-24h": {
+            "n": 16554.0,
+            "base_rate": 0.1095,
+            "pr_auc": 0.5029,
+            "brier": 0.0684,
+            "brier_skill": 0.2981
+          },
+          "25-48h": {
+            "n": 32944.0,
+            "base_rate": 0.11,
+            "pr_auc": 0.4685,
+            "brier": 0.073,
+            "brier_skill": 0.2548
+          },
+          "1-48h": {
+            "n": 66110.0,
+            "base_rate": 0.1096,
+            "pr_auc": 0.5306,
+            "brier": 0.0675,
+            "brier_skill": 0.3083
+          }
+        },
+        "model": {
+          "1-6h": {
+            "n": 8313.0,
+            "base_rate": 0.109,
+            "pr_auc": 0.7491,
+            "brier": 0.0478,
+            "brier_skill": 0.5077
+          },
+          "7-12h": {
+            "n": 8299.0,
+            "base_rate": 0.1092,
+            "pr_auc": 0.5921,
+            "brier": 0.0625,
+            "brier_skill": 0.3577
+          },
+          "13-24h": {
+            "n": 16554.0,
+            "base_rate": 0.1095,
+            "pr_auc": 0.5106,
+            "brier": 0.0697,
+            "brier_skill": 0.2854
+          },
+          "25-48h": {
+            "n": 32944.0,
+            "base_rate": 0.11,
+            "pr_auc": 0.4764,
+            "brier": 0.0744,
+            "brier_skill": 0.2398
+          },
+          "1-48h": {
+            "n": 66110.0,
+            "base_rate": 0.1096,
+            "pr_auc": 0.5449,
+            "brier": 0.0684,
+            "brier_skill": 0.2995
+          }
+        },
+        "climatology": {
+          "1-6h": {
+            "n": 8313.0,
+            "base_rate": 0.109,
+            "pr_auc": 0.3755,
+            "brier": 0.0808,
+            "brier_skill": 0.1682
+          },
+          "7-12h": {
+            "n": 8299.0,
+            "base_rate": 0.1092,
+            "pr_auc": 0.3755,
+            "brier": 0.0809,
+            "brier_skill": 0.1681
+          },
+          "13-24h": {
+            "n": 16554.0,
+            "base_rate": 0.1095,
+            "pr_auc": 0.3755,
+            "brier": 0.0811,
+            "brier_skill": 0.1678
+          },
+          "25-48h": {
+            "n": 32944.0,
+            "base_rate": 0.11,
+            "pr_auc": 0.3757,
+            "brier": 0.0815,
+            "brier_skill": 0.1674
+          },
+          "1-48h": {
+            "n": 66110.0,
+            "base_rate": 0.1096,
+            "pr_auc": 0.3756,
+            "brier": 0.0812,
+            "brier_skill": 0.1677
+          }
+        },
+        "persistence": {
+          "1-6h": {
+            "n": 8313.0,
+            "base_rate": 0.109,
+            "pr_auc": 0.3262,
+            "brier": 0.0961,
+            "brier_skill": 0.0102
+          },
+          "7-12h": {
+            "n": 8299.0,
+            "base_rate": 0.1092,
+            "pr_auc": 0.1173,
+            "brier": 0.1663,
+            "brier_skill": -0.7098
+          },
+          "13-24h": {
+            "n": 16554.0,
+            "base_rate": 0.1095,
+            "pr_auc": 0.1453,
+            "brier": 0.1473,
+            "brier_skill": -0.5109
+          },
+          "25-48h": {
+            "n": 32944.0,
+            "base_rate": 0.11,
+            "pr_auc": 0.1305,
+            "brier": 0.1589,
+            "brier_skill": -0.6234
+          },
+          "1-48h": {
+            "n": 66110.0,
+            "base_rate": 0.1096,
+            "pr_auc": 0.1458,
+            "brier": 0.149,
+            "brier_skill": -0.5268
+          }
+        }
+      },
+      "gate": {
+        "buckets": {
+          "7-12h": true,
+          "13-24h": true
+        },
+        "passed": true
+      },
+      "alert_13_24h_at_0.30": {
+        "threshold": 0.3,
+        "pod": 0.5916,
+        "far": 0.5069,
+        "csi": 0.3679
+      }
+    },
+    "VEPT": {
+      "city": "Patna",
+      "neighbours": [
+        "VEBN",
+        "VILK",
+        "VECC"
+      ],
+      "test_rows": 91137,
+      "test_fog_rate": 0.0321,
+      "scores": {
+        "calibrated": {
+          "1-6h": {
+            "n": 11476.0,
+            "base_rate": 0.0319,
+            "pr_auc": 0.5359,
+            "brier": 0.0199,
+            "brier_skill": 0.3546
+          },
+          "7-12h": {
+            "n": 11452.0,
+            "base_rate": 0.032,
+            "pr_auc": 0.3664,
+            "brier": 0.024,
+            "brier_skill": 0.2246
+          },
+          "13-24h": {
+            "n": 22832.0,
+            "base_rate": 0.0321,
+            "pr_auc": 0.2986,
+            "brier": 0.0256,
+            "brier_skill": 0.1756
+          },
+          "25-48h": {
+            "n": 45377.0,
+            "base_rate": 0.0323,
+            "pr_auc": 0.1965,
+            "brier": 0.0284,
+            "brier_skill": 0.0904
+          },
+          "1-48h": {
+            "n": 91137.0,
+            "base_rate": 0.0321,
+            "pr_auc": 0.2868,
+            "brier": 0.0261,
+            "brier_skill": 0.1615
+          }
+        },
+        "model": {
+          "1-6h": {
+            "n": 11476.0,
+            "base_rate": 0.0319,
+            "pr_auc": 0.578,
+            "brier": 0.0196,
+            "brier_skill": 0.3638
+          },
+          "7-12h": {
+            "n": 11452.0,
+            "base_rate": 0.032,
+            "pr_auc": 0.4088,
+            "brier": 0.0235,
+            "brier_skill": 0.2403
+          },
+          "13-24h": {
+            "n": 22832.0,
+            "base_rate": 0.0321,
+            "pr_auc": 0.341,
+            "brier": 0.0265,
+            "brier_skill": 0.1468
+          },
+          "25-48h": {
+            "n": 45377.0,
+            "base_rate": 0.0323,
+            "pr_auc": 0.2242,
+            "brier": 0.0305,
+            "brier_skill": 0.0247
+          },
+          "1-48h": {
+            "n": 91137.0,
+            "base_rate": 0.0321,
+            "pr_auc": 0.328,
+            "brier": 0.0272,
+            "brier_skill": 0.1246
+          }
+        },
+        "climatology": {
+          "1-6h": {
+            "n": 11476.0,
+            "base_rate": 0.0319,
+            "pr_auc": 0.1668,
+            "brier": 0.0309,
+            "brier_skill": -0.0006
+          },
+          "7-12h": {
+            "n": 11452.0,
+            "base_rate": 0.032,
+            "pr_auc": 0.1668,
+            "brier": 0.031,
+            "brier_skill": -0.0005
+          },
+          "13-24h": {
+            "n": 22832.0,
+            "base_rate": 0.0321,
+            "pr_auc": 0.1668,
+            "brier": 0.0311,
+            "brier_skill": -0.0006
+          },
+          "25-48h": {
+            "n": 45377.0,
+            "base_rate": 0.0323,
+            "pr_auc": 0.1669,
+            "brier": 0.0312,
+            "brier_skill": -0.0004
+          },
+          "1-48h": {
+            "n": 91137.0,
+            "base_rate": 0.0321,
+            "pr_auc": 0.1669,
+            "brier": 0.0311,
+            "brier_skill": -0.0005
+          }
+        },
+        "persistence": {
+          "1-6h": {
+            "n": 11476.0,
+            "base_rate": 0.0319,
+            "pr_auc": 0.2414,
+            "brier": 0.0333,
+            "brier_skill": -0.0781
+          },
+          "7-12h": {
+            "n": 11452.0,
+            "base_rate": 0.032,
+            "pr_auc": 0.037,
+            "brier": 0.0576,
+            "brier_skill": -0.8628
+          },
+          "13-24h": {
+            "n": 22832.0,
+            "base_rate": 0.0321,
+            "pr_auc": 0.0678,
+            "brier": 0.0505,
+            "brier_skill": -0.6259
+          },
+          "25-48h": {
+            "n": 45377.0,
+            "base_rate": 0.0323,
+            "pr_auc": 0.0407,
+            "brier": 0.0569,
+            "brier_skill": -0.8232
+          },
+          "1-48h": {
+            "n": 91137.0,
+            "base_rate": 0.0321,
+            "pr_auc": 0.0576,
+            "brier": 0.0524,
+            "brier_skill": -0.6856
+          }
+        }
+      },
+      "gate": {
+        "buckets": {
+          "7-12h": true,
+          "13-24h": true
+        },
+        "passed": true
+      },
+      "alert_13_24h_at_0.30": {
+        "threshold": 0.3,
+        "pod": 0.2964,
+        "far": 0.5867,
+        "csi": 0.2087
+      }
+    },
+    "VECC": {
+      "city": "Kolkata",
+      "neighbours": [
+        "VEPT",
+        "VEGT",
+        "VEBN"
+      ],
+      "test_rows": 91392,
+      "test_fog_rate": 0.0179,
+      "scores": {
+        "calibrated": {
+          "1-6h": {
+            "n": 11508.0,
+            "base_rate": 0.0177,
+            "pr_auc": 0.4865,
+            "brier": 0.0125,
+            "brier_skill": 0.283
+          },
+          "7-12h": {
+            "n": 11484.0,
+            "base_rate": 0.0178,
+            "pr_auc": 0.3008,
+            "brier": 0.0147,
+            "brier_skill": 0.1574
+          },
+          "13-24h": {
+            "n": 22896.0,
+            "base_rate": 0.0178,
+            "pr_auc": 0.2358,
+            "brier": 0.0152,
+            "brier_skill": 0.1329
+          },
+          "25-48h": {
+            "n": 45504.0,
+            "base_rate": 0.0179,
+            "pr_auc": 0.1787,
+            "brier": 0.0159,
+            "brier_skill": 0.0997
+          },
+          "1-48h": {
+            "n": 91392.0,
+            "base_rate": 0.0179,
+            "pr_auc": 0.2439,
+            "brier": 0.0151,
+            "brier_skill": 0.1381
+          }
+        },
+        "model": {
+          "1-6h": {
+            "n": 11508.0,
+            "base_rate": 0.0177,
+            "pr_auc": 0.555,
+            "brier": 0.0127,
+            "brier_skill": 0.2732
+          },
+          "7-12h": {
+            "n": 11484.0,
+            "base_rate": 0.0178,
+            "pr_auc": 0.3755,
+            "brier": 0.0147,
+            "brier_skill": 0.1556
+          },
+          "13-24h": {
+            "n": 22896.0,
+            "base_rate": 0.0178,
+            "pr_auc": 0.2934,
+            "brier": 0.0149,
+            "brier_skill": 0.1486
+          },
+          "25-48h": {
+            "n": 45504.0,
+            "base_rate": 0.0179,
+            "pr_auc": 0.2274,
+            "brier": 0.0157,
+            "brier_skill": 0.107
+          },
+          "1-48h": {
+            "n": 91392.0,
+            "base_rate": 0.0179,
+            "pr_auc": 0.3078,
+            "brier": 0.015,
+            "brier_skill": 0.1443
+          }
+        },
+        "climatology": {
+          "1-6h": {
+            "n": 11508.0,
+            "base_rate": 0.0177,
+            "pr_auc": 0.0838,
+            "brier": 0.0168,
+            "brier_skill": 0.0346
+          },
+          "7-12h": {
+            "n": 11484.0,
+            "base_rate": 0.0178,
+            "pr_auc": 0.0838,
+            "brier": 0.0168,
+            "brier_skill": 0.0345
+          },
+          "13-24h": {
+            "n": 22896.0,
+            "base_rate": 0.0178,
+            "pr_auc": 0.0838,
+            "brier": 0.0169,
+            "brier_skill": 0.0345
+          },
+          "25-48h": {
+            "n": 45504.0,
+            "base_rate": 0.0179,
+            "pr_auc": 0.0838,
+            "brier": 0.017,
+            "brier_skill": 0.0344
+          },
+          "1-48h": {
+            "n": 91392.0,
+            "base_rate": 0.0179,
+            "pr_auc": 0.0838,
+            "brier": 0.0169,
+            "brier_skill": 0.0344
+          }
+        },
+        "persistence": {
+          "1-6h": {
+            "n": 11508.0,
+            "base_rate": 0.0177,
+            "pr_auc": 0.1428,
+            "brier": 0.0232,
+            "brier_skill": -0.3324
+          },
+          "7-12h": {
+            "n": 11484.0,
+            "base_rate": 0.0178,
+            "pr_auc": 0.0177,
+            "brier": 0.036,
+            "brier_skill": -1.0611
+          },
+          "13-24h": {
+            "n": 22896.0,
+            "base_rate": 0.0178,
+            "pr_auc": 0.0338,
+            "brier": 0.0317,
+            "brier_skill": -0.8117
+          },
+          "25-48h": {
+            "n": 45504.0,
+            "base_rate": 0.0179,
+            "pr_auc": 0.0194,
+            "brier": 0.0351,
+            "brier_skill": -0.9916
+          },
+          "1-48h": {
+            "n": 91392.0,
+            "base_rate": 0.0179,
+            "pr_auc": 0.0271,
+            "brier": 0.0328,
+            "brier_skill": -0.8729
+          }
+        }
+      },
+      "gate": {
+        "buckets": {
+          "7-12h": true,
+          "13-24h": true
+        },
+        "passed": true
+      },
+      "alert_13_24h_at_0.30": {
+        "threshold": 0.3,
+        "pod": 0.1373,
+        "far": 0.6667,
+        "csi": 0.1077
+      }
+    },
+    "VEGT": {
+      "city": "Guwahati",
+      "neighbours": [
+        "VECC",
+        "VEPT",
+        "VEBN"
+      ],
+      "test_rows": 91185,
+      "test_fog_rate": 0.016,
+      "scores": {
+        "calibrated": {
+          "1-6h": {
+            "n": 11482.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.3697,
+            "brier": 0.0126,
+            "brier_skill": 0.1926
+          },
+          "7-12h": {
+            "n": 11458.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.1984,
+            "brier": 0.0142,
+            "brier_skill": 0.092
+          },
+          "13-24h": {
+            "n": 22844.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.1511,
+            "brier": 0.0146,
+            "brier_skill": 0.0667
+          },
+          "25-48h": {
+            "n": 45401.0,
+            "base_rate": 0.016,
+            "pr_auc": 0.1301,
+            "brier": 0.0147,
+            "brier_skill": 0.0662
+          },
+          "1-48h": {
+            "n": 91185.0,
+            "base_rate": 0.016,
+            "pr_auc": 0.167,
+            "brier": 0.0144,
+            "brier_skill": 0.0854
+          }
+        },
+        "model": {
+          "1-6h": {
+            "n": 11482.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.4193,
+            "brier": 0.012,
+            "brier_skill": 0.2316
+          },
+          "7-12h": {
+            "n": 11458.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.2282,
+            "brier": 0.0138,
+            "brier_skill": 0.1196
+          },
+          "13-24h": {
+            "n": 22844.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.1692,
+            "brier": 0.0144,
+            "brier_skill": 0.0843
+          },
+          "25-48h": {
+            "n": 45401.0,
+            "base_rate": 0.016,
+            "pr_auc": 0.1433,
+            "brier": 0.0148,
+            "brier_skill": 0.0646
+          },
+          "1-48h": {
+            "n": 91185.0,
+            "base_rate": 0.016,
+            "pr_auc": 0.1941,
+            "brier": 0.0142,
+            "brier_skill": 0.0973
+          }
+        },
+        "climatology": {
+          "1-6h": {
+            "n": 11482.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.0934,
+            "brier": 0.015,
+            "brier_skill": 0.0406
+          },
+          "7-12h": {
+            "n": 11458.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.0934,
+            "brier": 0.015,
+            "brier_skill": 0.0406
+          },
+          "13-24h": {
+            "n": 22844.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.0934,
+            "brier": 0.015,
+            "brier_skill": 0.0405
+          },
+          "25-48h": {
+            "n": 45401.0,
+            "base_rate": 0.016,
+            "pr_auc": 0.0936,
+            "brier": 0.0151,
+            "brier_skill": 0.0406
+          },
+          "1-48h": {
+            "n": 91185.0,
+            "base_rate": 0.016,
+            "pr_auc": 0.0935,
+            "brier": 0.0151,
+            "brier_skill": 0.0406
+          }
+        },
+        "persistence": {
+          "1-6h": {
+            "n": 11482.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.1535,
+            "brier": 0.0186,
+            "brier_skill": -0.1948
+          },
+          "7-12h": {
+            "n": 11458.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.0158,
+            "brier": 0.0297,
+            "brier_skill": -0.8983
+          },
+          "13-24h": {
+            "n": 22844.0,
+            "base_rate": 0.0159,
+            "pr_auc": 0.0238,
+            "brier": 0.0272,
+            "brier_skill": -0.7337
+          },
+          "25-48h": {
+            "n": 45401.0,
+            "base_rate": 0.016,
+            "pr_auc": 0.0176,
+            "brier": 0.0288,
+            "brier_skill": -0.8274
+          },
+          "1-48h": {
+            "n": 91185.0,
+            "base_rate": 0.016,
+            "pr_auc": 0.0239,
+            "brier": 0.0272,
+            "brier_skill": -0.7337
+          }
+        }
+      },
+      "gate": {
+        "buckets": {
+          "7-12h": true,
+          "13-24h": true
+        },
+        "passed": true
+      },
+      "alert_13_24h_at_0.30": {
+        "threshold": 0.3,
+        "pod": 0.0082,
+        "far": 0.8929,
+        "csi": 0.0077
+      }
+    }
+  },
+  "released": [
+    "VIDP",
+    "VIAR",
+    "VILK",
+    "VIJP",
+    "VEBN",
+    "VEPT",
+    "VECC",
+    "VEGT"
+  ],
+  "feature_importance_gain": {
+    "vis_log_same_hour_prev": 0.2829,
+    "min_vis_log_same_hour_prev_3h": 0.1019,
+    "wx_rh": 0.0782,
+    "wx_temp": 0.0725,
+    "vis_now_log": 0.0476,
+    "day_of_season": 0.0434,
+    "target_hour_ist_sin": 0.0414,
+    "low_vis_hours_24h": 0.0374,
+    "wx_spread": 0.0293,
+    "wx_pressure": 0.0206,
+    "wx_wind": 0.0198,
+    "lead_h": 0.0192,
+    "min_vis_log_24h": 0.019,
+    "st_lon": 0.0184,
+    "target_hour_ist_cos": 0.0112,
+    "wx_cloud": 0.011,
+    "rh_now": 0.0102,
+    "d_temp_6h": 0.0089,
+    "wx_d_temp_3h": 0.0088,
+    "st_lat": 0.0086,
+    "nb2_min_vis_log_12h": 0.0071,
+    "nb1_min_vis_log_12h": 0.0069,
+    "wx_swrad": 0.0067,
+    "d_vis_log_3h": 0.0063,
+    "nb3_min_vis_log_12h": 0.006,
+    "st_elev_m": 0.0058,
+    "d_spread_3h": 0.0057,
+    "d_spread_6h": 0.0056,
+    "nb2_spread": 0.0048,
+    "nb1_spread": 0.0047,
+    "wx_precip": 0.0046,
+    "wind_now": 0.004,
+    "nb2_vis_log": 0.0039,
+    "nb1_vis_log": 0.0038,
+    "nb2_low_vis_hours_12h": 0.0035,
+    "wind_dir_sin": 0.0034,
+    "nb3_vis_log": 0.0032,
+    "nb3_d_spread_3h": 0.0032,
+    "nb1_d_spread_3h": 0.0032,
+    "spread_now": 0.0031,
+    "wind_dir_cos": 0.003,
+    "nb3_spread": 0.003,
+    "nb2_d_spread_3h": 0.0028,
+    "fog_code_now": 0.0022,
+    "nb3_low_vis_hours_12h": 0.0015,
+    "nb1_low_vis_hours_12h": 0.001,
+    "same_hour_ref_days": 0.0008,
+    "obs_missing": 0.0
+  }
+}

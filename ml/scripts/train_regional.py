@@ -19,8 +19,7 @@ Everything else follows scripts/train.py, per airport:
 - release gate per airport: beat BOTH baselines (climatology and persistence) on PR-AUC and
   Brier score at 7-12 h and 13-24 h. An airport that fails is not released.
 
-Memory: training rows are thinned to one issue time every 6 hours (test rows keep every 3
-hours), and only the needed columns are loaded.
+Memory: only the needed columns are loaded; FOGCAST_TRAIN_EVERY_H=6 thins the training rows.
 """
 
 import json
@@ -45,8 +44,10 @@ from fogcast.weather import load_era5
 GATE_BUCKETS = ("7-12h", "13-24h")
 NEIGHBOUR_DROPOUT = 0.25
 FORECAST_ERROR_SHARE = 0.5
-# 3 keeps every training row; 6 halves memory and time (set FOGCAST_TRAIN_EVERY_H to change).
-TRAIN_ISSUE_EVERY_H = int(os.environ.get("FOGCAST_TRAIN_EVERY_H", "6"))
+# 3 keeps every training row (about 3 GB of memory for eight airports); FOGCAST_TRAIN_EVERY_H=6
+# halves memory and time. Both were run: reports/regional_eval.json (3) scored a little higher
+# on average than reports/regional_eval_thinned.json (6), within what looks like noise.
+TRAIN_ISSUE_EVERY_H = int(os.environ.get("FOGCAST_TRAIN_EVERY_H", "3"))
 META = ["label", "season", "lead_h", "target_hour_ist", "issue_time", "target_time", "station"]
 COLUMNS = list(dict.fromkeys(FEATURES_V4 + META))
 TEST_A, TEST_B = SPLITS["test"]
