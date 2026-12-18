@@ -41,6 +41,12 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: fogcast-deploy-${{ github.run_id }}
 
+      # The API function is a zip package; sam build installs its dependencies with the
+      # interpreter matching its runtime, which the runner image does not ship.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
       - uses: aws-actions/setup-sam@341eee193f458fa5aae5d52c94b0c5cf3a1c5a52 # v3
         with:
           use-installer: true
