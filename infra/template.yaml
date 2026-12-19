@@ -69,8 +69,8 @@ Parameters:
     Default: "false"
     AllowedValues: ["true", "false"]
     Description: >-
-      Look up a flight's scheduled time from its number. Needs the provider key in the SSM
-      SecureString /fogcast/<Env>/airlabs-key first.
+      Look up today's scheduled time of a flight from its number (aviationstack). Needs the
+      provider key in the SSM SecureString /fogcast/<Env>/flight-key first.
   EmailSignUp:
     Type: String
     AllowedValues: ["true", "false"]
@@ -353,8 +353,8 @@ Resources:
       Environment:
         Variables:
           POWERTOOLS_SERVICE_NAME: api
-          FLIGHT_KEY_PARAMETER: !If [HasFlightLookup, !Sub "/fogcast/${Env}/airlabs-key", ""]
-          FLIGHT_DAILY_CAP: "30"
+          FLIGHT_KEY_PARAMETER: !If [HasFlightLookup, !Sub "/fogcast/${Env}/flight-key", ""]
+          FLIGHT_DAILY_CAP: "4"
       Policies:
         - Statement:
             - Effect: Allow
@@ -378,7 +378,7 @@ Resources:
             # never in a template, a parameter override or the repository.
             - Effect: Allow
               Action: ssm:GetParameter
-              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fogcast/${Env}/airlabs-key
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fogcast/${Env}/flight-key
             - Effect: Allow
               Action: kms:Decrypt
               Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*

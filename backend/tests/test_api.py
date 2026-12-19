@@ -1,6 +1,6 @@
 import base64
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 
 import boto3
@@ -215,12 +215,18 @@ def _flight_event(number: str) -> dict:
 def _schedule_row(
     number: str, departs: datetime, origin: str = "DEL", destination: str = "BOM"
 ) -> dict:
+    """A row as the feed writes it: local wall-clock times tagged +00:00, zone alongside."""
+    ist = timezone(timedelta(hours=5, minutes=30))
+
+    def end(code: str, moment: datetime) -> dict:
+        wall = moment.astimezone(ist).strftime("%Y-%m-%dT%H:%M:00+00:00")
+        return {"iata": code, "scheduled": wall, "timezone": "Asia/Kolkata"}
+
     return {
-        "flight_iata": number,
-        "dep_iata": origin,
-        "arr_iata": destination,
-        "dep_time_utc": departs.strftime("%Y-%m-%d %H:%M"),
-        "arr_time_utc": (departs + timedelta(hours=2)).strftime("%Y-%m-%d %H:%M"),
+        "flight_status": "scheduled",
+        "flight": {"iata": number},
+        "departure": end(origin, departs),
+        "arrival": end(destination, departs + timedelta(hours=2)),
     }
 
 
@@ -230,7 +236,7 @@ def test_flight_lookup_is_off_without_a_key(api) -> None:
 
 
 def test_flight_lookup_finds_caches_and_caps(api, monkeypatch) -> None:
-    monkeypatch.setattr(api, "FLIGHT_KEY_PARAMETER", "/fogcast/test/airlabs-key")
+    monkeypatch.setattr(api, "FLIGHT_KEY_PARAMETER", "/fogcast/test/flight-key")
     monkeypatch.setattr(api, "FLIGHT_DAILY_CAP", 2)
     soon = datetime.now(UTC) + timedelta(hours=3)
     asked: list[str] = []
@@ -267,7 +273,7 @@ def test_flight_lookup_finds_caches_and_caps(api, monkeypatch) -> None:
 
 
 def test_flight_lookup_survives_a_provider_failure(api, monkeypatch) -> None:
-    monkeypatch.setattr(api, "FLIGHT_KEY_PARAMETER", "/fogcast/test/airlabs-key")
+    monkeypatch.setattr(api, "FLIGHT_KEY_PARAMETER", "/fogcast/test/flight-key")
 
     def broken(number: str) -> object:
         raise ValueError("provider refused the request")
@@ -293,6 +299,27 @@ def test_flight_rows_are_read_defensively(api) -> None:
     assert found is not None
     assert (found["from_station"], found["to_station"]) == ("VIDP", "VILK")
     assert flights.pick({"error": "x"}, "6E2045", now) is None
+    # The feed's "+00:00" is local time: 07:40 in Delhi is 02:10 UTC.
+    row = {
+        "flight_status": "scheduled",
+        "flight": {"iata": "6E1461"},
+        "departure": {
+            "iata": "DEL",
+            "scheduled": "2026-12-20T07:40:00+00:00",
+            "timezone": "Asia/Kolkata",
+        },
+        "arrival": {
+            "iata": "DXB",
+            "scheduled": "2026-12-20T10:25:00+00:00",
+            "timezone": "Asia/Dubai",
+        },
+    }
+    early = datetime(2026, 12, 20, 0, 0, tzinfo=UTC)
+    leg = flights.pick([row], "6E1461", early)
+    assert leg is not None
+    assert leg["departure"] == "2026-12-20T02:10:00+00:00"
+    assert leg["arrival"] == "2026-12-20T06:25:00+00:00"
+    assert flights.pick([{**row, "flight_status": "landed"}], "6E1461", early) is None
     assert flights.normalise("ai-435") == "AI435"
     assert flights.normalise("6E 0045") == "6E45"
     assert flights.normalise("DROP TABLE") is None
@@ -307,10 +334,10 @@ def test_a_rejected_key_is_read_again(api, monkeypatch) -> None:
             return None
 
         def read(self, limit: int) -> bytes:
-            return json.dumps({"error": {"code": "unknown_api_key"}}).encode()
+            return json.dumps({"error": {"code": "invalid_access_key"}}).encode()
 
     monkeypatch.setattr(api, "_flight_key", "old")
     monkeypatch.setattr(api, "urlopen", lambda request, timeout: Reply())
-    with pytest.raises(ValueError, match="unknown_api_key"):
+    with pytest.raises(ValueError, match="invalid_access_key"):
         api._fetch_schedule("6E2045")
     assert api._flight_key is None

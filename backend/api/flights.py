@@ -1,7 +1,10 @@
-"""Flight number to scheduled times, from the AirLabs schedules feed.
+"""Flight number to scheduled times, from the aviationstack flights feed.
 
-The feed lists flights for roughly the next ten hours, so this answers "my flight tonight or
-early tomorrow", not any future date. Everything here is pure: the caller does the request.
+The free plan answers for the current day only, so this covers a flight today, not any
+future date. Everything here is pure: the caller makes the request.
+
+The feed writes scheduled times as local wall-clock time at each airport, tagged "+00:00"
+whatever the zone; the zone itself is in a separate field. Times are read accordingly.
 """
 
 from __future__ import annotations
@@ -9,6 +12,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 # IATA code of each airport Fogcast forecasts, and the ICAO code its forecast is stored under.
 AIRPORTS = {
@@ -25,6 +29,8 @@ _NUMBER = re.compile(r"([A-Z][A-Z0-9]|[0-9][A-Z])\s?-?\s?([0-9]{1,4})")
 _IATA = re.compile(r"[A-Z]{3}")
 # A flight is still worth showing a little after its scheduled time: it may be delayed.
 GRACE = timedelta(hours=1)
+# Statuses of a flight that has not left yet; others (landed, active) are past for this purpose.
+NOT_LEFT = {"scheduled", "cancelled", "delayed", "incident", "diverted", None}
 
 
 def normalise(text: object) -> str | None:
@@ -35,34 +41,49 @@ def normalise(text: object) -> str | None:
     return f"{match.group(1)}{int(match.group(2))}" if match else None
 
 
-def _utc(value: object) -> datetime | None:
-    """The feed writes UTC times as 'YYYY-MM-DD HH:MM'."""
-    if not isinstance(value, str):
+def _instant(end: object) -> datetime | None:
+    """The scheduled time at one end of a flight, as a real instant, or None."""
+    if not isinstance(end, dict):
+        return None
+    stamp, zone = end.get("scheduled"), end.get("timezone")
+    if not isinstance(stamp, str) or not isinstance(zone, str):
         return None
     try:
-        return datetime.strptime(value[:16], "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
-    except ValueError:
+        wall = datetime.strptime(stamp[:16], "%Y-%m-%dT%H:%M")
+        return wall.replace(tzinfo=ZoneInfo(zone)).astimezone(UTC)
+    except (ValueError, ZoneInfoNotFoundError):
         return None
+
+
+def _iata(end: object) -> str | None:
+    code = end.get("iata") if isinstance(end, dict) else None
+    return code if isinstance(code, str) and _IATA.fullmatch(code) else None
 
 
 def pick(rows: object, number: str, now: datetime) -> dict[str, Any] | None:
     """The next leg of this flight that touches an airport we forecast, or None.
 
-    One number can cover several legs in a day; the earliest one not yet over is the one a
-    traveller asking now means. Fields are checked one by one: the feed is outside our control.
+    The feed also returns the last few days of the same number; the earliest leg not yet
+    over is the one a traveller asking now means. Fields are checked one by one: the feed
+    is outside our control.
     """
     best: dict[str, Any] | None = None
     for row in rows if isinstance(rows, list) else []:
-        if not isinstance(row, dict) or row.get("flight_iata") != number:
+        if not isinstance(row, dict):
             continue
-        origin, destination = row.get("dep_iata"), row.get("arr_iata")
-        if not isinstance(origin, str) or not isinstance(destination, str):
+        flight = row.get("flight")
+        if not isinstance(flight, dict) or flight.get("iata") != number:
             continue
-        if not _IATA.fullmatch(origin) or not _IATA.fullmatch(destination):
+        status = row.get("flight_status")
+        if status not in NOT_LEFT:
+            continue
+        dep, arr = row.get("departure"), row.get("arrival")
+        origin, destination = _iata(dep), _iata(arr)
+        if origin is None or destination is None:
             continue
         if origin not in AIRPORTS and destination not in AIRPORTS:
             continue
-        departs, arrives = _utc(row.get("dep_time_utc")), _utc(row.get("arr_time_utc"))
+        departs, arrives = _instant(dep), _instant(arr)
         if departs is None or departs < now - GRACE or departs > now + timedelta(hours=30):
             continue
         if arrives is not None and not departs < arrives <= departs + timedelta(hours=20):
@@ -71,6 +92,7 @@ def pick(rows: object, number: str, now: datetime) -> dict[str, Any] | None:
             best = {
                 "_departs": departs,
                 "flight": number,
+                "status": status if isinstance(status, str) else "scheduled",
                 "from": origin,
                 "to": destination,
                 "departure": departs.isoformat(),

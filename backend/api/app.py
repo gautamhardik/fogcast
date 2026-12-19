@@ -36,13 +36,15 @@ _CODE = re.compile(r"[A-Z]{4}")
 STALE_AFTER_MIN = 90
 LOOKBACK_HOURS = 24
 MAX_WATCHES = 500
-# Flight-number lookup. Off unless a key parameter is named; the provider's free plan is small,
-# so answers are kept for a while and outside requests are capped per day.
+# Flight-number lookup. Off unless a key parameter is named. The provider's free plan allows
+# about 100 requests a month, so answers are kept for hours and outside requests are capped
+# per day.
 FLIGHT_KEY_PARAMETER = os.environ.get("FLIGHT_KEY_PARAMETER", "")
-FLIGHT_DAILY_CAP = int(os.environ.get("FLIGHT_DAILY_CAP", "30"))
-FLIGHT_CACHE_MIN = 30
-FLIGHT_URL = "https://airlabs.co/api/v9/schedules"
-# The provider's firewall turns away Python's default client name, so the request names itself.
+FLIGHT_DAILY_CAP = int(os.environ.get("FLIGHT_DAILY_CAP", "4"))
+FLIGHT_FOUND_CACHE = timedelta(hours=3)
+FLIGHT_MISSING_CACHE = timedelta(hours=1)
+FLIGHT_URL = "https://api.aviationstack.com/v1/flights"
+# Feed providers often turn away Python's default client name, so the request names itself.
 FLIGHT_AGENT = "fogcast/1.0 (+https://github.com/gautamhardik/fogcast)"
 _flight_key: str | None = None
 PUSH_HOSTS = (
@@ -269,7 +271,11 @@ def post_unwatch() -> Response:
     return Response(200, content_types.APPLICATION_JSON, {"watching": False})
 
 
-def _airlabs_key() -> str:
+class QuotaUsedError(ValueError):
+    """The provider's own monthly allowance is used up."""
+
+
+def _provider_key() -> str:
     """The provider key, read once per container from an encrypted SSM parameter."""
     global _flight_key
     if _flight_key is None:
@@ -282,7 +288,7 @@ def _airlabs_key() -> str:
 
 def _fetch_schedule(number: str) -> object:
     """The provider's rows for one flight number. Raises on any failure."""
-    query = urlencode({"api_key": _airlabs_key(), "flight_iata": number})
+    query = urlencode({"access_key": _provider_key(), "flight_iata": number})
     headers = {"Accept": "application/json", "User-Agent": FLIGHT_AGENT}
     request = Request(f"{FLIGHT_URL}?{query}", headers=headers)  # noqa: S310
     with urlopen(request, timeout=5) as reply:  # noqa: S310
@@ -290,17 +296,19 @@ def _fetch_schedule(number: str) -> object:
     if not isinstance(body, dict):
         raise ValueError("provider sent something other than an object")
     if "error" in body:
-        # The provider's own code (for example unknown_api_key) says what to fix; never the key.
+        # The provider's own code (for example invalid_access_key) says what to fix; never the key.
         error = body["error"]
         code = error.get("code") if isinstance(error, dict) else None
-        if code in ("unknown_api_key", "wrong_api_key", "expired_api_key"):
+        if code in ("invalid_access_key", "missing_access_key", "inactive_user"):
             # Read the key again next time: it may have been replaced in SSM since.
             global _flight_key
             _flight_key = None
+        if code == "usage_limit_reached":
+            raise QuotaUsedError(code)
         raise ValueError(
             f"provider refused the request: {code if isinstance(code, str) else 'unknown'}"
         )
-    return body.get("response")
+    return body.get("data")
 
 
 def _take_flight_slot(now: datetime) -> bool:
@@ -327,10 +335,10 @@ def _take_flight_slot(now: datetime) -> bool:
 @app.get("/flight")
 @tracer.capture_method
 def get_flight() -> Response:
-    """Scheduled times for a flight number, when it flies within about the next ten hours.
+    """Scheduled times for a flight number, when it flies today.
 
-    The answer, found or not, is kept for half an hour so repeated questions about one flight
-    cost one outside request.
+    A found flight is kept for three hours and a miss for one, so repeated questions about one
+    flight cost one outside request.
     """
     if not FLIGHT_KEY_PARAMETER:
         return _bad("flight lookup is not switched on", 503)
@@ -347,6 +355,9 @@ def get_flight() -> Response:
             return _bad("flight lookup has reached today's limit", 429)
         try:
             found = flights.pick(_fetch_schedule(number), number, now)
+        except QuotaUsedError:
+            logger.warning("flight provider allowance used up")
+            return _bad("flight lookup has reached today's limit", 429)
         except (URLError, TimeoutError, ValueError, KeyError, ClientError):
             logger.exception("flight lookup failed")
             return _bad("flight lookup is unavailable right now", 502)
@@ -354,11 +365,13 @@ def get_flight() -> Response:
             Item={
                 **key,
                 "flight": found,
-                "ttl": int((now + timedelta(minutes=FLIGHT_CACHE_MIN)).timestamp()),
+                "ttl": int(
+                    (now + (FLIGHT_FOUND_CACHE if found else FLIGHT_MISSING_CACHE)).timestamp()
+                ),
             }
         )
     if not found:
-        return _bad("no flight with that number at these airports in the next 10 hours", 404)
+        return _bad("no flight with that number at these airports today", 404)
     return Response(
         200,
         content_types.APPLICATION_JSON,
