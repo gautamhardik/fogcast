@@ -13,7 +13,8 @@ import { BAND_ADVICE, BAND_COLOR, fmtPercent } from '../lib/risk'
 import { downloadTextFile, icsEvent, shareLinks } from '../lib/share'
 import { fmtDuration, fmtIst, fmtIstClock, fmtIstDay, HOUR_MS, istInputValue, parseIst } from '../lib/time'
 import { assess, leaveBy, saferWindows, type Direction, type HourRisk } from '../lib/trip'
-import { isOver, loadWatch, saveWatch, useWatch } from '../lib/watch'
+import { disablePush, enablePush, pushAvailable } from '../lib/push'
+import { isOver, loadWatch, saveWatch, useWatch, type Watch } from '../lib/watch'
 import { setSceneFog, setSceneHours } from '../scene/store'
 
 type Scope = 'domestic' | 'international'
@@ -99,6 +100,8 @@ export function TripScreen() {
   const [scope, setScope] = useState<Scope>(saved?.international ? 'international' : 'domestic')
   const [travel, setTravel] = useState(saved?.travelMinutes ?? 60)
   const [copied, setCopied] = useState(false)
+  /** Whether alerts with the page closed were switched on for the watched flight. */
+  const [alerts, setAlerts] = useState<boolean | null>(null)
 
   const flightValue = flight || (hours.length ? defaultFlightTime(hours, now) : '')
   const result = useMemo(() => {
@@ -146,8 +149,12 @@ export function TripScreen() {
 
   function toggleWatch() {
     if (!covered || !result) return
-    if (watching) return saveWatch(null)
-    saveWatch({
+    if (watching) {
+      setAlerts(null)
+      void disablePush()
+      return saveWatch(null)
+    }
+    const next: Watch = {
       station: airport.code,
       city: airport.city,
       when: result.when.toISOString(),
@@ -156,10 +163,13 @@ export function TripScreen() {
       travelMinutes: travel,
       seenProbability: covered.peakProbability,
       seenLeaveAt: plan ? plan.leaveAt.toISOString() : null,
-    })
-    // Asked here, on the visitor's own click, so a rise in risk can be announced while the
-    // page stays open. Watching works without it.
-    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    }
+    saveWatch(next)
+    // Asked here, on the visitor's own click. With permission the server sends an alert when
+    // the risk changes, even with the page closed; without it the watch still shows here.
+    if (pushAvailable()) {
+      void enablePush(next).then(setAlerts)
+    } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
       void Notification.requestPermission().catch(() => undefined)
     }
   }
@@ -429,6 +439,11 @@ export function TripScreen() {
                       {watching ? <CheckIcon width={16} height={16} /> : <ClockIcon width={16} height={16} />}
                       {watching ? 'Watching this flight' : 'Watch this flight'}
                     </button>
+                    {watching && alerts !== null && (
+                      <span className="text-xs text-mist-300" role="status">
+                        {alerts ? 'Alerts on, even with this page closed' : 'Alerts are off: notifications were not allowed'}
+                      </span>
+                    )}
                     <a className={linkButtonClass} href={routeHref('assistant')}>
                       <ChatIcon width={16} height={16} /> Ask the assistant <ArrowIcon width={14} height={14} />
                     </a>

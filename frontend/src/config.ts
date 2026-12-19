@@ -20,6 +20,8 @@ export interface AppConfig {
   /** Questions a day for a signed-in user and for a guest, as the deployed stack enforces them. */
   dailyLimit: number
   guestLimit: number
+  /** Public Web Push key; empty when the deployment has no flight-watch alerts. */
+  vapidPublicKey: string
 }
 
 const count = (value: string | undefined, fallback: number): number => {
@@ -43,6 +45,7 @@ export function readConfig(env: Record<string, string | undefined>): AppConfig {
     authDomain,
     dailyLimit: count(env.VITE_DAILY_LIMIT, 20),
     guestLimit: count(env.VITE_GUEST_LIMIT, 5),
+    vapidPublicKey: clean(env.VITE_VAPID_PUBLIC_KEY),
     emailSignUp: clean(env.VITE_EMAIL_SIGN_UP) !== 'false',
     googleSignIn: !demo && authDomain !== '' && clean(env.VITE_GOOGLE_SIGN_IN) === 'true',
   }
