@@ -77,6 +77,9 @@ jobs:
           FLIGHT_LOOKUP: ${{ vars.FLIGHT_LOOKUP }}
         run: |
           params=("Env=dev" "AllowedOrigin=$ALLOWED_ORIGIN")
+          # Question limits are passed every time: sam deploy keeps a parameter's previous value
+          # when it is not passed, so a changed template default never reached the stack.
+          params+=("GuestVisitorQuota=15" "GuestDailyQuota=400" "AgentDailyQuota=40")
           if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; then
             params+=("GoogleClientId=$GOOGLE_CLIENT_ID" "GoogleClientSecret=$GOOGLE_CLIENT_SECRET")
           fi
