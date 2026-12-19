@@ -7,6 +7,7 @@ import { Card, ErrorNote, linkButtonClass } from '../components/ui'
 import { useNow } from '../hooks/useNow'
 import { FogBelt } from '../components/FogBelt'
 import { LookbackCard } from '../components/LookbackCard'
+import { WatchBanner } from '../components/WatchBanner'
 import { forecastAgeMinutes, STALE_AFTER_MIN, useForecast } from '../lib/forecastStore'
 import { BAND_COLOR, BAND_LABEL, fmtPercent, LOW_VIS_M, riskBand } from '../lib/risk'
 import { fmtIst, fmtIstClock, fmtIstDay, relativeIstDay } from '../lib/time'
@@ -88,6 +89,8 @@ export function ForecastScreen() {
         stale={stale}
         degraded={forecast.inputs?.degraded === true}
       />
+
+      <WatchBanner />
 
       <WordBand
         className="-mx-5 my-10 sm:-mx-8"

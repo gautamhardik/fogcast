@@ -1,17 +1,19 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
-import { ArrowIcon, CalendarIcon, ChatIcon, CheckIcon, CopyIcon, PlaneIcon, ShareIcon } from '../components/icons'
+import { ArrowIcon, CalendarIcon, ChatIcon, CheckIcon, ClockIcon, CopyIcon, PlaneIcon, ShareIcon } from '../components/icons'
 import { cx } from '../components/cx'
 import { Roll, Words } from '../components/kinetic'
 import { Card, ErrorNote, linkButtonClass, RiskPill, RiskRing, Segmented } from '../components/ui'
 import { routeHref } from '../hooks/useHashRoute'
 import { useNow } from '../hooks/useNow'
 import { useForecast } from '../lib/forecastStore'
+import { fogConsequence } from '../lib/landing'
 import { BAND_ADVICE, BAND_COLOR, fmtPercent } from '../lib/risk'
 import { downloadTextFile, icsEvent, shareLinks } from '../lib/share'
 import { fmtDuration, fmtIst, fmtIstClock, fmtIstDay, HOUR_MS, istInputValue, parseIst } from '../lib/time'
 import { assess, leaveBy, saferWindows, type Direction, type HourRisk } from '../lib/trip'
+import { isOver, loadWatch, saveWatch, useWatch } from '../lib/watch'
 import { setSceneFog, setSceneHours } from '../scene/store'
 
 type Scope = 'domestic' | 'international'
@@ -86,10 +88,16 @@ export function TripScreen() {
   const { airport, forecast, hours, loading, error, reload } = useForecast()
   const now = useNow()
   const formId = useId()
-  const [flight, setFlight] = useState('')
-  const [direction, setDirection] = useState<Direction>('departure')
-  const [scope, setScope] = useState<Scope>('domestic')
-  const [travel, setTravel] = useState(60)
+  const watch = useWatch()
+  // A watched flight at this airport comes back as the form's starting values.
+  const [saved] = useState(() => {
+    const w = loadWatch()
+    return w && w.station === airport.code && !isOver(w, new Date()) ? w : null
+  })
+  const [flight, setFlight] = useState(saved ? istInputValue(new Date(saved.when)) : '')
+  const [direction, setDirection] = useState<Direction>(saved?.direction ?? 'departure')
+  const [scope, setScope] = useState<Scope>(saved?.international ? 'international' : 'domestic')
+  const [travel, setTravel] = useState(saved?.travelMinutes ?? 60)
   const [copied, setCopied] = useState(false)
 
   const flightValue = flight || (hours.length ? defaultFlightTime(hours, now) : '')
@@ -131,6 +139,30 @@ export function TripScreen() {
         (plan ? ` I plan to leave by ${fmtIstClock(plan.leaveAt)} IST.` : '')
       : ''
   const links = shareText ? shareLinks(shareText, 'Fog risk for my flight') : null
+
+  const watching =
+    watch !== null && result !== null && watch.station === airport.code &&
+    watch.when === result.when.toISOString() && watch.direction === direction
+
+  function toggleWatch() {
+    if (!covered || !result) return
+    if (watching) return saveWatch(null)
+    saveWatch({
+      station: airport.code,
+      city: airport.city,
+      when: result.when.toISOString(),
+      direction,
+      international: scope === 'international',
+      travelMinutes: travel,
+      seenProbability: covered.peakProbability,
+      seenLeaveAt: plan ? plan.leaveAt.toISOString() : null,
+    })
+    // Asked here, on the visitor's own click, so a rise in risk can be announced while the
+    // page stays open. Watching works without it.
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      void Notification.requestPermission().catch(() => undefined)
+    }
+  }
 
   async function copy() {
     if (!links) return
@@ -302,6 +334,11 @@ export function TripScreen() {
                     {direction === 'departure' ? 'the drive, boarding and take-off (3 h before to 1 h after)' : 'approach and landing (1 h either side)'}.
                   </p>
                 </div>
+                {covered.band !== 'low' && (
+                  <p className="mt-4 border-l-2 pl-3 text-sm text-mist-200" style={{ borderColor: BAND_COLOR[covered.band] }}>
+                    {fogConsequence(airport.code)}
+                  </p>
+                )}
                 <div className="mt-5">
                   <RiskChart
                     hours={hours}
@@ -388,7 +425,11 @@ export function TripScreen() {
                       {copied ? <CheckIcon width={16} height={16} /> : <CopyIcon width={16} height={16} />}
                       {copied ? 'Copied' : 'Copy'}
                     </button>
-                    <a className={cx(linkButtonClass, 'ml-auto')} href={routeHref('assistant')}>
+                    <button type="button" className={cx(linkButtonClass, 'ml-auto')} aria-pressed={watching} onClick={toggleWatch}>
+                      {watching ? <CheckIcon width={16} height={16} /> : <ClockIcon width={16} height={16} />}
+                      {watching ? 'Watching this flight' : 'Watch this flight'}
+                    </button>
+                    <a className={linkButtonClass} href={routeHref('assistant')}>
                       <ChatIcon width={16} height={16} /> Ask the assistant <ArrowIcon width={14} height={14} />
                     </a>
                   </div>
