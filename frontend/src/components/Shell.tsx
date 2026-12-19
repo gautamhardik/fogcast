@@ -124,7 +124,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
       <section aria-label={tr('Back to the forecast')} className="mt-28 text-center sm:mt-40">
         <p className="display text-[min(13vw,7rem)] leading-[0.95] text-mist-50">
-          Fly when it is <em className="text-risk-low">clear</em>
+          {tr('Fly when it is')} <em className="text-risk-low">{tr('clear')}</em>
         </p>
         <a
           href="#forecast"
@@ -141,6 +141,22 @@ export function Shell({ children }: { children: ReactNode }) {
         </p>
         <p className="display text-2xl text-mist-200">
           {tr('All times in')} <em>IST</em>
+        </p>
+        {/* Open-Meteo data is CC BY 4.0, which asks for credit where it is shown. */}
+        <p className="w-full text-xs text-mist-300">
+          {tr('Data')}: {tr('weather forecasts and history from')}{' '}
+          <a href="https://open-meteo.com/" className="underline decoration-mist-50/30 underline-offset-2 hover:decoration-mist-50" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (
+          <a href="https://creativecommons.org/licenses/by/4.0/" className="underline decoration-mist-50/30 underline-offset-2 hover:decoration-mist-50" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
+          ), {tr('airport reports from the')}{' '}
+          <a href="https://mesonet.agron.iastate.edu/" className="underline decoration-mist-50/30 underline-offset-2 hover:decoration-mist-50" target="_blank" rel="noopener noreferrer">Iowa Environmental Mesonet</a>
+          {config.flightLookup && (
+            <>
+              , {tr('flight times from')}{' '}
+              <a href="https://aviationstack.com/" className="underline decoration-mist-50/30 underline-offset-2 hover:decoration-mist-50" target="_blank" rel="noopener noreferrer">aviationstack</a>
+            </>
+          )}
+          .{' '}
+          <a href="https://github.com/gautamhardik/fogcast" className="underline decoration-mist-50/30 underline-offset-2 hover:decoration-mist-50" target="_blank" rel="noopener noreferrer">{tr('Source code')}</a>
         </p>
       </footer>
 
