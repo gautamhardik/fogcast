@@ -144,7 +144,7 @@ export function TripScreen() {
       const info = await api.flight(number)
       const fill = info ? fillFromFlight(info, airport.code) : null
       if (!info || !fill) {
-        setLookup({ state: 'failed', note: tr('No such flight at these airports in the next 10 hours. Enter the time below.') })
+        setLookup({ state: 'failed', note: tr('No such flight at these airports today. Enter the time below.') })
         return
       }
       if (fill.station !== airport.code) selectAirport(fill.station)
@@ -153,7 +153,10 @@ export function TripScreen() {
       setDirection(fill.direction)
       setLookup({
         state: 'found',
-        note: `${info.flight} · ${info.from} → ${info.to} · ${fill.direction === 'departure' ? tr('departs') : tr('lands')} ${fill.flight.slice(11, 16)} IST`,
+        note:
+          `${info.flight} · ${info.from} → ${info.to} · ${fill.direction === 'departure' ? tr('departs') : tr('lands')} ${fill.flight.slice(11, 16)} IST` +
+          (info.status !== 'scheduled' ? ` · ${tr(info.status)}` : '') +
+          ` · ${tr('times from aviationstack')}`,
       })
     } catch (error) {
       const limit = error instanceof ApiError && error.status === 429
@@ -362,7 +365,7 @@ export function TripScreen() {
                 aria-live="polite"
                 className={cx('mt-2 text-xs', lookup.state === 'found' ? 'text-risk-low' : lookup.state === 'failed' ? 'text-beacon' : 'text-mist-300')}
               >
-                {lookup.note || tr('For flights in the next 10 hours. For any other flight, set the day and time.')}
+                {lookup.note || tr("For today's flights. For any other day, set the day and time.")}
               </p>
             </div>
           )}

@@ -1,7 +1,6 @@
 /**
- * A flight looked up by its number. The schedule source lists flights for about the next ten
- * hours, so this fills the trip form for a flight tonight or early tomorrow; any other flight
- * is entered by hand.
+ * A flight looked up by its number. The schedule source answers for the current day only, so
+ * this fills the trip form for a flight today; any other flight is entered by hand.
  */
 import { istInputValue } from './time'
 import type { Direction } from './trip'
@@ -9,6 +8,8 @@ import type { Direction } from './trip'
 export interface FlightInfo {
   /** As the schedule writes it: "6E2045". */
   flight: string
+  /** "scheduled", or "cancelled", "delayed" and the like. */
+  status: string
   /** IATA codes of the two ends. */
   from: string
   to: string
@@ -35,6 +36,7 @@ export function cleanFlight(value: unknown): FlightInfo | null {
   if (!flight || !from || !to || !departure) return null
   return {
     flight,
+    status: text(body.status, /^[a-z]{3,12}$/) ?? 'scheduled',
     from,
     to,
     departure,

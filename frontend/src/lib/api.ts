@@ -94,7 +94,7 @@ export interface ApiClient {
   observations(station?: string): Promise<Observation[]>
   /** The forecast issued about a day ago, for checking against what was observed since. */
   lookback(station?: string): Promise<Forecast>
-  /** A flight in about the next ten hours, by number; null when the schedule has none. */
+  /** A flight today, by number; null when the schedule has none. */
   flight(number: string): Promise<FlightInfo | null>
   /** Signed in with an id token, or as a guest (tighter limits) when idToken is null. */
   askAgent(
@@ -121,7 +121,7 @@ export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
         // A made-up morning departure from Delhi, on the half hour, a few hours from now.
         const departs = Math.ceil((Date.now() + 4 * 3_600_000) / 1_800_000) * 1_800_000
         return {
-          flight: number, from: 'DEL', to: 'BOM', fromStation: 'VIDP', toStation: null,
+          flight: number, status: 'scheduled', from: 'DEL', to: 'BOM', fromStation: 'VIDP', toStation: null,
           departure: new Date(departs).toISOString(),
           arrival: new Date(departs + 2 * 3_600_000).toISOString(),
         }

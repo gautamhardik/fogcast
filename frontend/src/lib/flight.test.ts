@@ -3,6 +3,7 @@ import { cleanFlight, fillFromFlight, flightNumber, type FlightInfo } from './fl
 
 const base: FlightInfo = {
   flight: '6E2045',
+  status: 'scheduled',
   from: 'DEL',
   to: 'LKO',
   departure: '2026-12-20T01:00:00+00:00',
