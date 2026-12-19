@@ -42,6 +42,8 @@ FLIGHT_KEY_PARAMETER = os.environ.get("FLIGHT_KEY_PARAMETER", "")
 FLIGHT_DAILY_CAP = int(os.environ.get("FLIGHT_DAILY_CAP", "30"))
 FLIGHT_CACHE_MIN = 30
 FLIGHT_URL = "https://airlabs.co/api/v9/schedules"
+# The provider's firewall turns away Python's default client name, so the request names itself.
+FLIGHT_AGENT = "fogcast/1.0 (+https://github.com/gautamhardik/fogcast)"
 _flight_key: str | None = None
 PUSH_HOSTS = (
     "fcm.googleapis.com",
@@ -281,11 +283,17 @@ def _airlabs_key() -> str:
 def _fetch_schedule(number: str) -> object:
     """The provider's rows for one flight number. Raises on any failure."""
     query = urlencode({"api_key": _airlabs_key(), "flight_iata": number})
-    request = Request(f"{FLIGHT_URL}?{query}", headers={"Accept": "application/json"})  # noqa: S310
+    headers = {"Accept": "application/json", "User-Agent": FLIGHT_AGENT}
+    request = Request(f"{FLIGHT_URL}?{query}", headers=headers)  # noqa: S310
     with urlopen(request, timeout=5) as reply:  # noqa: S310
         body = json.loads(reply.read(2_000_000))
-    if not isinstance(body, dict) or "error" in body:
-        raise ValueError("provider refused the request")
+    if not isinstance(body, dict):
+        raise ValueError("provider sent something other than an object")
+    if "error" in body:
+        # The provider's own code (for example unknown_api_key) says what to fix; never the key.
+        error = body["error"]
+        code = error.get("code") if isinstance(error, dict) else None
+        raise ValueError(f"provider refused the request: {code if isinstance(code, str) else 'unknown'}")
     return body.get("response")
 
 
