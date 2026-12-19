@@ -255,7 +255,7 @@ airport on the shared model) at build time.
 | What | Where it is kept | For how long |
 | --- | --- | --- |
 | Spoken questions (microphone) | Turned into text by the browser's own speech service (in Chrome, Google's); Fogcast receives only the text | Not kept by Fogcast |
-| Assistant conversations | Only in the browser tab (`sessionStorage`); the last 10 turns go with each question | Until the tab is closed or you sign out |
+| Assistant conversations | Only in the page's memory, never in storage; the last 10 turns go with each question | Until you press Clear chat, reload the page or sign out |
 | Question and answer text | Not stored or logged on the server: Bedrock invocation logging is off and traces do not capture responses | Not kept |
 | Account (Google) | Amazon Cognito: email, user id and the link to the Google account; no password | Until the account is deleted |
 | Flight-watch alerts | DynamoDB: the browser's push subscription, the airport and the flight time; no name, account or address | Until you stop watching, or 2 hours after the flight |

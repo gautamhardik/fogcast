@@ -277,4 +277,5 @@ export const HI: Record<string, string> = {
   'A message or reminder, drafted but never sent for you': 'संदेश या रिमाइंडर, तैयार किया गया पर आपकी ओर से कभी भेजा नहीं गया',
   'Fly when it is': 'उड़ान तब, जब मौसम',
   clear: 'साफ़',
+  'Clear chat': 'चैट साफ़ करें',
 }

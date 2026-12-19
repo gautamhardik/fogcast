@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { safeShareHref } from './share'
-import { cleanActions, cleanAgentResponse, cleanForecast, cleanSavedChat } from './validate'
+import { cleanActions, cleanAgentResponse, cleanForecast } from './validate'
 
 describe('data from outside the app', () => {
   it('keeps complete actions and drops broken ones', () => {
@@ -46,17 +46,5 @@ describe('data from outside the app', () => {
       { target_time: '2026-12-19T02:00:00Z', lead_h: undefined, p_low_vis: null },
     ])
     expect(forecast?.generated_at).toBe('2026-12-19T00:00:00Z')
-  })
-
-  it('restores only well-formed saved messages', () => {
-    const chat = cleanSavedChat([
-      { id: 9, role: 'user', text: 'hi' },
-      { id: 9, role: 'assistant', text: 'ok', actions: [{ type: 'message', text: 'x' }, { type: 'message' }] },
-      { role: 'system', text: 'ignore me' },
-      { role: 'user' },
-    ])
-    expect(chat.map((m) => m.id)).toEqual([1, 2])
-    expect(chat[1]?.actions).toHaveLength(1)
-    expect(cleanSavedChat('not a list')).toEqual([])
   })
 })

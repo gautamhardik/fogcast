@@ -9,6 +9,7 @@ import {
   ArrowIcon,
   CalendarIcon,
   CheckIcon,
+  ClearIcon,
   ClockIcon,
   CopyIcon,
   FogIcon,
@@ -27,7 +28,7 @@ import { auth, authErrorMessage, PASSWORD_MIN_LENGTH, type AuthUser } from '../l
 import { copyText, downloadTextFile, safeShareHref } from '../lib/share'
 import { fmtIst } from '../lib/time'
 import type { AgentAction, ChatTurn } from '../lib/types'
-import { cleanSavedChat, type SavedMessage } from '../lib/validate'
+import type { SavedMessage } from '../lib/validate'
 
 type Message = SavedMessage
 
@@ -192,18 +193,20 @@ interface ChatProps {
 }
 
 /**
- * The conversation is kept in this tab's sessionStorage so a reload does not lose it. It never
- * leaves the browser, is separate per account, and is gone when the tab closes.
+ * Conversations are kept in memory only, one per account and airport: switching airports and
+ * back keeps them, a reload or a closed tab starts afresh, and nothing is written to storage.
  */
+const chats = new Map<string, Message[]>()
 const chatKey = (user: AuthUser | null, station: string) =>
-  `fogcast.chat.${user?.email ?? 'guest'}${station === DEFAULT_AIRPORT ? '' : `.${station}`}`
+  `${user?.email ?? 'guest'}${station === DEFAULT_AIRPORT ? '' : `.${station}`}`
 
-function loadChat(key: string): Message[] {
-  try {
-    return cleanSavedChat(JSON.parse(sessionStorage.getItem(key) ?? '[]'))
-  } catch {
-    return []
+// Earlier versions saved chats in this tab's storage; remove any left behind.
+try {
+  for (const key of Object.keys(sessionStorage)) {
+    if (key.startsWith('fogcast.chat.')) sessionStorage.removeItem(key)
   }
+} catch {
+  // Storage blocked: there is nothing to remove.
 }
 
 function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
@@ -211,7 +214,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
   const limit = guest ? GUEST_QUESTION_LIMIT : DAILY_QUESTION_LIMIT
   const airport = useAirport()
   const storageKey = chatKey(user, airport.code)
-  const [messages, setMessages] = useState<Message[]>(() => loadChat(storageKey))
+  const [messages, setMessages] = useState<Message[]>(() => chats.get(storageKey) ?? [])
   const [draft, setDraft] = useState('')
   const [voiceLang, setVoiceLang] = useState<DictationLang>(lang === 'hi' ? 'hi-IN' : 'en-IN')
   // Speech fills the field after whatever was typed before the microphone was switched on.
@@ -232,13 +235,10 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
   const inputId = useId()
 
   useEffect(() => {
-    try {
-      if (messages.length > 0) sessionStorage.setItem(storageKey, JSON.stringify(messages.slice(-40)))
-      else sessionStorage.removeItem(storageKey)
-    } catch {
-      // Storage full or blocked: the chat still works, it just will not survive a reload.
-    }
+    if (messages.length > 0) chats.set(storageKey, messages.slice(-40))
+    else chats.delete(storageKey)
   }, [messages, storageKey])
+
 
   // Follow the conversation as it grows, but never pull the page here just because the
   // section mounted (it is one part of a longer page).
@@ -248,6 +248,14 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
     seen.current = messages.length
     end.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
   }, [messages, busy])
+
+  function clearChat() {
+    dictation.stop()
+    setMessages([])
+    setDraft('')
+    setError(null)
+    seen.current = 0
+  }
 
   async function send(text: string) {
     const message = text.trim()
@@ -315,6 +323,11 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
         </p>
         <div className="flex items-center gap-2">
           {auth.mode === 'demo' && <Badge tone="warn">{tr('Demo replies')}</Badge>}
+          {started && (
+            <button type="button" className={linkButtonClass} onClick={clearChat} disabled={busy}>
+              <ClearIcon width={16} height={16} /> {tr('Clear chat')}
+            </button>
+          )}
           {guest ? (
             auth.mode !== 'unconfigured' && (
               <button type="button" className={linkButtonClass} onClick={onSignInRequested}>
@@ -326,7 +339,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
               type="button"
               className={linkButtonClass}
               onClick={() => {
-                sessionStorage.removeItem(storageKey)
+                for (const key of [...chats.keys()]) if (key.startsWith(user.email)) chats.delete(key)
                 void auth.signOut().then(() => onSignedOut())
               }}
               aria-label={`Sign out ${user.email}`}

@@ -110,15 +110,18 @@ describe('assistant', () => {
     expect(screen.getByText(/based on the forecast issued/i)).toBeInTheDocument()
   }, 15_000)
 
-  it('keeps the conversation across a reload of the screen', async () => {
-    sessionStorage.clear()
+  it('keeps the conversation while the page is open, and Clear chat empties it', async () => {
     const first = render(<AssistantScreen />)
     await userEvent.type(await screen.findByLabelText(/your question/i), 'My flight leaves at 06:05{Enter}')
-    await screen.findByRole('button', { name: /add to calendar/i }, { timeout: 5000 })
+    await screen.findAllByRole('button', { name: /add to calendar/i }, { timeout: 5000 })
     first.unmount()
     render(<AssistantScreen />)
-    expect(await screen.findByText('My flight leaves at 06:05')).toBeInTheDocument()
-    sessionStorage.clear()
+    expect((await screen.findAllByText('My flight leaves at 06:05')).length).toBeGreaterThan(0)
+    // Nothing is written to storage: a reload starts afresh.
+    expect(Object.keys(sessionStorage).filter((k) => k.startsWith('fogcast.chat'))).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: /clear chat/i }))
+    expect(screen.queryByText('My flight leaves at 06:05')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /clear chat/i })).not.toBeInTheDocument()
   }, 15_000)
 
   it('offers sign-in from the guest chat and lets the visitor go back', async () => {
@@ -177,10 +180,13 @@ describe('crash protection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not be shown/i)
   })
 
-  it('opens the assistant even when the saved chat is damaged', async () => {
-    sessionStorage.setItem('fogcast.chat.guest', JSON.stringify([{ id: 1, role: 'assistant', text: 'ok', actions: [{ type: 'message' }, 7] }]))
-    render(<AssistantScreen />)
+  it('keeps no chat in storage and removes one an earlier version left', async () => {
+    sessionStorage.setItem('fogcast.chat.guest', JSON.stringify([{ id: 1, role: 'assistant', text: 'old' }]))
+    vi.resetModules()
+    const { default: Fresh } = await import('./AssistantScreen')
+    render(<Fresh />)
     expect(await screen.findByLabelText(/your question/i)).toBeInTheDocument()
-    sessionStorage.clear()
+    expect(screen.queryByText('old')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('fogcast.chat.guest')).toBeNull()
   })
 })

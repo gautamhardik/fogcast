@@ -117,34 +117,10 @@ function cleanSteps(value: unknown): string[] {
   return (value as unknown[]).filter((s): s is string => typeof s === 'string' && /^[a-z_]{3,40}$/.test(s)).slice(0, 8)
 }
 
+/** A message as the chat keeps it in memory. */
 export interface SavedMessage extends ChatTurn {
   id: number
   actions?: AgentAction[]
   steps?: string[]
   forecast?: AgentResponse['forecast']
-}
-
-/** A chat restored from storage: only well-formed messages, with their actions re-checked. */
-export function cleanSavedChat(value: unknown, limit = 40): SavedMessage[] {
-  if (!Array.isArray(value)) return []
-  const messages: SavedMessage[] = []
-  for (const item of value as unknown[]) {
-    if (!isObject(item) || !isText(item.text)) continue
-    if (item.role !== 'user' && item.role !== 'assistant') continue
-    const forecast = isObject(item.forecast) && isTime(item.forecast.issue_time) ? item.forecast : null
-    messages.push({
-      id: messages.length + 1,
-      role: item.role,
-      text: item.text,
-      actions: item.role === 'assistant' ? cleanActions(item.actions) : undefined,
-      steps: item.role === 'assistant' ? cleanSteps(item.steps) : undefined,
-      forecast: forecast
-        ? {
-            issue_time: forecast.issue_time as string,
-            model_version: isText(forecast.model_version) ? forecast.model_version : null,
-          }
-        : undefined,
-    })
-  }
-  return messages.slice(-limit)
 }
