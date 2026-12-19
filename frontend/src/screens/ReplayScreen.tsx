@@ -56,6 +56,18 @@ function useGlide(target: HourRisk[], ms = 750): HourRisk[] {
 
 const STEP_MS = 1100
 
+/**
+ * Nights that made the news, keyed by airport and night. The figures are the outlet's, for the
+ * morning the night ends on.
+ */
+const IN_THE_NEWS: Record<string, { text: string; source: string; url: string }> = {
+  'VIDP/2025-12-29': {
+    text: 'The morning after, 30 December 2025, fog at Delhi cancelled at least 118 flights, diverted 16 and delayed 130.',
+    source: 'Business Today',
+    url: 'https://www.businesstoday.in/india/story/fog-disruptions-118-flights-cancelled-many-redirected-at-delhi-airport-508619-2025-12-30',
+  },
+}
+
 function Replay() {
   const airport = useAirport()
   // The airport whose nights are playing: the selected one, or Delhi if it has none.
@@ -77,7 +89,8 @@ function Replay() {
         const real = all.filter((name) => name !== SAMPLE)
         const list = real.length > 0 ? real : all
         setNights(list)
-        setSelected(list[0] ?? null)
+        // Open on a night people remember, when this airport has one.
+        setSelected(list.find((name) => IN_THE_NEWS[`${station}/${name}`]) ?? list[0] ?? null)
         if (list.length === 0) setError('No replay nights have been published yet.')
       })
       .catch(() => live && setError('Could not load the list of replay nights.'))
@@ -167,6 +180,7 @@ function Replay() {
 
   const issue = night.issues[index]
   const issued = new Date(issue?.issue_time ?? 0)
+  const news = selected ? IN_THE_NEWS[`${source}/${selected}`] : undefined
   const domain: [Date, Date] = [firstObserved.time, lastObserved.time]
   const inDomain = drawn.filter((h) => h.time >= domain[0] && h.time <= domain[1])
   const points = observed.filter((o): o is typeof o & { visM: number } => typeof o.visM === 'number')
@@ -186,6 +200,14 @@ function Replay() {
             Step through the forecasts as they were issued. Pale bands mark the hours when dense
             fog was actually observed.
           </p>
+          {news && (
+            <p className="mt-3 max-w-2xl border-l-2 border-beacon/70 pl-3 text-sm text-mist-100">
+              {news.text}{' '}
+              <a className="underline decoration-mist-50/30 underline-offset-2 hover:decoration-mist-50" href={news.url} target="_blank" rel="noopener noreferrer">
+                {news.source}
+              </a>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {selected === SAMPLE && <Badge tone="warn">Synthetic sample data</Badge>}
