@@ -10,7 +10,8 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useElementWidth } from '../../hooks/useElementWidth'
 import { BAND_COLOR, BAND_LABEL, fmtPercent, HIGH_MIN, LOW_MAX, riskBand } from '../../lib/risk'
-import { fmtIst, fmtIstClock, fmtIstDay, fromIst, HOUR_MS, istParts } from '../../lib/time'
+import { dayLabel } from './days'
+import { fmtIst, fmtIstClock, fromIst, HOUR_MS, istParts } from '../../lib/time'
 import type { HourRisk } from '../../lib/trip'
 
 export interface RiskChartProps {
@@ -225,7 +226,7 @@ export function RiskChart({
               <line y1={-18} y2={innerH} stroke="#fff" strokeOpacity="0.16" />
               {x(tick) < innerW - 70 && (
                 <text x={8} y={-12} className="fill-mist-200 text-[11px] font-semibold">
-                  {fmtIstDay(tick)}
+                  {dayLabel(tick, midnights, x)}
                 </text>
               )}
             </g>
@@ -305,8 +306,10 @@ export function RiskChart({
           {marker && x(marker.time) >= 0 && x(marker.time) <= innerW && (
             // Positioned with a CSS transform so the marker glides when its time changes.
             <g style={{ transform: `translateX(${x(marker.time)}px)`, transition: 'transform 700ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
-              <line y1={-4} y2={innerH} stroke="#f5c265" strokeOpacity="0.9" strokeDasharray="2 4" />
-              <text y={-10} textAnchor="middle" className="fill-beacon text-[10px] font-semibold tracking-[0.14em]">
+              {/* Its label sits on its own line above the day names, which it would otherwise
+                  cover on a narrow chart. */}
+              <line y1={-24} y2={innerH} stroke="#f5c265" strokeOpacity="0.9" strokeDasharray="2 4" />
+              <text y={-29} textAnchor="middle" className="fill-beacon text-[10px] font-semibold tracking-[0.14em]">
                 {marker.label}
               </text>
             </g>

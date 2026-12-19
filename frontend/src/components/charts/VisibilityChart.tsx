@@ -4,6 +4,7 @@ import { scaleLog, scaleTime } from '@visx/scale'
 import { LinePath } from '@visx/shape'
 import { useElementWidth } from '../../hooks/useElementWidth'
 import { BAND_COLOR, LOW_VIS_M } from '../../lib/risk'
+import { dayLabel } from './days'
 import { fmtIstClock, fmtIstDay, fromIst, HOUR_MS, istParts } from '../../lib/time'
 
 export interface VisibilityPoint {
@@ -76,7 +77,7 @@ export function VisibilityChart({
               <line y1={-12} y2={innerH} stroke="#fff" strokeOpacity="0.16" />
               {x(tick) < innerW - 70 && (
                 <text x={8} y={-8} className="fill-mist-200 text-[11px] font-semibold">
-                  {fmtIstDay(tick)}
+                  {dayLabel(tick, midnights, x)}
                 </text>
               )}
             </g>
