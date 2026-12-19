@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/gautamhardik/fogcast/actions/workflows/ci.yml/badge.svg)](https://github.com/gautamhardik/fogcast/actions/workflows/ci.yml)
 
+**Live: [main.d255qpvhff3obw.amplifyapp.com](https://main.d255qpvhff3obw.amplifyapp.com)**, no account needed. Forecasts refresh every 30 minutes.
+
+![The forecast for Varanasi: "Dense fog is likely" on Monday around 06:30, a 71% peak chance, and the hour-by-hour risk, over a 3D runway in fog](.github/readme/forecast.jpg)
+
 Every winter, dense fog over the north Indian plain delays, diverts and cancels flights, and
 travellers usually find out at the airport. Fogcast forecasts, hour by hour for the next 48
 hours, the chance that visibility at an airport falls below 550 m (the level at which
@@ -16,7 +20,39 @@ Patna, Kolkata and Guwahati.
 - **Assistant**: ask in plain words; it answers from the live forecast and drafts a message or
   a calendar reminder for you to send or save. It never sends anything itself.
 - **Replay and track record**: past foggy nights played back hour by hour, and each airport's
-  results on two winters the model never saw.
+  results on two winters the model never saw. Where the model rarely caught fog in testing
+  (Patna, Kolkata, Guwahati), the forecast says so next to the number.
+
+## How it runs on AWS
+
+```mermaid
+flowchart LR
+  SCH["EventBridge Scheduler<br/>every 30 min"] --> FJ["Lambda: forecast job<br/>(container, LightGBM)"]
+  METAR["Airport reports (METAR)"] --> FJ
+  WX["Weather forecasts<br/>(Open-Meteo)"] --> FJ
+  REG["S3 model registry<br/>+ SSM live version"] --> FJ
+  FJ --> DB[("DynamoDB")]
+  WEB["Amplify Hosting<br/>React + three.js"] --> API["API Gateway<br/>HTTP API"]
+  API --> RD["Lambda: read API"] --> DB
+  API --> AG["Lambda: trip agent<br/>(container, Strands Agents)"]
+  AG --> BR["Amazon Bedrock<br/>Nova Lite"]
+  AG --> DB
+  COG["Cognito<br/>Google sign-in"] -.-> API
+  CW["CloudWatch alarms"] --> SNS["SNS email"]
+```
+
+| Service | What it does here |
+| --- | --- |
+| EventBridge Scheduler | Runs the forecast job every 30 minutes |
+| Lambda (2 container images, 2 zip functions) | Forecast job, read API, trip agent, sign-up gate |
+| S3 + Systems Manager Parameter Store | Versioned model registry; the live model version is one parameter, so rollback is one write |
+| DynamoDB | Forecasts, observations, the airport directory and daily question quotas (single table, TTL) |
+| API Gateway (HTTP API) | Public read routes, the guest and signed-in assistant routes, per-route throttles |
+| Amazon Bedrock (Nova Lite) via Strands Agents | The trip assistant, which calls the forecast and trip tools instead of guessing |
+| Cognito | Google sign-in for more assistant questions |
+| Amplify Hosting | The web app, with security headers |
+| CloudWatch + SNS | Eight alarms: errors, failed or unpublished forecasts, failed airports, Bedrock token use, quota refusals |
+| CloudFormation (SAM) + GitHub OIDC | Everything above is code, deployed on every push to `main` without stored AWS keys |
 
 ## The model
 
@@ -140,10 +176,14 @@ Guarding the Bedrock spend, since the guest route is open to anyone:
 
 ## Web app (`frontend/`)
 
-A static single-page app with four screens: the 48 h fog timeline, a trip check that needs no
-sign-in, the trip assistant (open to guests; sign in with Google or email for more questions) and a replay of past nights with the model's track
-record. The backdrop is a WebGL runway scene whose fog thickens with the forecast risk; it falls
-back to a CSS sky without WebGL and holds still under `prefers-reduced-motion`.
+A static single-page app on one continuous page: the 48 h fog forecast, a trip check that needs
+no sign-in, the trip assistant (open to guests; sign in with Google for more questions) and a
+replay of past nights with the model's track record. Behind it is a WebGL scene of a runway on
+final approach: the fog thickens with the forecast risk and the camera flies down the approach
+as the page scrolls. It falls back to a CSS sky without WebGL and holds still under
+`prefers-reduced-motion`.
+
+![The opening: the Fogcast wordmark over a runway on final approach, its lights coming on as visibility counts down](.github/readme/opening.jpg)
 
 ```bash
 cd frontend
@@ -167,7 +207,8 @@ and fill in the stack outputs:
 The trip check uses the same rules as the trip agent (`frontend/src/lib/trip.ts` is a port of
 `backend/agent/logic.py`, with the same test cases). Replay nights are static files in
 `frontend/public/data/replay/`, listed in `index.json`; the track record is copied from
-`ml/reports/model_eval.json` at build time.
+`ml/reports/model_eval.json` (Delhi-only model) and `ml/reports/regional_eval.json` (each
+airport on the shared model) at build time.
 
 ## Privacy
 
@@ -179,6 +220,11 @@ The trip check uses the same rules as the trip agent (`frontend/src/lib/trip.ts`
 | Daily question counters | DynamoDB, keyed by user id, or for guests by a keyed hash of the address whose key is deleted after 2 days | 2 days |
 | Agent logs | CloudWatch: question length, token count, tools used; no message text | 14 days |
 | API access logs | CloudWatch: source IP, route, status, latency | 14 days |
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The data it uses keeps its own terms, listed
+below; the Open-Meteo APIs are free for non-commercial use.
 
 ## Data sources
 
