@@ -116,11 +116,10 @@ def main(model_dir: str, data_dir: str, out_dir: str, *nights: str) -> None:
         written.append(night)
 
     index = out / "index.json"
-    known = json.loads(index.read_text())["nights"] if index.exists() else []
-    nights_all = sorted(set(known) | set(written))
-    index.write_text(
-        json.dumps({"nights": nights_all}, indent=2) + "\n", encoding="utf-8", newline="\n"
-    )
+    # The index also lists the other airports' nights (scripts/make_replay_regional.py): keep them.
+    data = json.loads(index.read_text()) if index.exists() else {}
+    data["nights"] = sorted(set(data.get("nights", [])) | set(written))
+    index.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
