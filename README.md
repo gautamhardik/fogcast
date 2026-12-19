@@ -124,8 +124,8 @@ ten hours only, so this covers a flight tonight or early tomorrow; any other fli
 by day and time. It is off by default. To switch it on, store the key as the SSM SecureString
 `/fogcast/dev/airlabs-key` and set the repository variable `FLIGHT_LOOKUP` to `true`.
 
-**What it does not do.** It forecasts fog, not airline decisions: it has no schedules or delay
-data, and a probability is not a guarantee.
+**What it does not do.** It forecasts fog, not airline decisions: it has no delay or
+cancellation data, and a probability is not a guarantee.
 
 To retrain: `fetch_metar.py` and `fetch_weather.py` per airport, then `build_regional.py` and
 `train_regional.py` (see each script's docstring), then `publish_model.py`.
