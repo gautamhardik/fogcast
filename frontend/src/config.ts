@@ -22,6 +22,8 @@ export interface AppConfig {
   guestLimit: number
   /** Public Web Push key; empty when the deployment has no flight-watch alerts. */
   vapidPublicKey: string
+  /** True when the deployment can look a flight up by its number. */
+  flightLookup: boolean
 }
 
 const count = (value: string | undefined, fallback: number): number => {
@@ -46,6 +48,7 @@ export function readConfig(env: Record<string, string | undefined>): AppConfig {
     dailyLimit: count(env.VITE_DAILY_LIMIT, 20),
     guestLimit: count(env.VITE_GUEST_LIMIT, 15),
     vapidPublicKey: clean(env.VITE_VAPID_PUBLIC_KEY),
+    flightLookup: demo || clean(env.VITE_FLIGHT_LOOKUP) === 'true',
     emailSignUp: clean(env.VITE_EMAIL_SIGN_UP) !== 'false',
     googleSignIn: !demo && authDomain !== '' && clean(env.VITE_GOOGLE_SIGN_IN) === 'true',
   }

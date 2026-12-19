@@ -86,6 +86,16 @@ export const HI: Record<string, string> = {
   'Leave by': 'निकलने का समय',
 
   // Trip check
+  'Flight number (optional)': 'उड़ान संख्या (वैकल्पिक)',
+  Find: 'खोजें',
+  'Finding…': 'खोज रहे हैं…',
+  departs: 'प्रस्थान',
+  lands: 'आगमन',
+  'For flights in the next 10 hours. For any other flight, set the day and time.': 'अगले 10 घंटों की उड़ानों के लिए। किसी और उड़ान के लिए दिन और समय चुनें।',
+  'Enter a flight number like 6E 2045.': 'उड़ान संख्या लिखें, जैसे 6E 2045।',
+  'No such flight at these airports in the next 10 hours. Enter the time below.': 'अगले 10 घंटों में इन हवाई अड्डों पर ऐसी कोई उड़ान नहीं मिली। नीचे समय भरें।',
+  'Flight lookup has reached its limit for today. Enter the time below.': 'उड़ान खोज की आज की सीमा पूरी हो गई। नीचे समय भरें।',
+  'Flight lookup is unavailable right now. Enter the time below.': 'उड़ान खोज अभी उपलब्ध नहीं है। नीचे समय भरें।',
   'Trip check · no sign-in': 'यात्रा जाँच · साइन-इन नहीं चाहिए',
   'Will fog affect *my flight?*': 'क्या कोहरा *मेरी उड़ान* पर असर डालेगा?',
   'Enter your flight. You get the chance of dense fog around it, when to leave home, and clearer times nearby.':

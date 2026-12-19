@@ -1,6 +1,7 @@
 /** Client for the Fogcast HTTP API, with a demo mode that serves local sample data. */
 import { config, type AppConfig } from '../config'
 import { DEFAULT_AIRPORT } from './airports'
+import { cleanFlight, type FlightInfo } from './flight'
 import { cleanAgentResponse, cleanAirports, cleanForecast, cleanObservations } from './validate'
 import { demoAgentReply, demoAirports, demoForecast, demoObservations } from '../demo/fixtures'
 import type {
@@ -93,6 +94,8 @@ export interface ApiClient {
   observations(station?: string): Promise<Observation[]>
   /** The forecast issued about a day ago, for checking against what was observed since. */
   lookback(station?: string): Promise<Forecast>
+  /** A flight in about the next ten hours, by number; null when the schedule has none. */
+  flight(number: string): Promise<FlightInfo | null>
   /** Signed in with an id token, or as a guest (tighter limits) when idToken is null. */
   askAgent(
     message: string,
@@ -113,6 +116,16 @@ export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
       forecast: async (station) => demoForecast(new Date(), station),
       observations: async (station) => demoObservations(new Date(), station),
       lookback: async (station) => demoForecast(new Date(Date.now() - 24 * 3_600_000), station),
+      flight: async (number) => {
+        await delay(demoDelayMs)
+        // A made-up morning departure from Delhi, on the half hour, a few hours from now.
+        const departs = Math.ceil((Date.now() + 4 * 3_600_000) / 1_800_000) * 1_800_000
+        return {
+          flight: number, from: 'DEL', to: 'BOM', fromStation: 'VIDP', toStation: null,
+          departure: new Date(departs).toISOString(),
+          arrival: new Date(departs + 2 * 3_600_000).toISOString(),
+        }
+      },
       askAgent: async (message, _history, _token, station) => {
         await delay(demoDelayMs)
         return demoAgentReply(message.slice(0, MAX_MESSAGE_CHARS), new Date(), station)
@@ -137,6 +150,15 @@ export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
       )
       if (!forecast) throw new Error('The earlier forecast could not be read.')
       return forecast
+    },
+    flight: async (number) => {
+      try {
+        const url = `${cfg.apiUrl}/flight?number=${encodeURIComponent(number)}`
+        return cleanFlight(await request<unknown>(url, {}, 12_000))
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null
+        throw error
+      }
     },
     askAgent: async (message, history, idToken, station) =>
       cleanAgentResponse(await request<unknown>(

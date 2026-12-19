@@ -9,6 +9,9 @@ import { TimePicker } from '../components/TimePicker'
 import { Card, ErrorNote, linkButtonClass, RiskPill, RiskRing, Segmented } from '../components/ui'
 import { routeHref } from '../hooks/useHashRoute'
 import { useNow } from '../hooks/useNow'
+import { config } from '../config'
+import { api, ApiError } from '../lib/api'
+import { fillFromFlight, flightNumber } from '../lib/flight'
 import { useForecast } from '../lib/forecastStore'
 import { fogConsequence } from '../lib/landing'
 import { BAND_ADVICE, BAND_COLOR, fmtPercent, riskBand } from '../lib/risk'
@@ -86,7 +89,7 @@ function Breakdown({ parts }: { parts: { label: string; minutes: number; color: 
 }
 
 export function TripScreen() {
-  const { airport, forecast, hours, loading, error, reload } = useForecast()
+  const { airport, forecast, hours, loading, error, reload, selectAirport } = useForecast()
   const now = useNow()
   const formId = useId()
   const watch = useWatch()
@@ -108,6 +111,8 @@ export function TripScreen() {
       : null,
   )
   const [copied, setCopied] = useState(false)
+  const [flightNo, setFlightNo] = useState('')
+  const [lookup, setLookup] = useState<{ state: 'idle' | 'busy' | 'found' | 'failed'; note: string }>({ state: 'idle', note: '' })
   /** Whether alerts with the page closed were switched on for the watched flight. */
   const [alerts, setAlerts] = useState<PushResult | null>(null)
 
@@ -126,6 +131,38 @@ export function TripScreen() {
       : null
   const changed =
     draft !== null && checked !== null && JSON.stringify(draft) !== JSON.stringify(checked)
+
+  /** Fills the form from a flight number; the traveller still presses Check. */
+  async function findFlight() {
+    const number = flightNumber(flightNo)
+    if (!number) {
+      setLookup({ state: 'failed', note: tr('Enter a flight number like 6E 2045.') })
+      return
+    }
+    setLookup({ state: 'busy', note: '' })
+    try {
+      const info = await api.flight(number)
+      const fill = info ? fillFromFlight(info, airport.code) : null
+      if (!info || !fill) {
+        setLookup({ state: 'failed', note: tr('No such flight at these airports in the next 10 hours. Enter the time below.') })
+        return
+      }
+      if (fill.station !== airport.code) selectAirport(fill.station)
+      setDay(fill.flight.slice(0, 10))
+      setClock(fill.flight.slice(11, 16))
+      setDirection(fill.direction)
+      setLookup({
+        state: 'found',
+        note: `${info.flight} · ${info.from} → ${info.to} · ${fill.direction === 'departure' ? tr('departs') : tr('lands')} ${fill.flight.slice(11, 16)} IST`,
+      })
+    } catch (error) {
+      const limit = error instanceof ApiError && error.status === 429
+      setLookup({
+        state: 'failed',
+        note: limit ? tr('Flight lookup has reached its limit for today. Enter the time below.') : tr('Flight lookup is unavailable right now. Enter the time below.'),
+      })
+    }
+  }
 
   function check() {
     if (!draft) return
@@ -288,6 +325,47 @@ export function TripScreen() {
             check()
           }}
         >
+          {config.flightLookup && (
+            <div className="sm:col-span-2">
+              <label htmlFor={`${formId}-number`} className="eyebrow mb-2 block">
+                {tr('Flight number (optional)')}
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id={`${formId}-number`}
+                  value={flightNo}
+                  onChange={(event) => setFlightNo(event.target.value.slice(0, 10))}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      void findFlight()
+                    }
+                  }}
+                  placeholder="6E 2045"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  aria-describedby={`${formId}-number-note`}
+                  className="glass-soft min-h-12 min-w-0 flex-1 rounded-2xl px-4 text-base uppercase text-mist-50 placeholder:text-mist-400 placeholder:normal-case focus:outline-none focus:ring-2 focus:ring-mist-50/40"
+                />
+                <button
+                  type="button"
+                  onClick={() => void findFlight()}
+                  disabled={lookup.state === 'busy' || flightNo.trim() === ''}
+                  className="min-h-12 rounded-2xl border border-mist-50/25 px-5 text-sm font-medium text-mist-50 transition duration-300 hover:border-mist-50/60 disabled:opacity-45"
+                >
+                  {lookup.state === 'busy' ? tr('Finding…') : tr('Find')}
+                </button>
+              </div>
+              <p
+                id={`${formId}-number-note`}
+                aria-live="polite"
+                className={cx('mt-2 text-xs', lookup.state === 'found' ? 'text-risk-low' : lookup.state === 'failed' ? 'text-beacon' : 'text-mist-300')}
+              >
+                {lookup.note || tr('For flights in the next 10 hours. For any other flight, set the day and time.')}
+              </p>
+            </div>
+          )}
           <fieldset>
             <legend className="eyebrow mb-2">{tr('Flight day')}</legend>
             <div className="flex flex-wrap gap-2">

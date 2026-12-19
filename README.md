@@ -118,6 +118,12 @@ test scores are slightly optimistic for those choices. The baselines, features a
 method were fixed beforehand, and the live "checked against reality" card is the check that
 does not depend on any of this.
 
+**Flight numbers (optional).** The trip check can fill itself from a flight number, using the
+[AirLabs](https://airlabs.co) schedules feed. Its free plan lists flights for about the next
+ten hours only, so this covers a flight tonight or early tomorrow; any other flight is entered
+by day and time. It is off by default. To switch it on, store the key as the SSM SecureString
+`/fogcast/dev/airlabs-key` and set the repository variable `FLIGHT_LOOKUP` to `true`.
+
 **What it does not do.** It forecasts fog, not airline decisions: it has no schedules or delay
 data, and a probability is not a guarantee.
 
@@ -176,6 +182,7 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
 | `GET /observations?station=VIAR` | public | Observed visibility, last 48 h |
 | `GET /lookback?station=VIAR` | public | The forecast issued about a day ago, for checking against what was observed |
 | `POST /watch`, `POST /unwatch` | public | Start or stop alerts for one flight on one browser (push-service addresses only, 500 watches at most, 1 request/s) |
+| `GET /flight?number=6E2045` | public | Scheduled times for a flight in about the next 10 hours, to fill the trip check (optional; off unless a schedule key is configured; answers cached 30 min, 30 outside requests a day, 1 request/s) |
 | `GET /health` | public | 200 when a forecast is fresher than 90 min, else 503 |
 | `POST /agent` | Cognito JWT | Trip agent (20 questions per user per day) |
 | `POST /agent/guest` | public | Trip agent for visitors without an account (see limits below) |
