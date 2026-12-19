@@ -64,6 +64,13 @@ Parameters:
     MinValue: 0
     MaxValue: 2000
     Description: Questions all guests together may ask per day (IST).
+  FlightLookup:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      Look up a flight's scheduled time from its number. Needs the provider key in the SSM
+      SecureString /fogcast/<Env>/airlabs-key first.
   EmailSignUp:
     Type: String
     AllowedValues: ["true", "false"]
@@ -96,6 +103,7 @@ Conditions:
   IsProd: !Equals [!Ref Env, prod]
   BlocksEmailSignUp: !Equals [!Ref EmailSignUp, "false"]
   HasGoogle: !Not [!Equals [!Ref GoogleClientId, ""]]
+  HasFlightLookup: !Equals [!Ref FlightLookup, "true"]
 
 Globals:
   Function:
@@ -316,6 +324,10 @@ Resources:
         "POST /unwatch":
           ThrottlingBurstLimit: 5
           ThrottlingRateLimit: 1
+        # Each uncached lookup spends one request of a small outside quota.
+        "GET /flight":
+          ThrottlingBurstLimit: 3
+          ThrottlingRateLimit: 1
       AccessLogSettings:
         DestinationArn: !GetAtt ApiAccessLogGroup.Arn
         Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","route":"$context.routeKey","status":"$context.status","latencyMs":"$context.responseLatency"}'
@@ -341,6 +353,8 @@ Resources:
       Environment:
         Variables:
           POWERTOOLS_SERVICE_NAME: api
+          FLIGHT_KEY_PARAMETER: !If [HasFlightLookup, !Sub "/fogcast/${Env}/airlabs-key", ""]
+          FLIGHT_DAILY_CAP: "30"
       Policies:
         - Statement:
             - Effect: Allow
@@ -353,7 +367,31 @@ Resources:
               Condition:
                 ForAllValues:StringEquals:
                   dynamodb:LeadingKeys: [WATCH]
+            # Flight lookups: cached answers and the daily counter, under the FLIGHT key only.
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt ForecastTable.Arn
+              Condition:
+                ForAllValues:StringEquals:
+                  dynamodb:LeadingKeys: [FLIGHT]
+            # The schedule provider's key is an encrypted SSM parameter created by hand; it is
+            # never in a template, a parameter override or the repository.
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fogcast/${Env}/airlabs-key
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
+              Condition:
+                StringEquals:
+                  kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
       Events:
+        Flight:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /flight
+            Method: GET
         Watch:
           Type: HttpApi
           Properties:
@@ -798,6 +836,8 @@ Resources:
       AlarmActions: [!Ref AlarmTopic]
 
 Outputs:
+  FlightLookup:
+    Value: !Ref FlightLookup
   WebAppId:
     Value: !GetAtt WebApp.AppId
   WebBranchName:

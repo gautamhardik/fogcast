@@ -73,12 +73,15 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           # Where alarm emails go (repository variable, so the address is not in the repo).
           ALARM_EMAIL: ${{ vars.ALARM_EMAIL }}
+          # "true" once the schedule provider's key is stored in SSM (see README).
+          FLIGHT_LOOKUP: ${{ vars.FLIGHT_LOOKUP }}
         run: |
           params=("Env=dev" "AllowedOrigin=$ALLOWED_ORIGIN")
           if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; then
             params+=("GoogleClientId=$GOOGLE_CLIENT_ID" "GoogleClientSecret=$GOOGLE_CLIENT_SECRET")
           fi
           if [ -n "$ALARM_EMAIL" ]; then params+=("AlarmEmail=$ALARM_EMAIL"); fi
+          if [ "$FLIGHT_LOOKUP" = "true" ]; then params+=("FlightLookup=true"); else params+=("FlightLookup=false"); fi
           sam deploy \
             --stack-name "$STACK" \
             --region "$AWS_REGION" \
@@ -130,6 +133,7 @@ jobs:
           VITE_GUEST_LIMIT="$(out GuestVisitorQuota)" \
           VITE_SITE_URL="$(out WebUrl)" \
           VITE_VAPID_PUBLIC_KEY="$(out VapidPublicKey)" \
+          VITE_FLIGHT_LOOKUP="$(out FlightLookup)" \
             npm run build
           (cd dist && zip -qr ../site.zip .)
 
