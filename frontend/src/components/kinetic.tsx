@@ -33,7 +33,7 @@ export function Letters({
   const reduced = useReducedMotion() ?? false
   return (
     <span aria-hidden="true" className={cx('block whitespace-nowrap', className)} style={style}>
-      {[...text].map((char, i) => (
+      {graphemes(text).map((char, i) => (
         // Padding gives descenders and italic overhangs room inside the mask; the negative
         // margin gives the space back so the line still sets normally.
         <span key={i} className="-my-[0.2em] -mr-[0.06em] inline-block overflow-hidden py-[0.2em] pr-[0.06em] align-bottom">
@@ -67,7 +67,9 @@ export function Words({ text, delay = 0 }: { text: string; delay?: number }) {
           <span className="-my-[0.18em] inline-block overflow-hidden py-[0.18em] align-bottom">
             <motion.span
               className={cx('inline-block will-change-transform', item.italic && 'italic')}
-              initial={reduced ? false : { y: '115%' }}
+              // Just past the mask, not far past it: the word must keep a sliver inside the
+              // mask or the in-view check never sees it (taller Devanagari lines showed this).
+              initial={reduced ? false : { y: '105%' }}
               whileInView={{ y: '0%' }}
               viewport={{ once: true }}
               transition={{ duration: 1.1, delay: delay + i * 0.07, ease: [0.22, 1, 0.36, 1] }}
@@ -80,6 +82,17 @@ export function Words({ text, delay = 0 }: { text: string; delay?: number }) {
       ))}
     </>
   )
+}
+
+/**
+ * The letters as a reader sees them. Devanagari builds one letter from several code points
+ * (a consonant and its vowel sign), which must move together.
+ */
+function graphemes(text: string): string[] {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].map((s) => s.segment)
+  }
+  return [...text]
 }
 
 /** Splits "a *b c* d" into words, marking those between asterisks as italic. */
