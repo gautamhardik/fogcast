@@ -367,9 +367,10 @@ function Replay() {
             style={{ '--fill': `${progress * 100}%` } as React.CSSProperties}
             aria-valuetext={`Forecast ${index + 1} of ${count}, issued ${fmtIst(issued)}`}
           />
-          <div className="flex justify-between text-xs text-mist-300">
+          {/* On a phone the three labels do not fit on one line: the count drops below. */}
+          <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-mist-300">
             <span>{fmtIst(new Date(night.issues[0]?.issue_time ?? 0))}</span>
-            <span>
+            <span className="order-last w-full text-center sm:order-none sm:w-auto">
               Forecast {index + 1} of {count}
             </span>
             <span>{fmtIst(new Date(night.issues[count - 1]?.issue_time ?? 0))}</span>
