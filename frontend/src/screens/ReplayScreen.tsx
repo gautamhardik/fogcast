@@ -1,3 +1,4 @@
+import { lang, tr, trf } from '../lib/i18n'
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
@@ -62,7 +63,7 @@ const STEP_MS = 1100
  */
 const IN_THE_NEWS: Record<string, { text: string; source: string; url: string }> = {
   'VIDP/2025-12-29': {
-    text: 'The morning after, 30 December 2025, fog at Delhi cancelled at least 118 flights, diverted 16 and delayed 130.',
+    text: tr('The morning after, 30 December 2025, fog at Delhi cancelled at least 118 flights, diverted 16 and delayed 130.'),
     source: 'Business Today',
     url: 'https://www.businesstoday.in/india/story/fog-disruptions-118-flights-cancelled-many-redirected-at-delhi-airport-508619-2025-12-30',
   },
@@ -192,13 +193,12 @@ function Replay() {
     <Card index={0} aria-labelledby="replay-heading">
       <div ref={root} className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="eyebrow">Replay · {source === airport.code ? airport.city : 'Delhi'} · forecast against reality</p>
+          <p className="eyebrow">{tr('Replay')} · {source === airport.code ? airport.city : 'Delhi'} · {tr('forecast against reality')}</p>
           <h1 id="replay-heading" className="display mt-2 text-4xl leading-[1.05] sm:text-5xl">
-            <Words text="Watch a foggy night *unfold*" delay={0.9} />
+            <Words text={tr('Watch a foggy night *unfold*')} delay={0.9} />
           </h1>
           <p className="mt-3 max-w-2xl text-mist-200">
-            Step through the forecasts as they were issued. Pale bands mark the hours when dense
-            fog was actually observed.
+            {tr('Step through the forecasts as they were issued. Pale bands mark the hours when dense fog was actually observed.')}
           </p>
           {news && (
             <p className="mt-3 max-w-2xl border-l-2 border-beacon/70 pl-3 text-sm text-mist-100">
@@ -213,7 +213,7 @@ function Replay() {
           {selected === SAMPLE && <Badge tone="warn">Synthetic sample data</Badge>}
           {nights && nights.length > 1 && (
             <label className="glass-soft flex items-center gap-2 rounded-2xl px-3 text-sm">
-              <span className="text-mist-300">Night</span>
+              <span className="text-mist-300">{tr('Night')}</span>
               <select
                 value={selected ?? ''}
                 onChange={(event) => {
@@ -236,7 +236,7 @@ function Replay() {
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         {[
           <>
-            <p className="eyebrow">Issued · {fmtIstDay(issued)}</p>
+            <p className="eyebrow">{tr('Issued')} · {fmtIstDay(issued)}</p>
             <p className="figure mono mt-1 flex items-baseline text-4xl leading-none text-mist-50">
               <Roll value={fmtIstClock(issued)} />
               <span className="ml-1.5 font-sans text-sm text-mist-300">IST</span>
@@ -255,23 +255,23 @@ function Replay() {
             </AnimatePresence>
           </>,
           <>
-            <p className="eyebrow">Peak it predicted</p>
+            <p className="eyebrow">{tr('Peak it predicted')}</p>
             <p
               className="figure mono mt-1 flex text-4xl leading-none transition-colors duration-700"
               style={{ color: BAND_COLOR[peakBand] }}
             >
               {score.peak ? <Roll value={fmtPercent(score.peak.probability)} /> : 'n/a'}
             </p>
-            <p className="mt-1 text-sm text-mist-300">for the hours still ahead that night</p>
+            <p className="mt-1 text-sm text-mist-300">{tr('for the hours still ahead that night')}</p>
           </>,
           <>
-            <p className="eyebrow">Fog hours flagged at 30%+</p>
+            <p className="eyebrow">{tr('Fog hours flagged at 30%+')}</p>
             <p className="figure mono mt-1 flex items-baseline text-4xl leading-none text-mist-50">
               <Roll value={String(score.caught)} />
               <span className="ml-1.5 font-sans text-lg text-mist-300">of {score.fogHours}</span>
             </p>
             <p className="mt-1 text-sm text-mist-300">
-              {score.falseAlarms === 0 ? 'no false alarms' : `${score.falseAlarms} flagged hour${score.falseAlarms === 1 ? '' : 's'} stayed clear`}
+              {score.falseAlarms === 0 ? tr('no false alarms') : lang === 'hi' ? trf('{n} flagged hours stayed clear', { n: score.falseAlarms }) : `${score.falseAlarms} flagged hour${score.falseAlarms === 1 ? '' : 's'} stayed clear`}
             </p>
           </>,
         ].map((tile, i) => (
@@ -393,7 +393,7 @@ function Replay() {
           <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-mist-300">
             <span>{fmtIst(new Date(night.issues[0]?.issue_time ?? 0))}</span>
             <span className="order-last w-full text-center sm:order-none sm:w-auto">
-              Forecast {index + 1} of {count}
+              {trf('Forecast {n} of {count}', { n: index + 1, count })}
             </span>
             <span className="ml-auto text-right">{fmtIst(new Date(night.issues[count - 1]?.issue_time ?? 0))}</span>
           </div>
@@ -402,8 +402,8 @@ function Replay() {
 
       {points.length > 1 && (
         <div className="mt-8">
-          <h2 className="text-lg font-semibold">What was observed</h2>
-          <p className="text-sm text-mist-300">Visibility reported at the airport that night.</p>
+          <h2 className="text-lg font-semibold">{tr('What was observed')}</h2>
+          <p className="text-sm text-mist-300">{tr('Visibility reported at the airport that night.')}</p>
           <div className="mt-3">
             <VisibilityChart points={points} domain={domain} cursor={issued} label="Observed visibility during the replayed night" height={170} />
           </div>
@@ -422,8 +422,8 @@ const LEAD_LABEL: Record<string, string> = {
 
 const METHODS = [
   { key: 'model', label: 'Fogcast', color: '#f3b27c' },
-  { key: 'climatology', label: 'Typical for the date and hour', color: '#8f9bd6' },
-  { key: 'persistence', label: 'Assume it stays as it is now', color: '#56619c' },
+  { key: 'climatology', label: tr('Typical for the date and hour'), color: '#8f9bd6' },
+  { key: 'persistence', label: tr('Assume it stays as it is now'), color: '#56619c' },
 ] as const
 
 type StationRecord = Omit<typeof trackRecord, 'stations'> & { city?: string }
@@ -446,9 +446,9 @@ function TrackRecord() {
   return (
     <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
       <Card index={1} aria-labelledby="skill-heading">
-        <p className="eyebrow">Track record · {city} · winters {record.testSeasons.join(' and ')}</p>
+        <p className="eyebrow">{tr('Track record')} · {city} · {tr('winters')} {record.testSeasons.join(lang === 'hi' ? ', ' : ' and ')}</p>
         <h2 id="skill-heading" className="display mt-2 text-3xl sm:text-4xl">
-          <Words text="Better than the two obvious guesses, *at every range*" />
+          <Words text={tr('Better than the two obvious guesses, *at every range*')} />
         </h2>
         <p className="mt-3 text-mist-200">
           Scored on two winters the model never saw, using weather forecasts as they were issued at
@@ -502,7 +502,7 @@ function TrackRecord() {
         <Card tilt index={2} aria-labelledby="alert-heading">
           <p className="eyebrow">When it says 30% or more · 13–24 h ahead</p>
           <h2 id="alert-heading" className="sr-only">
-            Alert quality
+            {tr('Alert quality')}
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-4">
             <div>
@@ -529,10 +529,10 @@ function TrackRecord() {
 
         <Card index={3} aria-labelledby="reliability-heading">
           <h2 id="reliability-heading" className="text-lg font-semibold">
-            Do the percentages mean what they say?
+            {tr('Do the percentages mean what they say?')}
           </h2>
           <p className="mt-1 text-sm text-mist-300">
-            Each dot compares what was forecast with how often fog followed. On the line is perfect.
+            {tr('Each dot compares what was forecast with how often fog followed. On the line is perfect.')}
           </p>
           <svg
             viewBox={`0 0 ${size} ${size}`}

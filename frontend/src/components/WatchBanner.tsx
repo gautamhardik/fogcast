@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { routeHref } from '../hooks/useHashRoute'
 import { useNow } from '../hooks/useNow'
@@ -47,12 +48,12 @@ export function WatchBanner() {
 
   if (!atLoad || !watch || isOver(watch, now)) return null
   const when = new Date(watch.when)
-  const title = `${watch.direction === 'departure' ? 'Leaving' : 'Landing at'} ${watch.city}, ${fmtIst(when)}`
+  const title = `${watch.direction === 'departure' ? tr('Leaving') : tr('Landing at')} ${watch.city}, ${fmtIst(when)}`
 
   if (!here) {
     return (
       <aside className="glass flex flex-wrap items-center gap-3 rounded-2xl px-5 py-4" aria-label="Watched flight">
-        <p className="eyebrow">Watching</p>
+        <p className="eyebrow">{tr('Watching')}</p>
         <p className="text-mist-100">{title}</p>
         <button type="button" className={`${linkButtonClass} ml-auto`} onClick={() => selectAirport(watch.station)}>
           Show {watch.city}
@@ -89,18 +90,18 @@ export function WatchBanner() {
       </p>
       {plan && (
         <p className="text-sm text-mist-200">
-          Leave by <span className="font-semibold text-mist-50">{fmtIstClock(plan.leaveAt)}</span>
+          {tr('Leave by')} <span className="font-semibold text-mist-50">{fmtIstClock(plan.leaveAt)}</span>
           {shift}
         </p>
       )}
       <div className="ml-auto flex flex-wrap gap-2">
         {changed && (
           <button type="button" className={linkButtonClass} onClick={() => saveWatch(markSeen(watch, status))}>
-            Got it
+            {tr('Got it')}
           </button>
         )}
         <a className={linkButtonClass} href={routeHref('trip')}>
-          Open
+          {tr('Open')}
         </a>
         <button
           type="button"
@@ -110,7 +111,7 @@ export function WatchBanner() {
             saveWatch(null)
           }}
         >
-          Stop
+          {tr('Stop')}
         </button>
       </div>
     </aside>

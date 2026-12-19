@@ -1,3 +1,4 @@
+import { lang, tr, trf } from '../lib/i18n'
 import { Words } from '../components/kinetic'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { replyBlocks } from '../lib/reply'
@@ -31,9 +32,9 @@ import { cleanSavedChat, type SavedMessage } from '../lib/validate'
 type Message = SavedMessage
 
 const SUGGESTIONS = [
-  'My flight leaves at 06:05 tomorrow. When should I leave home?',
-  'I land at 07:30. Will fog delay the pickup?',
-  'What is the safest time to fly out in the next two days?',
+  tr('My flight leaves at 06:05 tomorrow. When should I leave home?'),
+  tr('I land at 07:30. Will fog delay the pickup?'),
+  tr('What is the safest time to fly out in the next two days?'),
   // The assistant answers in the language of the question; this one shows it.
   'कल सुबह 7 बजे की फ्लाइट है। कोहरे का कितना खतरा है?',
 ]
@@ -55,12 +56,12 @@ function Actions({ actions }: { actions: AgentAction[] }) {
                 <CalendarIcon width={20} height={20} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="eyebrow">Reminder</p>
+                <p className="eyebrow">{tr('Reminder')}</p>
                 <p className="truncate font-medium text-mist-50">{action.title}</p>
                 <p className="text-sm text-mist-300">{action.time}</p>
               </div>
               <button type="button" className={linkButtonClass} onClick={() => downloadTextFile('fogcast-reminder.ics', action.ics, 'text/calendar')}>
-                Add to calendar
+                {tr('Add to calendar')}
               </button>
             </motion.div>
           )
@@ -71,7 +72,7 @@ function Actions({ actions }: { actions: AgentAction[] }) {
         const labels = { whatsapp: 'WhatsApp', sms: 'SMS', email: 'Email' }
         return (
           <motion.div key={i} {...enter} className="glass-soft rounded-2xl p-4">
-            <p className="eyebrow">Message draft · nothing is sent until you choose</p>
+            <p className="eyebrow">{tr('Message draft · nothing is sent until you choose')}</p>
             <p className="display mt-3 whitespace-pre-wrap border-l-2 border-runway/70 pl-4 text-xl leading-snug text-mist-50">
               {action.text}
             </p>
@@ -104,12 +105,12 @@ function Actions({ actions }: { actions: AgentAction[] }) {
 }
 
 const STEP_LABEL: Record<string, string> = {
-  get_fog_outlook: 'Read the fog forecast',
-  assess_flight: 'Checked the risk around your flight',
-  find_safer_times: 'Looked for clearer hours',
-  plan_leave_time: 'Worked out when to leave',
-  prepare_message: 'Drafted a message',
-  add_reminder: 'Prepared a reminder',
+  get_fog_outlook: tr('Read the fog forecast'),
+  assess_flight: tr('Checked the risk around your flight'),
+  find_safer_times: tr('Looked for clearer hours'),
+  plan_leave_time: tr('Worked out when to leave'),
+  prepare_message: tr('Drafted a message'),
+  add_reminder: tr('Prepared a reminder'),
 }
 
 /** What the agent did to reach its answer: the tools it called, in order. */
@@ -212,7 +213,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
   const storageKey = chatKey(user, airport.code)
   const [messages, setMessages] = useState<Message[]>(() => loadChat(storageKey))
   const [draft, setDraft] = useState('')
-  const [voiceLang, setVoiceLang] = useState<DictationLang>('en-IN')
+  const [voiceLang, setVoiceLang] = useState<DictationLang>(lang === 'hi' ? 'hi-IN' : 'en-IN')
   // Speech fills the field after whatever was typed before the microphone was switched on.
   const typedBefore = useRef('')
   const dictation = useDictation((spoken) =>
@@ -310,14 +311,14 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="eyebrow flex items-center gap-2.5">
           <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-risk-low" />
-          Trip assistant
+          {tr('Trip assistant')}
         </p>
         <div className="flex items-center gap-2">
-          {auth.mode === 'demo' && <Badge tone="warn">Demo replies</Badge>}
+          {auth.mode === 'demo' && <Badge tone="warn">{tr('Demo replies')}</Badge>}
           {guest ? (
             auth.mode !== 'unconfigured' && (
               <button type="button" className={linkButtonClass} onClick={onSignInRequested}>
-                Sign in for more questions <ArrowIcon width={16} height={16} />
+                {tr('Sign in for more questions')} <ArrowIcon width={16} height={16} />
               </button>
             )
           ) : (
@@ -330,7 +331,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
               }}
               aria-label={`Sign out ${user.email}`}
             >
-              <SignOutIcon width={16} height={16} /> Sign out
+              <SignOutIcon width={16} height={16} /> {tr('Sign out')}
             </button>
           )}
         </div>
@@ -341,7 +342,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
           id="assistant-heading"
           className={cx('display transition-[font-size] duration-700 ease-out', started ? 'text-3xl' : 'text-6xl sm:text-7xl')}
         >
-          <Words text="Ask about *your trip*" delay={0.9} />
+          <Words text={tr('Ask about *your trip*')} delay={0.9} />
         </h1>
         {!started && (
           <motion.p
@@ -350,8 +351,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.9, delay: 1.3 }}
           >
-            It reads the live fog forecast, works out the risk around your flight and can draft a
-            message or a calendar reminder. It never sends anything itself.
+            {tr('It reads the live fog forecast, works out the risk around your flight and can draft a message or a calendar reminder. It never sends anything itself.')}
           </motion.p>
         )}
       </motion.div>
@@ -419,7 +419,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
                   {message.actions && message.actions.length > 0 && <Actions actions={message.actions} />}
                   {message.forecast?.issue_time && (
                     <p className="mt-3 text-xs text-mist-400">
-                      Based on the forecast issued {fmtIst(new Date(message.forecast.issue_time))}
+                      {tr('Based on the forecast issued')} {fmtIst(new Date(message.forecast.issue_time))}
                     </p>
                   )}
                 </div>
@@ -435,7 +435,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
             animate={{ opacity: 1, y: 0 }}
           >
             <Mark />
-            <span className="shimmer-text text-[1.05rem]">Reading the forecast</span>
+            <span className="shimmer-text text-[1.05rem]">{tr('Reading the forecast')}</span>
           </motion.div>
         )}
         <div ref={end} />
@@ -474,12 +474,12 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
             disabled={limitReached}
             placeholder={
               limitReached
-                ? 'Daily limit reached'
+                ? tr('Daily limit reached')
                 : dictation.listening
                   ? voiceLang === 'hi-IN'
                     ? 'बोलिए…'
                     : 'Listening…'
-                  : 'My flight leaves at 06:05 tomorrow…'
+                  : tr('My flight leaves at 06:05 tomorrow…')
             }
             className="max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-mist-50 [field-sizing:content] placeholder:text-mist-400 focus:outline-none"
           />
@@ -527,7 +527,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
         <div className="mt-2 flex justify-between px-2 text-xs text-mist-400">
           <span role={dictation.error ? 'alert' : undefined} className={cx(dictation.error && 'text-beacon')}>
             {dictation.error ??
-              `${guest ? `As a guest, up to ${limit} questions a day.` : `Up to ${limit} questions a day.`} Type or tap the microphone to speak, in English or Hindi.`}
+              `${trf(guest ? 'As a guest, up to {limit} questions a day.' : 'Up to {limit} questions a day.', { limit })} ${tr('Type or tap the microphone to speak, in English or Hindi.')}`}
           </span>
           <span className={cx(draft.length > MAX_MESSAGE_CHARS - 100 && 'text-beacon')}>
             {draft.length}/{MAX_MESSAGE_CHARS}
@@ -621,7 +621,7 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
   return (
     <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-2 md:items-center">
       <div>
-        <p className="eyebrow">Trip assistant</p>
+        <p className="eyebrow">{tr('Trip assistant')}</p>
         <h1 className="display mt-3 text-5xl leading-[1.03] sm:text-6xl"><Words text="Plan around the fog, *in plain words*" delay={0.9} /></h1>
         <p className="mt-5 text-lg text-mist-100">
           Ask {GUEST_QUESTION_LIMIT} questions a day as a guest, or sign in for {DAILY_QUESTION_LIMIT}.
@@ -706,7 +706,7 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
             ) : (
               <>
                 <div>
-                  <label htmlFor={`${id}-email`} className="eyebrow mb-2 block">Email</label>
+                  <label htmlFor={`${id}-email`} className="eyebrow mb-2 block">{tr('Email')}</label>
                   <input id={`${id}-email`} className={field} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
                 <div>

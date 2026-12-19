@@ -1,3 +1,4 @@
+import { tr } from './lib/i18n'
 import { motion, MotionConfig } from 'motion/react'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -16,9 +17,9 @@ const AssistantScreen = lazy(() => import('./screens/AssistantScreen'))
 const ReplayScreen = lazy(() => import('./screens/ReplayScreen'))
 
 const CHAPTERS: Partial<Record<Route, { number: string; label: string }>> = {
-  trip: { number: '02', label: 'Your flight' },
-  assistant: { number: '03', label: 'Ask' },
-  replay: { number: '04', label: 'Proof' },
+  trip: { number: '02', label: tr('Your flight') },
+  assistant: { number: '03', label: tr('Ask') },
+  replay: { number: '04', label: tr('Proof') },
 }
 
 function Section({ id, children }: { id: Route; children: ReactNode }) {

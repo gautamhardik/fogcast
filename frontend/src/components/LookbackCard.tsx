@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { useNow } from '../hooks/useNow'
 import { api } from '../lib/api'
@@ -53,7 +54,7 @@ export function LookbackCard({ index = 0 }: { index?: number }) {
 
   return (
     <Card index={index} aria-labelledby="lookback-heading">
-      <p className="eyebrow">Checked against reality</p>
+      <p className="eyebrow">{tr('Checked against reality')}</p>
       <h2 id="lookback-heading" className="mt-1 text-xl font-semibold">
         The last {result.hours.length} hours: forecast and what happened
       </h2>

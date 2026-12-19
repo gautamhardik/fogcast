@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { ClockIcon } from './icons'
@@ -73,7 +74,7 @@ export function TimePicker({ id, value, onChange, hourColor, describedBy }: Time
         {value ? (
           <span className="figure text-2xl text-mist-50">{value}</span>
         ) : (
-          <span className="text-mist-300">Choose a time</span>
+          <span className="text-mist-300">{tr('Choose a time')}</span>
         )}
         <span className="ml-auto text-xs tracking-wider text-mist-400">IST</span>
       </button>
@@ -90,11 +91,11 @@ export function TimePicker({ id, value, onChange, hourColor, describedBy }: Time
             className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 origin-top rounded-3xl border border-mist-50/15 bg-night-900 p-4 shadow-2xl shadow-night-950/60 backdrop-blur-2xl"
           >
             <div className="flex items-baseline justify-between">
-              <p className="eyebrow text-mist-300">Hour</p>
+              <p className="eyebrow text-mist-300">{tr('Hour')}</p>
               <p className="flex items-center gap-3 text-[11px] text-mist-400" aria-hidden="true">
-                <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-risk-low" />low</span>
-                <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-risk-moderate" />moderate</span>
-                <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-risk-high" />high</span>
+                <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-risk-low" />{tr('low')}</span>
+                <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-risk-moderate" />{tr('moderate')}</span>
+                <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-risk-high" />{tr('high')}</span>
               </p>
             </div>
             <div className="mt-2 grid grid-cols-6 gap-1.5">
@@ -125,7 +126,7 @@ export function TimePicker({ id, value, onChange, hourColor, describedBy }: Time
                 )
               })}
             </div>
-            <p className="eyebrow mt-4 text-mist-300">Minute</p>
+            <p className="eyebrow mt-4 text-mist-300">{tr('Minute')}</p>
             <div className="mt-2 grid grid-cols-6 gap-1.5">
               {MINUTES.map((m) => (
                 <button
@@ -147,7 +148,7 @@ export function TimePicker({ id, value, onChange, hourColor, describedBy }: Time
                 </button>
               ))}
             </div>
-            {hourPart === null && <p className="mt-3 text-xs text-mist-400">Pick the hour first.</p>}
+            {hourPart === null && <p className="mt-3 text-xs text-mist-400">{tr('Pick the hour first.')}</p>}
           </motion.div>
         )}
       </AnimatePresence>

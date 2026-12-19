@@ -3,6 +3,8 @@
  * threshold gave the best critical success index 13–24 h ahead, so >= 0.30 is "high"; below
  * 0.10 fog is unlikely enough to call "low". Same constants as backend/agent/logic.py.
  */
+
+import { tr } from './i18n'
 export const LOW_MAX = 0.1
 export const HIGH_MIN = 0.3
 /** Visibility below this (metres) counts as dense fog for the forecast target. */
@@ -17,15 +19,15 @@ export function riskBand(probability: number): RiskBand {
 }
 
 export const BAND_LABEL: Record<RiskBand, string> = {
-  low: 'Low',
-  moderate: 'Moderate',
-  high: 'High',
+  low: tr('Low'),
+  moderate: tr('Moderate'),
+  high: tr('High'),
 }
 
 export const BAND_ADVICE: Record<RiskBand, string> = {
-  low: 'Dense fog is unlikely.',
-  moderate: 'Dense fog is possible. Keep an eye on updates.',
-  high: 'Dense fog is likely. Expect delays and plan extra time.',
+  low: tr('Dense fog is unlikely.'),
+  moderate: tr('Dense fog is possible. Keep an eye on updates.'),
+  high: tr('Dense fog is likely. Expect delays and plan extra time.'),
 }
 
 /** Colours tuned for the dark glass UI; each passes 4.5:1 on the panel background. */

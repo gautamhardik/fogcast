@@ -330,3 +330,25 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Hindi: Devanagari joins its letters, so wide tracking and forced capitals pull words apart,
+   and the Latin display face has no Devanagari; the system's own face is used with more room. */
+html[lang='hi'] .eyebrow {
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 0.8rem;
+}
+html[lang='hi'] .display {
+  font-family: 'Noto Serif Devanagari', 'Nirmala UI', 'Kohinoor Devanagari', var(--font-display);
+  font-style: normal;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+html[lang='hi'] .display em {
+  font-style: normal;
+}
+/* Devanagari stands taller than Latin at the same size; the headline steps down to fit. */
+html[lang='hi'] #forecast-heading .display {
+  font-size: min(13vw, 7rem);
+  line-height: 1.25;
+}

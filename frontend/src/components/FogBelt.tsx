@@ -3,6 +3,7 @@
  * across the north Indian plain, each sized and coloured by its highest dense-fog risk in the
  * next 24 hours. Picking one switches the whole app to that airport.
  */
+import { tr } from '../lib/i18n'
 import { motion, useReducedMotion } from 'motion/react'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useForecast } from '../lib/forecastStore'
@@ -42,10 +43,10 @@ export function FogBelt({ index = 0 }: { index?: number }) {
     <Card index={index} aria-labelledby="belt-heading" className="overflow-hidden">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 id="belt-heading" className="text-xl font-semibold">
-          Across the fog belt
+          {tr('Across the fog belt')}
         </h2>
         <p className="text-sm text-mist-300">
-          Next 24 hours · foggiest:{' '}
+          {tr('Next 24 hours · foggiest:')}{' '}
           <span className="font-medium" style={{ color: colorOf(worst) }}>
             {worst.city}
           </span>

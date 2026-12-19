@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Letters } from './kinetic'
@@ -250,7 +251,7 @@ export function Intro() {
                 transition={{ duration: 0.9, delay: 0.2 }}
               >
                 <span className="h-px w-8 bg-mist-50/30" />
-                8 airports<span className="hidden sm:inline"> · Amritsar to Guwahati</span>
+                {tr('8 airports')}<span className="hidden sm:inline"> {tr('· Amritsar to Guwahati')}</span>
                 <span className="h-px w-8 bg-mist-50/30" />
               </motion.p>
 
@@ -289,7 +290,7 @@ export function Intro() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 1, delay: 1.1 }}
               >
-                Dense fog at north India's airports, forecast <em className="display text-[1.15em] italic">48 hours</em> ahead
+                {tr("Dense fog at north India's airports, forecast")} <em className="display text-[1.15em] italic">{tr('48 hours')}</em> {tr('ahead')}
               </motion.p>
 
               <motion.div
@@ -298,7 +299,7 @@ export function Intro() {
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.8, delay: 1.3 }}
               >
-                <span className="eyebrow">Visibility</span>
+                <span className="eyebrow">{tr('Visibility')}</span>
                 <span
                   className="figure w-[4.6ch] text-right text-4xl !font-light transition-colors duration-700"
                   style={{ color: visibility <= 600 ? 'var(--color-risk-high)' : 'var(--color-mist-50)' }}

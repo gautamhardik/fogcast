@@ -1,3 +1,4 @@
+import { tr, trf } from '../lib/i18n'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
@@ -29,7 +30,7 @@ function dayOptions(hours: HourRisk[], now: Date): { value: string; label: strin
     if (seen.has(value)) continue
     const relative = relativeIstDay(h.time, now)
     const name = relative === 'today' || relative === 'tomorrow' ? relative : fmtIstDay(h.time)
-    seen.set(value, `${name.charAt(0).toUpperCase()}${name.slice(1)}`)
+    seen.set(value, tr(`${name.charAt(0).toUpperCase()}${name.slice(1)}`))
   }
   return [...seen].map(([value, label]) => ({ value, label }))
 }
@@ -162,7 +163,7 @@ export function TripScreen() {
 
   if (loading && !forecast) return <div className="skeleton h-96 rounded-2xl" aria-busy="true" />
   if (!forecast || hours.length === 0) {
-    return <ErrorNote message={error ?? 'No forecast is available right now.'} onRetry={reload} />
+    return <ErrorNote message={error ?? tr('No forecast is available right now.')} onRetry={reload} />
   }
 
   const first = hours[0] as HourRisk
@@ -223,20 +224,19 @@ export function TripScreen() {
       <Card index={0} aria-labelledby="trip-heading">
         <div className="grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-12">
         <div className="flex flex-col">
-        <p className="eyebrow">Trip check · no sign-in</p>
+        <p className="eyebrow">{tr('Trip check · no sign-in')}</p>
         <h1 id="trip-heading" className="display mt-3 text-4xl leading-[1.05] sm:text-5xl">
-          <Words text="Will fog affect *my flight?*" delay={0.9} />
+          <Words text={tr('Will fog affect *my flight?*')} delay={0.9} />
         </h1>
         <p className="mt-4 text-mist-200">
-          Enter your flight. You get the chance of dense fog around it, when to leave home, and
-          clearer times nearby.
+          {tr('Enter your flight. You get the chance of dense fog around it, when to leave home, and clearer times nearby.')}
         </p>
         {!checked && (
           <ol className="mt-6 grid gap-3 border-t border-mist-50/10 pt-6 text-sm text-mist-200">
             {[
-              'Pick the day and the flight time.',
-              'Say whether you are departing or arriving, and how long the drive is.',
-              'Press Check my flight.',
+              tr('Pick the day and the flight time.'),
+              tr('Say whether you are departing or arriving, and how long the drive is.'),
+              tr('Press Check my flight.'),
             ].map((step, i) => (
               <li key={step} className="flex gap-3">
                 <span className="figure w-4 text-lg leading-5 text-runway">{i + 1}</span>
@@ -259,7 +259,7 @@ export function TripScreen() {
             <div className="flex items-center gap-3 sm:gap-5">
               <RiskRing value={covered.peakProbability} color={BAND_COLOR[covered.band]} size={64} />
               <div>
-                <p className="eyebrow whitespace-nowrap">Fog risk</p>
+                <p className="eyebrow whitespace-nowrap">{tr('Fog risk')}</p>
                 <p
                   className="figure mt-1.5 flex items-start text-4xl xl:text-5xl !font-light transition-colors duration-700"
                   style={{ color: BAND_COLOR[covered.band] }}
@@ -270,7 +270,7 @@ export function TripScreen() {
               </div>
               {plan && (
                 <div className="ml-1 sm:ml-4">
-                  <p className="eyebrow">Leave by</p>
+                  <p className="eyebrow">{tr('Leave by')}</p>
                   <p className="figure mt-1.5 flex text-4xl xl:text-5xl !font-light text-mist-50">
                     <Roll value={fmtIstClock(plan.leaveAt)} />
                   </p>
@@ -289,7 +289,7 @@ export function TripScreen() {
           }}
         >
           <fieldset>
-            <legend className="eyebrow mb-2">Flight day</legend>
+            <legend className="eyebrow mb-2">{tr('Flight day')}</legend>
             <div className="flex flex-wrap gap-2">
               {days.map((d) => (
                 <button
@@ -311,7 +311,7 @@ export function TripScreen() {
           </fieldset>
           <div>
             <label htmlFor={`${formId}-time`} className="eyebrow mb-2 block">
-              Flight time (IST)
+              {tr('Flight time (IST)')}
             </label>
             <TimePicker
               id={`${formId}-time`}
@@ -327,33 +327,33 @@ export function TripScreen() {
               describedBy={`${formId}-time-help`}
             />
             <p id={`${formId}-time-help`} className="mt-2 text-xs text-mist-300">
-              The forecast covers {fmtIst(first.time)} to {fmtIst(last.time)}.
+              {trf('The forecast covers {from} to {to}.', { from: fmtIst(first.time), to: fmtIst(last.time) })}
             </p>
           </div>
           <Segmented
-            label="I am"
+            label={tr('I am')}
             value={formDirection}
             onChange={setDirection}
             options={[
-              { value: 'departure', label: 'Departing' },
-              { value: 'arrival', label: 'Arriving' },
+              { value: 'departure', label: tr('Departing') },
+              { value: 'arrival', label: tr('Arriving') },
             ]}
           />
           <div className={cx('transition-opacity duration-500', formDirection === 'arrival' && 'opacity-40')}>
             <Segmented
-              label="Flight type"
+              label={tr('Flight type')}
               value={formScope}
               onChange={setScope}
               options={[
-                { value: 'domestic', label: 'Domestic' },
-                { value: 'international', label: 'International' },
+                { value: 'domestic', label: tr('Domestic') },
+                { value: 'international', label: tr('International') },
               ]}
             />
           </div>
             <div className={cx('transition-opacity duration-500', formDirection === 'arrival' && 'opacity-40')}>
               <div className="mb-1 flex items-baseline justify-between">
                 <label htmlFor={`${formId}-travel`} className="eyebrow">
-                  Drive to the airport
+                  {tr('Drive to the airport')}
                 </label>
                 <output htmlFor={`${formId}-travel`} className="text-lg font-semibold">
                   {fmtDuration(formTravel)}
@@ -372,7 +372,7 @@ export function TripScreen() {
                 aria-valuetext={fmtDuration(formTravel)}
               />
               {formDirection === 'arrival' && (
-                <p className="mt-2 text-xs text-mist-300">Flight type and drive apply to departures only.</p>
+                <p className="mt-2 text-xs text-mist-300">{tr('Flight type and drive apply to departures only.')}</p>
               )}
             </div>
           <button
@@ -381,10 +381,10 @@ export function TripScreen() {
             className="inline-flex min-h-13 items-center justify-center gap-2 self-end rounded-full bg-mist-50 px-6 py-3.5 text-base font-semibold text-night-950 transition duration-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             <PlaneIcon width={18} height={18} />
-            {checked && changed ? 'Check again' : 'Check my flight'}
+            {checked && changed ? tr('Check again') : tr('Check my flight')}
           </button>
           {checked && changed && (
-            <p className="-mt-3 text-xs text-mist-300 sm:col-span-2 sm:text-right">You changed the details: press the button to update the answer.</p>
+            <p className="-mt-3 text-xs text-mist-300 sm:col-span-2 sm:text-right">{tr('You changed the details: press the button to update the answer.')}</p>
           )}
         </form>
         </div>
@@ -399,7 +399,7 @@ export function TripScreen() {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="eyebrow">
-                      {direction === 'departure' ? 'Departure' : 'Arrival'} · {covered.flightTime}
+                      {direction === 'departure' ? tr('Departure') : tr('Arrival')} · {covered.flightTime}
                     </p>
                     <h2 id="trip-result" className="display mt-2 text-3xl sm:text-4xl">
                       {BAND_ADVICE[covered.band]}
@@ -409,7 +409,7 @@ export function TripScreen() {
                 </div>
                 <div className="mt-6 flex flex-wrap items-end gap-x-10 gap-y-4">
                   <div>
-                    <p className="eyebrow">Peak chance of dense fog</p>
+                    <p className="eyebrow">{tr('Peak chance of dense fog')}</p>
                     <p className="figure flex items-start text-8xl leading-none" style={{ color: BAND_COLOR[covered.band] }}>
                       <Roll value={String(Math.round(covered.peakProbability * 100))} />
                       <span className="text-[0.45em]">%</span>
@@ -422,7 +422,7 @@ export function TripScreen() {
                 </div>
                 {covered.band !== 'low' && (
                   <p className="mt-4 border-l-2 pl-3 text-sm text-mist-200" style={{ borderColor: BAND_COLOR[covered.band] }}>
-                    {fogConsequence(airport.code)}
+                    {tr(fogConsequence(airport.code))}
                   </p>
                 )}
                 <div className="mt-5">
@@ -434,7 +434,7 @@ export function TripScreen() {
                     highlight={{
                       start: new Date(result.when.getTime() - (direction === 'departure' ? 3 : 1) * HOUR_MS),
                       end: new Date(result.when.getTime() + HOUR_MS),
-                      label: 'Your window',
+                      label: tr('Your window'),
                     }}
                     showPeak={false}
                     animateIn={false}
@@ -444,7 +444,7 @@ export function TripScreen() {
 
               {plan && (
                 <Card tilt index={1} aria-labelledby="leave-heading">
-                  <p className="eyebrow">Leave by</p>
+                  <p className="eyebrow">{tr('Leave by')}</p>
                   <div className="mt-1 flex flex-wrap items-end justify-between gap-4">
                     <h2 id="leave-heading" className="figure text-6xl leading-none text-mist-50 sm:text-7xl">
                       <Roll value={fmtIstClock(plan.leaveAt)} />
@@ -461,15 +461,15 @@ export function TripScreen() {
                         )
                       }
                     >
-                      <CalendarIcon width={16} height={16} /> Add reminder
+                      <CalendarIcon width={16} height={16} /> {tr('Add reminder')}
                     </button>
                   </div>
                   <div className="mt-6">
                     <Breakdown
                       parts={[
-                        { label: 'Fog margin', minutes: plan.breakdownMinutes.fogMargin, color: BAND_COLOR[covered.band] },
-                        { label: 'On the road', minutes: plan.breakdownMinutes.travel, color: '#f3b27c' },
-                        { label: 'At the airport', minutes: plan.breakdownMinutes.airportBuffer, color: '#cbc9c3' },
+                        { label: tr('Fog margin'), minutes: plan.breakdownMinutes.fogMargin, color: BAND_COLOR[covered.band] },
+                        { label: tr('On the road'), minutes: plan.breakdownMinutes.travel, color: '#f3b27c' },
+                        { label: tr('At the airport'), minutes: plan.breakdownMinutes.airportBuffer, color: '#cbc9c3' },
                       ]}
                     />
                   </div>
@@ -479,9 +479,9 @@ export function TripScreen() {
 
               <Card index={2} aria-labelledby="safer-heading" className={cx(!plan && 'lg:col-span-2')}>
                 <h2 id="safer-heading" className="text-xl font-semibold">
-                  Lower-risk times nearby
+                  {tr('Lower-risk times nearby')}
                 </h2>
-                <p className="mt-1 text-sm text-mist-300">Spells of two hours or more under 10%, within 12 hours of your flight.</p>
+                <p className="mt-1 text-sm text-mist-300">{tr('Spells of two hours or more under 10%, within 12 hours of your flight.')}</p>
                 {result.safer.length > 0 ? (
                   <ul className="mt-4 grid gap-2">
                     {result.safer.map((w) => (
@@ -494,7 +494,7 @@ export function TripScreen() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-4 text-mist-200">No two-hour spell under 10% is forecast within 12 hours of this time.</p>
+                  <p className="mt-4 text-mist-200">{tr('No two-hour spell under 10% is forecast within 12 hours of this time.')}</p>
                 )}
               </Card>
 
@@ -509,10 +509,10 @@ export function TripScreen() {
                         </span>
                         <div>
                           <h3 className="font-semibold text-mist-50">
-                            {watching ? 'Watching this flight' : 'Get told if this changes'}
+                            {watching ? tr('Watching this flight') : tr('Get told if this changes')}
                           </h3>
                           <p className="mt-1 text-sm text-mist-300">
-                            The forecast is renewed every 30 minutes. We alert you when the fog risk for this flight moves.
+                            {tr('The forecast is renewed every 30 minutes. We alert you when the fog risk for this flight moves.')}
                           </p>
                         </div>
                       </div>
@@ -528,7 +528,7 @@ export function TripScreen() {
                         )}
                       >
                         {watching ? <CheckIcon width={16} height={16} /> : <BellIcon width={16} height={16} />}
-                        {watching ? 'Watching · tap to stop' : 'Watch this flight'}
+                        {watching ? tr('Watching · tap to stop') : tr('Watch this flight')}
                       </button>
                       {watching && alerts !== null && (
                         <p
@@ -536,7 +536,7 @@ export function TripScreen() {
                           className={cx('-mt-1 text-xs', alerts.on ? 'text-risk-low' : 'text-beacon')}
                         >
                           {alerts.on
-                            ? 'Alerts on, even with this page closed. A first notification was just sent.'
+                            ? tr('Alerts on, even with this page closed. A first notification was just sent.')
                             : `Alerts are off: ${alerts.reason}.`}
                         </p>
                       )}
@@ -545,7 +545,7 @@ export function TripScreen() {
                     {/* Tell someone. */}
                     <div className="flex flex-col gap-4 border-t border-mist-50/10 p-6 md:border-l md:border-t-0">
                       <p className="eyebrow inline-flex items-center gap-2">
-                        <ShareIcon width={15} height={15} /> Send to someone
+                        <ShareIcon width={15} height={15} /> {tr('Send to someone')}
                       </p>
                       <div className="grid grid-cols-4 gap-2">
                         {[
@@ -570,14 +570,14 @@ export function TripScreen() {
                           className="flex flex-col items-center gap-1.5 rounded-2xl border border-mist-50/10 py-3 text-xs text-mist-100 transition duration-300 hover:border-mist-50/35 hover:bg-mist-50/5"
                         >
                           {copied ? <CheckIcon width={18} height={18} /> : <CopyIcon width={18} height={18} />}
-                          {copied ? 'Copied' : 'Copy'}
+                          {copied ? tr('Copied') : tr('Copy')}
                         </button>
                       </div>
                       <a
                         href={routeHref('assistant')}
                         className="group mt-auto inline-flex items-center gap-2 self-start text-sm text-mist-200 transition-colors hover:text-mist-50"
                       >
-                        <ChatIcon width={16} height={16} /> Ask the assistant about it
+                        <ChatIcon width={16} height={16} /> {tr('Ask the assistant about it')}
                         <ArrowIcon width={14} height={14} className="transition-transform duration-300 group-hover:translate-x-1" />
                       </a>
                     </div>

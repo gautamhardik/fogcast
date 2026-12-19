@@ -2,6 +2,7 @@
  * The opening screen: the answer first. One line says whether dense fog is coming, one large
  * figure says how likely, and one line says when. Everything else on the page is detail.
  */
+import { tr, trf } from '../lib/i18n'
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { useRef } from 'react'
 import { AlertIcon, ArrowIcon, ClockIcon, PlaneIcon } from '../components/icons'
@@ -40,7 +41,7 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
   const figureDrift = useTransform(scrollYProgress, [0, 1], [0, -40])
   const color = BAND_COLOR[band]
   const lowConfidence = isLowConfidence(airport.code)
-  const when = band === 'low' ? 'over the next 48 hours' : `${relativeIstDay(peak.time, now)}, around ${fmtIstClock(peak.time)} IST`
+  const when = band === 'low' ? tr('over the next 48 hours') : `${tr(relativeIstDay(peak.time, now))}, ${tr('around')} ${fmtIstClock(peak.time)} IST`
   const rise = (delay: number) => ({
     initial: reduced ? false : ({ opacity: 0, y: 26 } as const),
     animate: { opacity: 1, y: 0 },
@@ -54,14 +55,14 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
           <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-runway" />
           {airport.name} · {airport.iata}
         </span>
-        <span>Issued {fmtIstClock(issued)} IST</span>
+        <span>{tr('Issued')} {fmtIstClock(issued)} IST</span>
       </motion.p>
 
       <div className="grid items-end gap-10 lg:grid-cols-[1.25fr_1fr]">
         <motion.div style={reduced ? undefined : { y: drift, opacity: fade }}>
           <h1 id="forecast-heading" aria-label={headline}>
-            <Letters text="Dense fog is" delay={0.15} className="display block text-[min(15vw,8.5rem)] leading-[0.95] text-mist-50" />
-            <Letters text={VERDICT[band]} delay={0.5} className="display block text-[min(19vw,11rem)] italic leading-[0.9]" style={{ color }} />
+            <Letters text={tr('Dense fog is')} delay={0.15} className="display block text-[min(15vw,8.5rem)] leading-[0.95] text-mist-50" />
+            <Letters text={tr(VERDICT[band])} delay={0.5} className="display block text-[min(19vw,11rem)] italic leading-[0.9]" style={{ color }} />
           </h1>
           <motion.p {...rise(1.05)} className="mt-6 max-w-md text-xl text-mist-200 first-letter:uppercase">
             {when}. <span className="text-mist-300">{BAND_ADVICE[band]}</span>
@@ -72,20 +73,20 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
               className="group inline-flex min-h-12 items-center gap-2.5 rounded-full bg-mist-50 px-6 text-sm font-medium text-night-800 shadow-lg shadow-mist-50/20 transition-transform duration-300 hover:-translate-y-0.5"
             >
               <PlaneIcon width={17} height={17} className="transition-transform duration-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              Check my flight
+              {tr('Check my flight')}
             </a>
             <a
               href={routeHref('assistant')}
               className="inline-flex min-h-12 items-center gap-2 rounded-full border border-mist-50/15 bg-night-800/60 px-6 text-sm font-medium text-mist-50 backdrop-blur-md transition-colors duration-300 hover:bg-night-800"
             >
-              Ask in plain words
+              {tr('Ask in plain words')}
               <ArrowIcon width={15} height={15} />
             </a>
           </motion.div>
         </motion.div>
 
         <motion.div {...rise(0.8)} style={reduced ? undefined : { y: figureDrift }} className="justify-self-start lg:justify-self-end lg:pb-2">
-          <p className="eyebrow">Peak chance of dense fog</p>
+          <p className="eyebrow">{tr('Peak chance of dense fog')}</p>
           <div className="mt-3 flex items-center gap-5">
             <RiskRing value={peak.probability} color={color} size={76} />
             <p className="figure flex items-start text-[5rem] !font-light !tracking-[-0.05em] sm:text-[6rem]" style={{ color }}>
@@ -96,7 +97,7 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Badge>
               <ClockIcon width={14} height={14} />
-              Updated {fmtAge(ageMinutes)}
+              {trf('Updated {age}', { age: fmtAge(ageMinutes) })}
             </Badge>
             {lowConfidence && (
               // Where the model rarely caught fog in testing, say so next to the number, and
@@ -104,7 +105,7 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
               <a href={routeHref('replay')} className="rounded-full transition-opacity hover:opacity-80">
                 <Badge tone="warn">
                   <AlertIcon width={14} height={14} />
-                  Low confidence here: caught {Math.round((catchRate(airport.code) ?? 0) * 100)}% of fog hours in testing
+                  {trf('Low confidence here: caught {percent}% of fog hours in testing', { percent: Math.round((catchRate(airport.code) ?? 0) * 100) })}
                 </Badge>
               </a>
             )}
@@ -117,7 +118,7 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
             {degraded && (
               <Badge tone="warn">
                 <AlertIcon width={14} height={14} />
-                Airport reports are delayed, so accuracy is reduced
+                {tr('Airport reports are delayed, so accuracy is reduced')}
               </Badge>
             )}
           </div>

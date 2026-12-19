@@ -1,3 +1,4 @@
+import { tr, trf } from '../lib/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
 import { VisibilityChart } from '../components/charts/VisibilityChart'
@@ -17,10 +18,10 @@ import { setSceneActiveHour, setSceneFog, setSceneHours } from '../scene/store'
 
 function headline(peak: HourRisk, now: Date): string {
   const band = riskBand(peak.probability)
-  const when = `${relativeIstDay(peak.time, now)} around ${fmtIstClock(peak.time)}`
-  if (band === 'high') return `Dense fog is likely ${when}`
-  if (band === 'moderate') return `Dense fog is possible ${when}`
-  return 'Dense fog is unlikely in the next 48 hours'
+  const when = `${tr(relativeIstDay(peak.time, now))} ${tr('around')} ${fmtIstClock(peak.time)}`
+  if (band === 'high') return trf('Dense fog is likely {when}', { when })
+  if (band === 'moderate') return trf('Dense fog is possible {when}', { when })
+  return tr('Dense fog is unlikely in the next 48 hours')
 }
 
 function Loading() {
@@ -60,7 +61,7 @@ export function ForecastScreen() {
 
   if (loading && !forecast) return <Loading />
   if (!forecast || !peak) {
-    return <ErrorNote message={error ?? 'No forecast is available right now.'} onRetry={reload} />
+    return <ErrorNote message={error ?? tr('No forecast is available right now.')} onRetry={reload} />
   }
 
   const band = riskBand(peak.probability)
@@ -94,7 +95,7 @@ export function ForecastScreen() {
 
       <WordBand
         className="-mx-5 my-10 sm:-mx-8"
-        words={['Forty-eight hours', 'hour by hour', airport.city, 'before you fly']}
+        words={[tr('Forty-eight hours'), tr('hour by hour'), airport.city, tr('before you fly')]}
       />
 
       <FogBelt index={1} />
@@ -103,7 +104,7 @@ export function ForecastScreen() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="timeline-heading" className="scroll-mt-6 text-xl font-semibold">
-              Hour by hour
+              {tr('Hour by hour')}
             </h2>
             <p className="mt-1 text-sm text-mist-300">
               Chance of visibility under {LOW_VIS_M} m. Low is under 10%, high is 30% or more.
@@ -111,7 +112,7 @@ export function ForecastScreen() {
           </div>
           <button type="button" className={linkButtonClass} aria-expanded={showTable} aria-controls="forecast-table" onClick={() => setShowTable((v) => !v)}>
             <TableIcon width={16} height={16} />
-            {showTable ? 'Hide table' : 'Show as table'}
+            {showTable ? tr('Hide table') : tr('Show as table')}
           </button>
         </div>
         <div className="mt-4">
@@ -123,9 +124,9 @@ export function ForecastScreen() {
               <caption className="sr-only">Hourly fog risk for the next 48 hours, times in IST</caption>
               <thead className="sticky top-0 bg-night-800 text-mist-200">
                 <tr>
-                  <th scope="col" className="px-4 py-2 font-semibold">Time (IST)</th>
-                  <th scope="col" className="px-4 py-2 font-semibold">Chance of dense fog</th>
-                  <th scope="col" className="px-4 py-2 font-semibold">Risk</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">{tr('Time (IST)')}</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">{tr('Chance of dense fog')}</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">{tr('Risk')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -146,22 +147,22 @@ export function ForecastScreen() {
 
       <div className="grid gap-5 md:grid-cols-3">
         <Card tilt index={2} className="!p-5">
-          <p className="eyebrow">Next 6 hours</p>
+          <p className="eyebrow">{tr('Next 6 hours')}</p>
           <p className="figure mt-2 text-5xl" style={{ color: BAND_COLOR[riskBand(next6Peak.probability)] }}>
             {fmtPercent(next6Peak.probability)}
           </p>
           <p className="mt-1 text-sm text-mist-300">highest chance, at {fmtIstClock(next6Peak.time)}</p>
         </Card>
         <Card tilt index={3} className="!p-5">
-          <p className="eyebrow">High-risk hours</p>
+          <p className="eyebrow">{tr('High-risk hours')}</p>
           <p className="figure mt-2 text-5xl text-mist-50">
             <Roll value={String(highHours)} />
             <span className="ml-1 text-xl text-mist-300">of {hours.length}</span>
           </p>
-          <p className="mt-1 text-sm text-mist-300">hours at 30% or more</p>
+          <p className="mt-1 text-sm text-mist-300">{tr('hours at 30% or more')}</p>
         </Card>
         <Card tilt index={4} className="!p-5">
-          <p className="eyebrow">Longest clear spell</p>
+          <p className="eyebrow">{tr('Longest clear spell')}</p>
           {clear ? (
             <>
               <p className="figure mt-2 text-3xl text-risk-low">
@@ -173,7 +174,7 @@ export function ForecastScreen() {
               </p>
             </>
           ) : (
-            <p className="mt-3 text-mist-200">No spell of two hours or more stays under 10%.</p>
+            <p className="mt-3 text-mist-200">{tr('No spell of two hours or more stays under 10%.')}</p>
           )}
         </Card>
       </div>
@@ -183,7 +184,7 @@ export function ForecastScreen() {
       <div className="grid gap-5">
         <Card index={5} aria-labelledby="observed-heading">
           <h2 id="observed-heading" className="text-xl font-semibold">
-            What the airport reported
+            {tr('What the airport reported')}
           </h2>
           <p className="mt-1 text-sm text-mist-300">
             Observed visibility over the past 48 hours
@@ -193,7 +194,7 @@ export function ForecastScreen() {
             {points.length > 1 ? (
               <VisibilityChart points={points} label={`Observed visibility at ${airport.city} airport over the past 48 hours`} />
             ) : (
-              <p className="text-mist-300">No observations are available yet.</p>
+              <p className="text-mist-300">{tr('No observations are available yet.')}</p>
             )}
           </div>
         </Card>

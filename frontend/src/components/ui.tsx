@@ -16,7 +16,8 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
-import { BAND_COLOR, BAND_LABEL, type RiskBand } from '../lib/risk'
+import { tr } from '../lib/i18n'
+import { BAND_COLOR, type RiskBand } from '../lib/risk'
 import { cx } from './cx'
 
 interface CardProps extends HTMLMotionProps<'section'> {
@@ -99,7 +100,7 @@ export function RiskPill({ band, className }: { band: RiskBand; className?: stri
         )}
         <span className="relative h-2 w-2 rounded-xl" style={{ background: BAND_COLOR[band] }} />
       </span>
-      {BAND_LABEL[band]} risk
+      {tr({ low: 'Low risk', moderate: 'Moderate risk', high: 'High risk' }[band])}
     </span>
   )
 }

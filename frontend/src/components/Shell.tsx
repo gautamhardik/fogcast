@@ -1,3 +1,4 @@
+import { lang, switchLang, tr } from '../lib/i18n'
 import { motion, useScroll, useSpring, useTransform } from 'motion/react'
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 import { config } from '../config'
@@ -8,10 +9,10 @@ import { cx } from './cx'
 import { ChatIcon, FogIcon, PlaneIcon, ReplayIcon } from './icons'
 
 const NAV: { route: Route; label: string; short: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
-  { route: 'forecast', label: 'Forecast', short: 'Forecast', icon: FogIcon },
-  { route: 'trip', label: 'Trip check', short: 'Trip', icon: PlaneIcon },
-  { route: 'assistant', label: 'Assistant', short: 'Ask', icon: ChatIcon },
-  { route: 'replay', label: 'Replay', short: 'Replay', icon: ReplayIcon },
+  { route: 'forecast', label: tr('Forecast'), short: tr('Forecast'), icon: FogIcon },
+  { route: 'trip', label: tr('Trip check'), short: tr('Trip'), icon: PlaneIcon },
+  { route: 'assistant', label: tr('Assistant'), short: tr('Ask'), icon: ChatIcon },
+  { route: 'replay', label: tr('Replay'), short: tr('Replay'), icon: ReplayIcon },
 ]
 
 function NavLinks({ route, id, compact }: { route: Route; id: string; compact: boolean }) {
@@ -71,7 +72,7 @@ export function Shell({ children }: { children: ReactNode }) {
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-mist-50 focus:px-4 focus:py-2 focus:text-night-950"
       >
-        Skip to content
+        {tr('Skip to content')}
       </a>
       <header className="sticky top-0 z-30 -mx-5 flex h-20 items-center justify-between gap-4 px-5 sm:-mx-8 sm:px-8">
         {/* Frosting behind the header, on its own layer so the airport list is not blurred or cut. */}
@@ -89,27 +90,39 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           <NavLinks route={route} id="top" compact={false} />
         </nav>
+        <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => switchLang(lang === 'hi' ? 'en' : 'hi')}
+          lang={lang === 'hi' ? 'en' : 'hi'}
+          aria-label={lang === 'hi' ? 'Switch to English' : 'हिंदी में देखें'}
+          title={lang === 'hi' ? 'Switch to English' : 'हिंदी में देखें'}
+          className="inline-flex min-h-9 items-center rounded-full border border-mist-50/12 bg-night-900/55 px-3 text-xs font-semibold text-mist-100 backdrop-blur-xl transition-colors duration-300 hover:border-mist-50/40"
+        >
+          {lang === 'hi' ? 'EN' : 'हिंदी'}
+        </button>
         {config.demo ? (
           <span
             className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-mist-50/12 bg-night-900/55 px-3.5 py-1.5 text-xs font-medium text-mist-200 backdrop-blur-xl"
             title="No API is configured, so the app is showing built-in sample data."
           >
             <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-runway" />
-            Demo<span className="hidden sm:inline"> data</span>
+            {tr('Demo')}<span className="hidden sm:inline"> {tr('data')}</span>
           </span>
         ) : (
           <span className="hidden items-center gap-2 rounded-full border border-mist-50/12 bg-night-900/55 px-3.5 py-1.5 text-xs font-medium text-mist-200 backdrop-blur-xl sm:inline-flex">
             <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-risk-low" />
-            Live
+            {tr('Live')}
           </span>
         )}
+        </div>
       </header>
 
       <main id="main" className="flex-1">
         {children}
       </main>
 
-      <section aria-label="Back to the forecast" className="mt-28 text-center sm:mt-40">
+      <section aria-label={tr('Back to the forecast')} className="mt-28 text-center sm:mt-40">
         <p className="display text-[min(13vw,7rem)] leading-[0.95] text-mist-50">
           Fly when it is <em className="text-risk-low">clear</em>
         </p>
@@ -118,17 +131,16 @@ export function Shell({ children }: { children: ReactNode }) {
           className="mt-8 inline-flex min-h-12 items-center gap-2.5 rounded-full bg-mist-50 px-6 text-sm font-medium text-night-800 shadow-lg shadow-mist-50/20 transition-transform duration-300 hover:-translate-y-0.5"
         >
           <PlaneIcon width={17} height={17} className="-rotate-45" />
-          Back to the forecast
+          {tr('Back to the forecast')}
         </a>
       </section>
 
       <footer className="mt-20 flex flex-wrap items-end justify-between gap-6 border-t border-mist-50/15 pt-8 text-sm text-mist-200">
         <p className="max-w-xl">
-          Dense fog means visibility under 550 m. A forecast is a probability, not a promise: check
-          with your airline before you travel.
+          {tr('Dense fog means visibility under 550 m. A forecast is a probability, not a promise: check with your airline before you travel.')}
         </p>
         <p className="display text-2xl text-mist-200">
-          All times in <em>IST</em>
+          {tr('All times in')} <em>IST</em>
         </p>
       </footer>
 

@@ -1,3 +1,4 @@
+import { trf } from './i18n'
 /**
  * India Standard Time helpers. IST is a fixed UTC+05:30 offset with no daylight saving, so
  * shifting the instant and reading UTC fields is exact and independent of the viewer's time zone.
@@ -183,7 +184,7 @@ function reanchorYear(
 export function fmtAge(minutes: number): string {
   const whole = Math.max(0, Math.round(minutes))
   if (whole < 1) return 'just now'
-  if (whole < 60) return `${whole} min ago`
+  if (whole < 60) return trf('{n} min ago', { n: whole })
   const hours = Math.floor(whole / 60)
   const rest = whole % 60
   return rest === 0 ? `${hours} h ago` : `${hours} h ${rest} min ago`
