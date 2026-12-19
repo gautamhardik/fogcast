@@ -300,7 +300,7 @@ function Replay() {
             animateIn={false}
           />
         ) : (
-          <p className="py-10 text-center text-mist-300">This forecast does not cover the night.</p>
+          <p className="py-10 text-center text-mist-300">{tr('This forecast does not cover the night.')}</p>
         )}
       </div>
 
@@ -414,10 +414,10 @@ function Replay() {
 }
 
 const LEAD_LABEL: Record<string, string> = {
-  '1-6h': '1–6 h ahead',
-  '7-12h': '7–12 h ahead',
-  '13-24h': '13–24 h ahead',
-  '25-48h': '25–48 h ahead',
+  '1-6h': tr('1–6 h ahead'),
+  '7-12h': tr('7–12 h ahead'),
+  '13-24h': tr('13–24 h ahead'),
+  '25-48h': tr('25–48 h ahead'),
 }
 
 const METHODS = [
@@ -451,10 +451,10 @@ function TrackRecord() {
           <Words text={tr('Better than the two obvious guesses, *at every range*')} />
         </h2>
         <p className="mt-3 text-mist-200">
-          Scored on two winters the model never saw, using weather forecasts as they were issued at
-          the time. The score (PR-AUC) measures how well a method picks out the foggy hours: 1.0 is
-          perfect, and guessing at random scores about{' '}
-          {overall ? overall.baseRate.toFixed(2) : '0.08'}, the share of hours that had dense fog.
+          {trf(
+            'Scored on two winters the model never saw, using weather forecasts as they were issued at the time. The score (PR-AUC) measures how well a method picks out the foggy hours: 1.0 is perfect, and guessing at random scores about {base}, the share of hours that had dense fog.',
+            { base: overall ? overall.baseRate.toFixed(2) : '0.08' },
+          )}
         </p>
         <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-sm text-mist-200">
           {METHODS.map((method) => (
@@ -494,13 +494,13 @@ function TrackRecord() {
           ))}
         </div>
         <p className="mt-5 text-xs text-mist-400">
-          Model {record.modelVersion}. Source: ml/reports in the project repository.
+          {trf('Model {version}. Source: ml/reports in the project repository.', { version: record.modelVersion })}
         </p>
       </Card>
 
       <div className="grid gap-5">
         <Card tilt index={2} aria-labelledby="alert-heading">
-          <p className="eyebrow">When it says 30% or more · 13–24 h ahead</p>
+          <p className="eyebrow">{tr('When it says 30% or more · 13–24 h ahead')}</p>
           <h2 id="alert-heading" className="sr-only">
             {tr('Alert quality')}
           </h2>
@@ -510,20 +510,21 @@ function TrackRecord() {
                 <AnimatedNumber value={pod * 100} />
                 <span className="text-[0.45em]">%</span>
               </p>
-              <p className="mt-2 text-sm text-mist-200">of dense-fog hours were flagged in advance</p>
+              <p className="mt-2 text-sm text-mist-200">{tr('of dense-fog hours were flagged in advance')}</p>
             </div>
             <div>
               <p className="figure text-6xl leading-none text-beacon">
                 <AnimatedNumber value={far * 100} />
                 <span className="text-[0.45em]">%</span>
               </p>
-              <p className="mt-2 text-sm text-mist-200">of flagged hours turned out clear</p>
+              <p className="mt-2 text-sm text-mist-200">{tr('of flagged hours turned out clear')}</p>
             </div>
           </div>
           <p className="mt-4 text-sm text-mist-300">
-            At this level the forecast catches about {Math.round(pod * 100)}% of dense-fog hours
-            13–24 h ahead, and about {Math.round((1 - far) * 100)}% of its high-risk warnings turn
-            out foggy. Treat a warning as a reason to plan extra time, not as a certainty.
+            {trf(
+              'At this level the forecast catches about {caught}% of dense-fog hours 13–24 h ahead, and about {right}% of its high-risk warnings turn out foggy. Treat a warning as a reason to plan extra time, not as a certainty.',
+              { caught: Math.round(pod * 100), right: Math.round((1 - far) * 100) },
+            )}
           </p>
         </Card>
 

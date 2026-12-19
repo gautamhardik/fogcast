@@ -254,7 +254,7 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
       <p className="min-w-0 flex-1 text-mist-100">{message}</p>
       {onRetry && (
         <Button variant="ghost" onClick={onRetry}>
-          Try again
+          {tr('Try again')}
         </Button>
       )}
     </div>

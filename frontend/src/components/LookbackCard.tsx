@@ -1,4 +1,4 @@
-import { tr } from '../lib/i18n'
+import { lang, tr, trf } from '../lib/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { useNow } from '../hooks/useNow'
 import { api } from '../lib/api'
@@ -45,21 +45,28 @@ export function LookbackCard({ index = 0 }: { index?: number }) {
   const fog = result.fogHours.length
   const flag = `${Math.round(FLAG_AT * 100)}%`
   const verdict =
-    fog > 0
-      ? `Dense fog was reported for ${plural(fog, 'hour')}. This forecast had ${result.caught} of them at ${flag} or more` +
-        (result.falseAlarms ? `, and ${plural(result.falseAlarms, 'flagged hour')} stayed clear.` : '.')
-      : result.falseAlarms
-        ? `No dense fog was reported. This forecast had ${plural(result.falseAlarms, 'hour')} at ${flag} or more.`
-        : `No dense fog was reported, and this forecast kept every hour under ${flag}.`
+    lang === 'hi'
+      ? fog > 0
+        ? trf('{fog} घंटे घना कोहरा दर्ज हुआ। इस पूर्वानुमान ने उनमें से {caught} को {flag} या अधिक पर रखा था', { fog, caught: result.caught, flag }) +
+          (result.falseAlarms ? trf(', और {n} चिह्नित घंटे साफ़ रहे।', { n: result.falseAlarms }) : '।')
+        : result.falseAlarms
+          ? trf('घना कोहरा दर्ज नहीं हुआ। इस पूर्वानुमान ने {n} घंटे {flag} या अधिक पर रखे थे।', { n: result.falseAlarms, flag })
+          : trf('घना कोहरा दर्ज नहीं हुआ, और इस पूर्वानुमान ने हर घंटे को {flag} से नीचे रखा।', { flag })
+      : fog > 0
+        ? `Dense fog was reported for ${plural(fog, 'hour')}. This forecast had ${result.caught} of them at ${flag} or more` +
+          (result.falseAlarms ? `, and ${plural(result.falseAlarms, 'flagged hour')} stayed clear.` : '.')
+        : result.falseAlarms
+          ? `No dense fog was reported. This forecast had ${plural(result.falseAlarms, 'hour')} at ${flag} or more.`
+          : `No dense fog was reported, and this forecast kept every hour under ${flag}.`
 
   return (
     <Card index={index} aria-labelledby="lookback-heading">
       <p className="eyebrow">{tr('Checked against reality')}</p>
       <h2 id="lookback-heading" className="mt-1 text-xl font-semibold">
-        The last {result.hours.length} hours: forecast and what happened
+        {trf('The last {n} hours: forecast and what happened', { n: result.hours.length })}
       </h2>
       <p className="mt-1 text-sm text-mist-300">
-        Issued {fmtIst(new Date(forecast.issue_time))}. {verdict} Pale bands mark hours of dense fog.
+        {tr('Issued')} {fmtIst(new Date(forecast.issue_time))}. {verdict} {tr('Pale bands mark hours of dense fog.')}
       </p>
       <div className="mt-4">
         <RiskChart

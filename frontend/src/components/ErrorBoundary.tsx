@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Button } from './ui'
 
@@ -49,7 +50,7 @@ export class ErrorBoundary extends Component<Props, State> {
           {this.props.what ?? 'This screen'} ran into a problem and could not be shown. The rest of the site still works.
         </p>
         <Button variant="ghost" onClick={this.recover}>
-          Try again
+          {tr('Try again')}
         </Button>
       </div>
     )

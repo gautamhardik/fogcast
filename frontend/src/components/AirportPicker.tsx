@@ -3,6 +3,7 @@
  * it is a small departure board of the fog belt: each airport with its highest dense-fog risk
  * in the next 24 hours, so the list itself tells you where the fog is tonight.
  */
+import { tr } from '../lib/i18n'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useForecast } from '../lib/forecastStore'
@@ -85,7 +86,7 @@ export function AirportPicker() {
           >
             <p className="eyebrow flex justify-between px-3 pb-1.5 pt-2 text-mist-300">
               <span>Airport</span>
-              <span>Fog risk · 24 h</span>
+              <span>{tr('Fog risk · 24 h')}</span>
             </p>
             {airports.map((item, index) => {
               const active = item.code === airport.code
