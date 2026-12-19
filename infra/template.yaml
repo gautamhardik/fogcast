@@ -54,7 +54,7 @@ Parameters:
       so the per-user quota alone does not bound the Bedrock spend.
   GuestVisitorQuota:
     Type: Number
-    Default: 5
+    Default: 15
     MinValue: 0
     MaxValue: 50
     Description: Questions per guest visitor (hashed source IP) per day (IST); 0 turns guests off.

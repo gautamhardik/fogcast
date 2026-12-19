@@ -44,7 +44,7 @@ export function readConfig(env: Record<string, string | undefined>): AppConfig {
     authConfigured: demo || (userPoolId !== '' && userPoolClientId !== ''),
     authDomain,
     dailyLimit: count(env.VITE_DAILY_LIMIT, 20),
-    guestLimit: count(env.VITE_GUEST_LIMIT, 5),
+    guestLimit: count(env.VITE_GUEST_LIMIT, 15),
     vapidPublicKey: clean(env.VITE_VAPID_PUBLIC_KEY),
     emailSignUp: clean(env.VITE_EMAIL_SIGN_UP) !== 'false',
     googleSignIn: !demo && authDomain !== '' && clean(env.VITE_GOOGLE_SIGN_IN) === 'true',
