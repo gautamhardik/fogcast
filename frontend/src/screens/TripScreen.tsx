@@ -11,7 +11,7 @@ import { useForecast } from '../lib/forecastStore'
 import { fogConsequence } from '../lib/landing'
 import { BAND_ADVICE, BAND_COLOR, fmtPercent } from '../lib/risk'
 import { downloadTextFile, icsEvent, shareLinks } from '../lib/share'
-import { fmtDuration, fmtIst, fmtIstClock, fmtIstDay, HOUR_MS, istInputValue, parseIst } from '../lib/time'
+import { fmtDuration, fmtIst, fmtIstClock, fmtIstDay, HOUR_MS, istInputValue, parseIst, relativeIstDay } from '../lib/time'
 import { assess, leaveBy, saferWindows, type Direction, type HourRisk } from '../lib/trip'
 import { disablePush, enablePush, pushAvailable, type PushResult } from '../lib/push'
 import { isOver, loadWatch, saveWatch, useWatch, type Watch } from '../lib/watch'
@@ -19,27 +19,25 @@ import { setSceneFog, setSceneHours } from '../scene/store'
 
 type Scope = 'domestic' | 'international'
 
-/** A sensible first example: the riskiest hour, so the card shows what it can do. */
-function defaultFlightTime(hours: HourRisk[], now: Date): string {
-  // Far enough ahead that a leave-by time is still in the future.
-  const later = hours.filter((h) => h.time.getTime() - now.getTime() > 5 * HOUR_MS)
-  const peak = later.length ? later.reduce((b, h) => (h.probability > b.probability ? h : b)) : null
-  const base = peak ? peak.time : new Date(now.getTime() + 8 * HOUR_MS)
-  return istInputValue(new Date(Math.round(base.getTime() / (5 * 60_000)) * 5 * 60_000))
+/** The days the forecast reaches, as IST dates ("2026-12-20") with a label for each. */
+function dayOptions(hours: HourRisk[], now: Date): { value: string; label: string }[] {
+  const seen = new Map<string, string>()
+  for (const h of hours) {
+    if (h.time.getTime() < now.getTime()) continue
+    const value = istInputValue(h.time).slice(0, 10)
+    if (seen.has(value)) continue
+    const relative = relativeIstDay(h.time, now)
+    const name = relative === 'today' || relative === 'tomorrow' ? relative : fmtIstDay(h.time)
+    seen.set(value, `${name.charAt(0).toUpperCase()}${name.slice(1)}`)
+  }
+  return [...seen].map(([value, label]) => ({ value, label }))
 }
 
-/** Ready-made flight times, so a first-time visitor can see an answer with one tap. */
-function quickFlightTimes(hours: HourRisk[], now: Date): { label: string; value: string }[] {
-  const ahead = hours.filter((h) => h.time.getTime() - now.getTime() > 5 * HOUR_MS)
-  if (ahead.length === 0) return []
-  const round = (moment: Date) => istInputValue(new Date(Math.round(moment.getTime() / (5 * 60_000)) * 5 * 60_000))
-  const foggiest = ahead.reduce((best, h) => (h.probability > best.probability ? h : best))
-  const clearest = ahead.reduce((best, h) => (h.probability < best.probability ? h : best))
-  const picks = [{ label: `Foggiest · ${fmtIstClock(foggiest.time)}`, value: round(foggiest.time) }]
-  if (clearest.time.getTime() !== foggiest.time.getTime()) {
-    picks.push({ label: `Clearest · ${fmtIstClock(clearest.time)}`, value: round(clearest.time) })
-  }
-  return picks
+interface Checked {
+  flight: string
+  direction: Direction
+  scope: Scope
+  travel: number
 }
 
 function Breakdown({ parts }: { parts: { label: string; minutes: number; color: string }[] }) {
@@ -95,15 +93,49 @@ export function TripScreen() {
     const w = loadWatch()
     return w && w.station === airport.code && !isOver(w, new Date()) ? w : null
   })
-  const [flight, setFlight] = useState(saved ? istInputValue(new Date(saved.when)) : '')
-  const [direction, setDirection] = useState<Direction>(saved?.direction ?? 'departure')
-  const [scope, setScope] = useState<Scope>(saved?.international ? 'international' : 'domestic')
-  const [travel, setTravel] = useState(saved?.travelMinutes ?? 60)
+  const savedAt = saved ? istInputValue(new Date(saved.when)) : ''
+  // The form is a draft; the answer below is for the values last checked with the button.
+  const [day, setDay] = useState(savedAt.slice(0, 10))
+  const [clock, setClock] = useState(savedAt.slice(11, 16))
+  const [formDirection, setDirection] = useState<Direction>(saved?.direction ?? 'departure')
+  const [formScope, setScope] = useState<Scope>(saved?.international ? 'international' : 'domestic')
+  const [formTravel, setTravel] = useState(saved?.travelMinutes ?? 60)
+  const [checked, setChecked] = useState<Checked | null>(() =>
+    saved
+      ? { flight: savedAt, direction: saved.direction, scope: saved.international ? 'international' : 'domestic', travel: saved.travelMinutes }
+      : null,
+  )
   const [copied, setCopied] = useState(false)
   /** Whether alerts with the page closed were switched on for the watched flight. */
   const [alerts, setAlerts] = useState<PushResult | null>(null)
 
-  const flightValue = flight || (hours.length ? defaultFlightTime(hours, now) : '')
+  const direction = checked?.direction ?? formDirection
+  const scope = checked?.scope ?? formScope
+  const travel = checked?.travel ?? formTravel
+  const flightValue = checked?.flight ?? ''
+  const days = dayOptions(hours, now)
+  // Most fog trips are tomorrow morning, so that is the first choice when the forecast has it.
+  const pickedDay = days.some((d) => d.value === day)
+    ? day
+    : (days.find((d) => d.label === 'Tomorrow') ?? days[0])?.value ?? ''
+  const draft: Checked | null =
+    pickedDay && /^\d{2}:\d{2}$/.test(clock)
+      ? { flight: `${pickedDay}T${clock}`, direction: formDirection, scope: formScope, travel: formTravel }
+      : null
+  const changed =
+    draft !== null && checked !== null && JSON.stringify(draft) !== JSON.stringify(checked)
+
+  function check() {
+    if (!draft) return
+    setChecked(draft)
+    // Bring the answer into view on narrow screens, where it sits below the form.
+    window.setTimeout(() => {
+      if (window.innerWidth < 1024) {
+        document.getElementById('trip-answer')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }, 120)
+  }
+
   const result = useMemo(() => {
     if (!flightValue || hours.length === 0) return null
     try {
@@ -135,7 +167,6 @@ export function TripScreen() {
   const first = hours[0] as HourRisk
   const last = hours[hours.length - 1] as HourRisk
   const plan = result?.plan ?? null
-  const quickPicks = quickFlightTimes(hours, now)
   const shareText =
     covered && result
       ? `Fog risk for my ${direction} at ${covered.flightTime} (${airport.city}) is ${covered.band}: ${fmtPercent(covered.peakProbability)} around ${fmtIstClock(covered.peak.time)}.` +
@@ -192,6 +223,10 @@ export function TripScreen() {
         <h1 id="trip-heading" className="display mt-3 text-4xl leading-[1.05] sm:text-5xl">
           <Words text="Will fog affect *my flight?*" delay={0.9} />
         </h1>
+        <p className="mt-4 text-mist-200">
+          Enter your flight. You get the chance of dense fog around it, when to leave home, and
+          clearer times nearby.
+        </p>
       {/* The answer first, above the controls: it changes the moment anything below does. */}
         {covered && (
           <a
@@ -227,57 +262,65 @@ export function TripScreen() {
             </div>
           </a>
         )}
-        <form className="mt-7 grid gap-6" onSubmit={(event) => event.preventDefault()}>
+        <form
+          className="mt-7 grid gap-6"
+          onSubmit={(event) => {
+            event.preventDefault()
+            check()
+          }}
+        >
+          <fieldset>
+            <legend className="eyebrow mb-2">Flight day</legend>
+            <div className="flex flex-wrap gap-2">
+              {days.map((d) => (
+                <button
+                  key={d.value}
+                  type="button"
+                  onClick={() => setDay(d.value)}
+                  aria-pressed={pickedDay === d.value}
+                  className={cx(
+                    'min-h-10 rounded-full border px-4 text-sm font-medium transition duration-300',
+                    pickedDay === d.value
+                      ? 'border-mist-50 bg-mist-50 text-night-950'
+                      : 'border-mist-50/20 text-mist-100 hover:border-mist-50/50',
+                  )}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <div>
             <label htmlFor={`${formId}-time`} className="eyebrow mb-2 block">
               Flight time (IST)
             </label>
             <input
               id={`${formId}-time`}
-              type="datetime-local"
-              value={flightValue}
-              min={istInputValue(first.time)}
-              max={istInputValue(last.time)}
+              type="time"
+              value={clock}
               step={300}
-              onChange={(event) => setFlight(event.target.value)}
+              required
+              onChange={(event) => setClock(event.target.value)}
               className="glass-soft min-h-12 w-full rounded-2xl px-4 text-lg font-semibold text-mist-50"
               aria-describedby={`${formId}-time-help`}
             />
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {quickPicks.map((pick) => (
-                <button
-                  key={pick.label}
-                  type="button"
-                  onClick={() => setFlight(pick.value)}
-                  aria-pressed={flightValue === pick.value}
-                  className={cx(
-                    'min-h-9 rounded-full border px-3.5 text-sm transition duration-300',
-                    flightValue === pick.value
-                      ? 'border-mist-50/60 bg-mist-50/15 text-mist-50'
-                      : 'border-mist-50/15 text-mist-100 hover:border-mist-50/40',
-                  )}
-                >
-                  {pick.label}
-                </button>
-              ))}
-            </div>
-            <p id={`${formId}-time-help`} className="mt-3 text-xs text-mist-300">
+            <p id={`${formId}-time-help`} className="mt-2 text-xs text-mist-300">
               The forecast covers {fmtIst(first.time)} to {fmtIst(last.time)}.
             </p>
           </div>
           <Segmented
             label="I am"
-            value={direction}
+            value={formDirection}
             onChange={setDirection}
             options={[
               { value: 'departure', label: 'Departing' },
               { value: 'arrival', label: 'Arriving' },
             ]}
           />
-          <div className={cx('grid gap-6 transition-opacity duration-500', direction === 'arrival' && 'opacity-40')}>
+          <div className={cx('grid gap-6 transition-opacity duration-500', formDirection === 'arrival' && 'opacity-40')}>
             <Segmented
               label="Flight type"
-              value={scope}
+              value={formScope}
               onChange={setScope}
               options={[
                 { value: 'domestic', label: 'Domestic' },
@@ -290,7 +333,7 @@ export function TripScreen() {
                   Drive to the airport
                 </label>
                 <output htmlFor={`${formId}-travel`} className="text-lg font-semibold">
-                  {fmtDuration(travel)}
+                  {fmtDuration(formTravel)}
                 </output>
               </div>
               <input
@@ -299,23 +342,50 @@ export function TripScreen() {
                 min={5}
                 max={300}
                 step={5}
-                value={travel}
+                value={formTravel}
                 onChange={(event) => setTravel(Number(event.target.value))}
                 className="range"
-                style={{ '--fill': `${((travel - 5) / 295) * 100}%` } as React.CSSProperties}
-                aria-valuetext={fmtDuration(travel)}
+                style={{ '--fill': `${((formTravel - 5) / 295) * 100}%` } as React.CSSProperties}
+                aria-valuetext={fmtDuration(formTravel)}
               />
             </div>
           </div>
-          {direction === 'arrival' && (
+          {formDirection === 'arrival' && (
             <p className="-mt-3 text-xs text-mist-300">Flight type and travel time apply to departures only.</p>
+          )}
+          <button
+            type="submit"
+            disabled={!draft}
+            className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-mist-50 px-6 py-3.5 text-base font-semibold text-night-950 transition duration-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <PlaneIcon width={18} height={18} />
+            {checked && changed ? 'Check again' : 'Check my flight'}
+          </button>
+          {checked && changed && (
+            <p className="-mt-3 text-xs text-mist-300">You changed the details: press the button to update the answer.</p>
           )}
         </form>
       </Card>
 
       <div id="trip-answer" className="grid min-w-0 scroll-mt-24 gap-5" aria-live="polite">
         {result && !result.assessment.covered && <ErrorNote message={result.assessment.note} />}
-        {!result && <ErrorNote message="Enter a flight date and time to check it." />}
+        {!checked && (
+          <Card index={1} className="text-mist-200">
+            <p className="eyebrow">How it works</p>
+            <ol className="mt-4 grid gap-3">
+              {[
+                'Pick the day and type your flight time.',
+                'Say whether you are departing or arriving, and how long the drive is.',
+                'Press Check my flight for the fog risk, a leave-by time and clearer hours.',
+              ].map((step, i) => (
+                <li key={step} className="flex gap-3">
+                  <span className="figure text-xl text-runway">{i + 1}</span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        )}
         <AnimatePresence mode="popLayout">
           {covered && result && (
             <motion.div key={direction} className="grid min-w-0 gap-5" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.45 }}>

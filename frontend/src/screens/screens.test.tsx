@@ -74,11 +74,22 @@ describe('trip check', () => {
   it('gives a leave-by time for departures only', async () => {
     render(<ForecastProvider><TripScreen /></ForecastProvider>)
     expect(await screen.findByRole('heading', { name: /will fog affect my flight/i })).toBeInTheDocument()
+    // Nothing is answered until the visitor asks.
+    const button = screen.getByRole('button', { name: /check my flight/i })
+    expect(button).toBeDisabled()
+    expect(screen.queryByText(/peak chance of dense fog/i)).not.toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText(/flight time/i), '06:30')
+    await userEvent.click(button)
     expect(await screen.findByText(/peak chance of dense fog/i)).toBeInTheDocument()
-    // Once in the live answer beside the controls, once in the full result.
+    // Once in the summary beside the controls, once in the full result.
     expect(screen.getAllByText('Leave by')).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/wa\.me\/\?text=/))
+
+    // Changing a detail keeps the old answer until the button is pressed again.
     await userEvent.click(screen.getByRole('radio', { name: 'Arriving' }))
+    expect(screen.getAllByText('Leave by')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: /check again/i }))
     await waitFor(() => expect(screen.queryByText('Leave by')).not.toBeInTheDocument())
     expect(screen.getByText(/approach and landing/i)).toBeInTheDocument()
   })
