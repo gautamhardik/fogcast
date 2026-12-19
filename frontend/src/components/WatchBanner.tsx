@@ -3,6 +3,7 @@ import { routeHref } from '../hooks/useHashRoute'
 import { useNow } from '../hooks/useNow'
 import { useForecast } from '../lib/forecastStore'
 import { BAND_COLOR, BAND_LABEL, fmtPercent } from '../lib/risk'
+import { disablePush, pushAvailable } from '../lib/push'
 import { fmtDuration, fmtIst, fmtIstClock } from '../lib/time'
 import { isOver, markSeen, saveWatch, useWatch, watchStatus } from '../lib/watch'
 import { linkButtonClass } from './ui'
@@ -25,6 +26,8 @@ export function WatchBanner() {
   useEffect(() => {
     if (!watch || !status?.worse || !issue || notified.current === issue) return
     notified.current = issue
+    // With push alerts the server announces the change; one from the page would repeat it.
+    if (pushAvailable()) return
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
     try {
       new Notification(`Fog risk for your ${fmtIstClock(new Date(watch.when))} flight is now ${status.assessment.band}`, {
@@ -95,7 +98,14 @@ export function WatchBanner() {
         <a className={linkButtonClass} href={routeHref('trip')}>
           Open
         </a>
-        <button type="button" className={linkButtonClass} onClick={() => saveWatch(null)}>
+        <button
+          type="button"
+          className={linkButtonClass}
+          onClick={() => {
+            void disablePush()
+            saveWatch(null)
+          }}
+        >
           Stop
         </button>
       </div>
