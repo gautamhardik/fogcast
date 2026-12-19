@@ -218,8 +218,11 @@ export function TripScreen() {
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-start">
-      <Card index={0} aria-labelledby="trip-heading" className="lg:sticky lg:top-24">
+    <div className="grid gap-5">
+      {/* One wide card: the question and its answer on the left, the form on the right. */}
+      <Card index={0} aria-labelledby="trip-heading">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-12">
+        <div className="flex flex-col">
         <p className="eyebrow">Trip check · no sign-in</p>
         <h1 id="trip-heading" className="display mt-3 text-4xl leading-[1.05] sm:text-5xl">
           <Words text="Will fog affect *my flight?*" delay={0.9} />
@@ -228,7 +231,21 @@ export function TripScreen() {
           Enter your flight. You get the chance of dense fog around it, when to leave home, and
           clearer times nearby.
         </p>
-      {/* The answer first, above the controls: it changes the moment anything below does. */}
+        {!checked && (
+          <ol className="mt-6 grid gap-3 border-t border-mist-50/10 pt-6 text-sm text-mist-200">
+            {[
+              'Pick the day and the flight time.',
+              'Say whether you are departing or arriving, and how long the drive is.',
+              'Press Check my flight.',
+            ].map((step, i) => (
+              <li key={step} className="flex gap-3">
+                <span className="figure w-4 text-lg leading-5 text-runway">{i + 1}</span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {/* After a check, the answer in brief; the full details follow below the card. */}
         {covered && (
           <a
             href="#trip-answer"
@@ -242,7 +259,7 @@ export function TripScreen() {
             <div className="flex items-center gap-3 sm:gap-5">
               <RiskRing value={covered.peakProbability} color={BAND_COLOR[covered.band]} size={64} />
               <div>
-                <p className="eyebrow">Fog risk</p>
+                <p className="eyebrow whitespace-nowrap">Fog risk</p>
                 <p
                   className="figure mt-1.5 flex items-start text-4xl xl:text-5xl !font-light transition-colors duration-700"
                   style={{ color: BAND_COLOR[covered.band] }}
@@ -259,12 +276,13 @@ export function TripScreen() {
                   </p>
                 </div>
               )}
-              <ArrowIcon width={18} height={18} className="ml-auto rotate-90 text-mist-300 lg:hidden" />
+              <ArrowIcon width={18} height={18} className="ml-auto rotate-90 text-mist-300" />
             </div>
           </a>
         )}
+        </div>
         <form
-          className="mt-7 grid gap-6"
+          className="grid content-start gap-x-6 gap-y-6 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault()
             check()
@@ -321,7 +339,7 @@ export function TripScreen() {
               { value: 'arrival', label: 'Arriving' },
             ]}
           />
-          <div className={cx('grid gap-6 transition-opacity duration-500', formDirection === 'arrival' && 'opacity-40')}>
+          <div className={cx('transition-opacity duration-500', formDirection === 'arrival' && 'opacity-40')}>
             <Segmented
               label="Flight type"
               value={formScope}
@@ -331,7 +349,8 @@ export function TripScreen() {
                 { value: 'international', label: 'International' },
               ]}
             />
-            <div>
+          </div>
+            <div className={cx('transition-opacity duration-500', formDirection === 'arrival' && 'opacity-40')}>
               <div className="mb-1 flex items-baseline justify-between">
                 <label htmlFor={`${formId}-travel`} className="eyebrow">
                   Drive to the airport
@@ -352,48 +371,31 @@ export function TripScreen() {
                 style={{ '--fill': `${((formTravel - 5) / 295) * 100}%` } as React.CSSProperties}
                 aria-valuetext={fmtDuration(formTravel)}
               />
+              {formDirection === 'arrival' && (
+                <p className="mt-2 text-xs text-mist-300">Flight type and drive apply to departures only.</p>
+              )}
             </div>
-          </div>
-          {formDirection === 'arrival' && (
-            <p className="-mt-3 text-xs text-mist-300">Flight type and travel time apply to departures only.</p>
-          )}
           <button
             type="submit"
             disabled={!draft}
-            className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-mist-50 px-6 py-3.5 text-base font-semibold text-night-950 transition duration-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-13 items-center justify-center gap-2 self-end rounded-full bg-mist-50 px-6 py-3.5 text-base font-semibold text-night-950 transition duration-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             <PlaneIcon width={18} height={18} />
             {checked && changed ? 'Check again' : 'Check my flight'}
           </button>
           {checked && changed && (
-            <p className="-mt-3 text-xs text-mist-300">You changed the details: press the button to update the answer.</p>
+            <p className="-mt-3 text-xs text-mist-300 sm:col-span-2 sm:text-right">You changed the details: press the button to update the answer.</p>
           )}
         </form>
+        </div>
       </Card>
 
       <div id="trip-answer" className="grid min-w-0 scroll-mt-24 gap-5" aria-live="polite">
         {result && !result.assessment.covered && <ErrorNote message={result.assessment.note} />}
-        {!checked && (
-          <Card index={1} className="text-mist-200">
-            <p className="eyebrow">How it works</p>
-            <ol className="mt-4 grid gap-3">
-              {[
-                'Pick the day and type your flight time.',
-                'Say whether you are departing or arriving, and how long the drive is.',
-                'Press Check my flight for the fog risk, a leave-by time and clearer hours.',
-              ].map((step, i) => (
-                <li key={step} className="flex gap-3">
-                  <span className="figure text-xl text-runway">{i + 1}</span>
-                  <span>{step}</span>
-                </li>
-              ))}
-            </ol>
-          </Card>
-        )}
         <AnimatePresence mode="popLayout">
           {covered && result && (
-            <motion.div key={direction} className="grid min-w-0 gap-5" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.45 }}>
-              <Card tilt index={0} aria-labelledby="trip-result">
+            <motion.div key={direction} className="grid min-w-0 gap-5 lg:grid-cols-2" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.45 }}>
+              <Card tilt index={0} aria-labelledby="trip-result" className="lg:col-span-2">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="eyebrow">
@@ -475,7 +477,7 @@ export function TripScreen() {
                 </Card>
               )}
 
-              <Card index={2} aria-labelledby="safer-heading">
+              <Card index={2} aria-labelledby="safer-heading" className={cx(!plan && 'lg:col-span-2')}>
                 <h2 id="safer-heading" className="text-xl font-semibold">
                   Lower-risk times nearby
                 </h2>
@@ -497,7 +499,7 @@ export function TripScreen() {
               </Card>
 
               {links && (
-                <Card index={3} className="!p-0">
+                <Card index={3} className="!p-0 lg:col-span-2">
                   <div className="grid md:grid-cols-[1.1fr_1fr]">
                     {/* Keep an eye on it: the one thing worth doing after a check. */}
                     <div className="flex flex-col gap-4 p-6">
