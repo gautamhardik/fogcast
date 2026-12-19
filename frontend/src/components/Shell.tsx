@@ -27,7 +27,7 @@ function NavLinks({ route, id, compact }: { route: Route; id: string; compact: b
               aria-current={active ? 'page' : undefined}
               className={cx(
                 'relative flex items-center justify-center rounded-full font-medium transition-colors duration-500',
-                compact ? 'min-h-13 flex-col gap-1 px-1 py-2 text-[11px]' : 'min-h-10 px-4 text-sm',
+                compact ? 'min-h-13 flex-col gap-1 px-1 py-2 text-[11px]' : 'min-h-10 whitespace-nowrap px-3 text-sm lg:px-4',
                 active ? 'text-night-950' : 'text-mist-200 hover:text-mist-50',
               )}
             >
