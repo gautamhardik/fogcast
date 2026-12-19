@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Letters } from './kinetic'
 
 /** How long the opening holds before the curtain lifts, in milliseconds. */
-const HOLD_MS = 3000
+const HOLD_MS = 3400
 const SLATS = [0, 1, 2, 3, 4, 5]
 const EASE = [0.76, 0, 0.24, 1] as const
 
@@ -16,38 +16,83 @@ interface Lamp {
   at: number
 }
 
-/**
- * Approach and runway edge lights seen from the final approach, running off to a horizon in
- * the fog. They come on from the threshold outwards, each one fading up slowly: nothing in
- * the opening flashes.
- */
-function runwayLamps(): Lamp[] {
-  const lamps: Lamp[] = []
-  const rows = 16
-  for (let i = 0; i < rows; i++) {
-    // 0 at the horizon, 1 nearest the viewer; spacing grows towards the viewer.
-    const t = i / (rows - 1)
-    const depth = Math.pow(t, 1.9)
-    const y = 18 + depth * 132
-    const half = 6 + depth * 168
-    const r = 0.6 + depth * 2.6
-    const at = 0.55 + (1 - t) * 0.04 + t * 0.95
-    lamps.push({ x: 200 - half, y, r, color: '#f6ead2', at })
-    lamps.push({ x: 200 + half, y, r, color: '#f6ead2', at })
-    if (i % 2 === 0) lamps.push({ x: 200, y: y + 1, r: r * 0.8, color: '#dfe6ff', at: at + 0.05 })
-  }
-  // Red bars either side of the threshold, the nearest lights of all.
-  for (const side of [-1, 1]) {
-    for (let k = 0; k < 3; k++) {
-      lamps.push({ x: 200 + side * (182 + k * 8), y: 146 - k * 2, r: 2.4, color: '#ff6a55', at: 1.55 })
-    }
-  }
-  // A green threshold row at the far end.
-  for (let k = -3; k <= 3; k++) lamps.push({ x: 200 + k * 2.4, y: 17, r: 0.6, color: '#7fe3a8', at: 0.5 })
-  return lamps
+interface Mark {
+  points: string
+  opacity: number
 }
 
-const LAMPS = runwayLamps()
+// The picture is drawn in true perspective. Distance along the ground is z, with z = 1 at
+// the bottom edge; a point at distance z sits 1/z of the way from the horizon to the bottom.
+const HORIZON_Y = 17
+const depthOf = (z: number) => 1 / z
+const yAt = (z: number) => HORIZON_Y + depthOf(z) * 133
+/** x for a sideways position u, in runway half-widths, at distance z. */
+const xAt = (u: number, z: number) => 200 + u * (2 + depthOf(z) * 172)
+const THRESHOLD = 2.2
+const FAR_END = 26
+
+function quad(u1: number, u2: number, zNear: number, zFar: number): string {
+  const corner = (u: number, z: number) => `${xAt(u, z).toFixed(2)},${yAt(z).toFixed(2)}`
+  return [corner(u1, zNear), corner(u2, zNear), corner(u2, zFar), corner(u1, zFar)].join(' ')
+}
+
+/**
+ * A runway seen from the final approach: approach lights leading in, a green threshold bar,
+ * painted keys, touchdown and aiming marks, a dashed centre line, edge lights running off to
+ * a red bar at the far end. The lights come on from the nearest outwards, each fading up
+ * slowly: nothing in the opening flashes.
+ */
+function runway(): { lamps: Lamp[]; marks: Mark[] } {
+  const lamps: Lamp[] = []
+  const marks: Mark[] = []
+  const WHITE = '#fff4dc'
+  const COOL = '#e6ecff'
+  const lamp = (u: number, z: number, color: string, scale = 1) => {
+    const d = depthOf(z)
+    lamps.push({ x: xAt(u, z), y: yAt(z), r: (0.34 + d * 2.5) * scale, color, at: 0.4 + (1 - d) * 1.25 })
+  }
+  // Paint fades with distance, as it does through mist.
+  const mark = (u1: number, u2: number, zNear: number, zFar: number, strength = 1) =>
+    marks.push({ points: quad(u1, u2, zNear, zFar), opacity: Math.min(0.62, 0.12 + 1.5 * depthOf(zNear)) * strength })
+
+  // Approach lights: bars of five on the centre line, one wide crossbar, red side rows.
+  for (let z = 1.05; z < THRESHOLD - 0.12; z += 0.17) {
+    for (const u of [-0.14, -0.07, 0, 0.07, 0.14]) lamp(u, z, WHITE, 0.8)
+    if (z > 1.72) for (const side of [-1, 1]) for (const k of [0, 1, 2]) lamp(side * (0.42 + k * 0.07), z, '#ff6a55', 0.8)
+  }
+  for (let k = -5; k <= 5; k++) if (Math.abs(k) > 1) lamp(k * 0.17, 1.56, WHITE, 0.85)
+  // Threshold: a green bar across, then the painted keys.
+  for (let k = -8; k <= 8; k++) lamp(k * 0.125, THRESHOLD, '#6fe8a6', 0.75)
+  for (let k = 0; k < 6; k++) {
+    for (const side of [-1, 1]) mark(side * (0.1 + k * 0.145), side * (0.19 + k * 0.145), THRESHOLD + 0.08, THRESHOLD + 0.5)
+  }
+  // Touchdown bars, then the two aiming blocks.
+  for (const z of [3.1, 3.9]) for (const side of [-1, 1]) for (const k of [0, 1, 2]) mark(side * (0.3 + k * 0.11), side * (0.37 + k * 0.11), z, z + 0.42)
+  for (const side of [-1, 1]) mark(side * 0.28, side * 0.56, 4.9, 5.8)
+  for (const z of [6.9, 8.3]) for (const side of [-1, 1]) for (const k of [0, 1]) mark(side * (0.3 + k * 0.11), side * (0.37 + k * 0.11), z, z + 0.5)
+  // Centre line dashes and side stripes.
+  for (let z = 2.9; z < FAR_END; z += 1.1) mark(-0.028, 0.028, z, z + 0.55)
+  for (const side of [-1, 1]) mark(side * 0.93, side * 0.955, THRESHOLD + 0.08, FAR_END, 0.7)
+  // Edge lights and, between them, the centre-line lights.
+  for (let z = THRESHOLD + 0.35; z < FAR_END; z += 0.62) {
+    lamp(-1.06, z, WHITE)
+    lamp(1.06, z, WHITE)
+  }
+  for (let z = 2.9; z < FAR_END; z += 1.1) lamp(0, z + 0.82, COOL, 0.55)
+  // Red bar at the far end.
+  for (let k = -3; k <= 3; k++) lamp(k * 0.3, FAR_END, '#ff6a55', 1.3)
+  return { lamps, marks }
+}
+
+/** The logo's three fog bars, as in the header. */
+const BARS = [
+  { d: 'M1 1.5h98', warm: true, opacity: 1 },
+  { d: 'M18 6h74', warm: false, opacity: 0.55 },
+  { d: 'M38 10.5h42', warm: false, opacity: 0.28 },
+]
+
+const RUNWAY = runway()
+const SURFACE = quad(-1, 1, THRESHOLD, FAR_END)
 
 /**
  * The opening: a night approach into fog. Approach lights come on along the runway, the
@@ -118,43 +163,51 @@ export function Intro() {
 
             {/* The runway, from the horizon to the bottom of the screen. */}
             <svg
-              className="absolute inset-x-0 bottom-0 h-[38%] w-full"
+              className="absolute inset-x-0 bottom-0 h-[44%] w-full"
               viewBox="0 0 400 150"
               // Keep the horizon: wide screens crop the nearest lights, narrow ones the sides.
               preserveAspectRatio="xMidYMin slice"
             >
               <defs>
                 <filter id="intro-glow" x="-200%" y="-200%" width="500%" height="500%">
-                  <feGaussianBlur stdDeviation="1.6" />
+                  <feGaussianBlur stdDeviation="1.3" />
                 </filter>
-                <linearGradient id="intro-strip" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#1b2350" stopOpacity="0" />
-                  <stop offset="1" stopColor="#1b2350" stopOpacity="0.55" />
+                <linearGradient id="intro-strip" gradientUnits="userSpaceOnUse" x1="0" y1="17" x2="0" y2="78">
+                  <stop offset="0" stopColor="#1a2148" stopOpacity="0" />
+                  <stop offset="0.35" stopColor="#141a3a" stopOpacity="0.7" />
+                  <stop offset="1" stopColor="#0c1026" stopOpacity="0.95" />
+                </linearGradient>
+                <linearGradient id="intro-sheen" gradientUnits="userSpaceOnUse" x1="0" y1="17" x2="0" y2="78">
+                  <stop offset="0" stopColor="#ffb98a" stopOpacity="0.1" />
+                  <stop offset="0.5" stopColor="#8fa2ff" stopOpacity="0.05" />
+                  <stop offset="1" stopColor="#8fa2ff" stopOpacity="0" />
                 </linearGradient>
               </defs>
-              <motion.path
-                d="M194,17 L206,17 L374,150 L26,150 Z"
-                fill="url(#intro-strip)"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 1.6, delay: 0.3 }}
-              />
-              {LAMPS.map((lamp, i) => (
+              {/* Asphalt, a shade lighter than the ground, with a wet sheen towards the viewer. */}
+              <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.6, delay: 0.25 }}>
+                <polygon points={SURFACE} fill="url(#intro-strip)" />
+                <polygon points={SURFACE} fill="url(#intro-sheen)" />
+                {RUNWAY.marks.map((mark, i) => (
+                  <polygon key={i} points={mark.points} fill="#e9edf7" opacity={mark.opacity} />
+                ))}
+              </motion.g>
+              {RUNWAY.lamps.map((lamp, i) => (
                 <motion.g
                   key={i}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.9, delay: lamp.at, ease: 'easeOut' }}
                 >
-                  <circle cx={lamp.x} cy={lamp.y} r={lamp.r * 2.6} fill={lamp.color} opacity="0.22" filter="url(#intro-glow)" />
-                  <circle cx={lamp.x} cy={lamp.y} r={lamp.r * 0.75} fill={lamp.color} opacity="0.85" />
+                  <circle cx={lamp.x} cy={lamp.y} r={lamp.r * 3.4} fill={lamp.color} opacity="0.3" filter="url(#intro-glow)" />
+                  <circle cx={lamp.x} cy={lamp.y} r={lamp.r} fill={lamp.color} />
+                  <circle cx={lamp.x} cy={lamp.y} r={lamp.r * 0.45} fill="#ffffff" opacity="0.9" />
                 </motion.g>
               ))}
             </svg>
 
             {/* Fog banks drifting across the horizon, thickening as the readout falls. */}
             <motion.div
-              className="absolute inset-x-[-25%] top-[50%] h-[36%]"
+              className="absolute inset-x-[-25%] top-[44%] h-[30%]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 0.9 }}
               transition={{ duration: 2.4, delay: 0.4, ease: 'easeOut' }}
@@ -175,15 +228,37 @@ export function Intro() {
                 <span className="h-px w-8 bg-mist-50/30" />
               </motion.p>
 
-              <div className="relative mt-5">
-                <div className="display relative flex justify-center text-[5.2rem] text-mist-50 sm:text-[10.5rem]">
+              {/* The logo at full size: the name swings up, then its three fog bars draw in
+                  under it from the left, each a little later, shorter and fainter. */}
+              <div className="relative mt-5 text-[5.2rem] text-mist-50 sm:text-[10.5rem]">
+                <div className="display relative flex justify-center">
                   <Letters text="Fog" delay={0.35} />
                   <Letters text="cast" delay={0.55} className="italic" />
                 </div>
+                <svg
+                  viewBox="0 0 100 12"
+                  preserveAspectRatio="none"
+                  fill="none"
+                  strokeLinecap="round"
+                  className="absolute left-[0.04em] top-[0.98em] h-[0.2em] w-[66%] overflow-visible"
+                >
+                  {BARS.map((bar, i) => (
+                    <motion.path
+                      key={i}
+                      d={bar.d}
+                      stroke={bar.warm ? 'var(--color-runway)' : 'currentColor'}
+                      strokeWidth="2.4"
+                      vectorEffect="non-scaling-stroke"
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: 1, opacity: bar.opacity }}
+                      transition={{ duration: 1.1, delay: 1.0 + i * 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    />
+                  ))}
+                </svg>
               </div>
 
               <motion.p
-                className="mt-3 max-w-md text-base text-mist-200 sm:text-lg"
+                className="mt-8 max-w-md text-base text-mist-200 sm:mt-12 sm:text-lg"
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 1, delay: 1.1 }}
@@ -206,15 +281,6 @@ export function Intro() {
                 </span>
                 <span className="eyebrow">m</span>
               </motion.div>
-              <div className="mt-4 h-px w-48 overflow-hidden bg-mist-50/12">
-                <motion.div
-                  className="h-full bg-runway"
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  style={{ transformOrigin: 'left' }}
-                  transition={{ duration: 2.4, delay: 0.3, ease: [0.45, 0, 0.2, 1] }}
-                />
-              </div>
             </div>
           </motion.div>
         </motion.div>
