@@ -79,7 +79,10 @@ describe('trip check', () => {
     expect(button).toBeDisabled()
     expect(screen.queryByText(/peak chance of dense fog/i)).not.toBeInTheDocument()
 
-    await userEvent.type(screen.getByLabelText(/flight time/i), '06:30')
+    await userEvent.click(screen.getByRole('button', { name: /flight time/i }))
+    await userEvent.click(screen.getByRole('button', { name: '06 hours' }))
+    await userEvent.click(screen.getByRole('button', { name: '30 minutes' }))
+    expect(screen.getByRole('button', { name: /flight time/i })).toHaveTextContent('06:30')
     await userEvent.click(button)
     expect(await screen.findByText(/peak chance of dense fog/i)).toBeInTheDocument()
     // Once in the summary beside the controls, once in the full result.

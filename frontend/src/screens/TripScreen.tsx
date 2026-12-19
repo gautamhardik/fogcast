@@ -1,17 +1,18 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
-import { ArrowIcon, CalendarIcon, ChatIcon, CheckIcon, ClockIcon, CopyIcon, PlaneIcon, ShareIcon } from '../components/icons'
+import { ArrowIcon, BellIcon, CalendarIcon, ChatIcon, CheckIcon, CopyIcon, MailIcon, PhoneIcon, PlaneIcon, ShareIcon } from '../components/icons'
 import { cx } from '../components/cx'
 import { Roll, Words } from '../components/kinetic'
+import { TimePicker } from '../components/TimePicker'
 import { Card, ErrorNote, linkButtonClass, RiskPill, RiskRing, Segmented } from '../components/ui'
 import { routeHref } from '../hooks/useHashRoute'
 import { useNow } from '../hooks/useNow'
 import { useForecast } from '../lib/forecastStore'
 import { fogConsequence } from '../lib/landing'
-import { BAND_ADVICE, BAND_COLOR, fmtPercent } from '../lib/risk'
+import { BAND_ADVICE, BAND_COLOR, fmtPercent, riskBand } from '../lib/risk'
 import { downloadTextFile, icsEvent, shareLinks } from '../lib/share'
-import { fmtDuration, fmtIst, fmtIstClock, fmtIstDay, HOUR_MS, istInputValue, parseIst, relativeIstDay } from '../lib/time'
+import { fmtDuration, fmtIst, fmtIstClock, fmtIstDay, fromIst, HOUR_MS, istInputValue, parseIst, relativeIstDay } from '../lib/time'
 import { assess, leaveBy, saferWindows, type Direction, type HourRisk } from '../lib/trip'
 import { disablePush, enablePush, pushAvailable, type PushResult } from '../lib/push'
 import { isOver, loadWatch, saveWatch, useWatch, type Watch } from '../lib/watch'
@@ -294,15 +295,18 @@ export function TripScreen() {
             <label htmlFor={`${formId}-time`} className="eyebrow mb-2 block">
               Flight time (IST)
             </label>
-            <input
+            <TimePicker
               id={`${formId}-time`}
-              type="time"
               value={clock}
-              step={300}
-              required
-              onChange={(event) => setClock(event.target.value)}
-              className="glass-soft min-h-12 w-full rounded-2xl px-4 text-lg font-semibold text-mist-50"
-              aria-describedby={`${formId}-time-help`}
+              onChange={setClock}
+              hourColor={(hour) => {
+                const [y, m, d] = pickedDay.split('-').map(Number)
+                if (!y || !m || !d) return null
+                const at = fromIst(y, m, d, hour).getTime()
+                const h = hours.find((x) => Math.abs(x.time.getTime() - at) < 31 * 60_000)
+                return h ? BAND_COLOR[riskBand(h.probability)] : null
+              }}
+              describedBy={`${formId}-time-help`}
             />
             <p id={`${formId}-time-help`} className="mt-2 text-xs text-mist-300">
               The forecast covers {fmtIst(first.time)} to {fmtIst(last.time)}.
@@ -493,32 +497,88 @@ export function TripScreen() {
               </Card>
 
               {links && (
-                <Card index={3} className="!p-5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="eyebrow mr-2 inline-flex items-center gap-2">
-                      <ShareIcon width={16} height={16} /> Share this
-                    </span>
-                    <a className={linkButtonClass} href={links.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                    <a className={linkButtonClass} href={links.sms}>SMS</a>
-                    <a className={linkButtonClass} href={links.email}>Email</a>
-                    <button type="button" className={linkButtonClass} onClick={() => void copy()}>
-                      {copied ? <CheckIcon width={16} height={16} /> : <CopyIcon width={16} height={16} />}
-                      {copied ? 'Copied' : 'Copy'}
-                    </button>
-                    <button type="button" className={cx(linkButtonClass, 'ml-auto')} aria-pressed={watching} onClick={toggleWatch}>
-                      {watching ? <CheckIcon width={16} height={16} /> : <ClockIcon width={16} height={16} />}
-                      {watching ? 'Watching this flight' : 'Watch this flight'}
-                    </button>
-                    {watching && alerts !== null && (
-                      <span className="text-xs text-mist-300" role="status">
-                        {alerts.on
-                          ? 'Alerts on, even with this page closed. A first notification was just sent.'
-                          : `Alerts are off: ${alerts.reason}.`}
-                      </span>
-                    )}
-                    <a className={linkButtonClass} href={routeHref('assistant')}>
-                      <ChatIcon width={16} height={16} /> Ask the assistant <ArrowIcon width={14} height={14} />
-                    </a>
+                <Card index={3} className="!p-0">
+                  <div className="grid md:grid-cols-[1.1fr_1fr]">
+                    {/* Keep an eye on it: the one thing worth doing after a check. */}
+                    <div className="flex flex-col gap-4 p-6">
+                      <div className="flex items-start gap-3">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-runway/15 text-runway">
+                          <BellIcon width={19} height={19} />
+                        </span>
+                        <div>
+                          <h3 className="font-semibold text-mist-50">
+                            {watching ? 'Watching this flight' : 'Get told if this changes'}
+                          </h3>
+                          <p className="mt-1 text-sm text-mist-300">
+                            The forecast is renewed every 30 minutes. We alert you when the fog risk for this flight moves.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-pressed={watching}
+                        onClick={toggleWatch}
+                        className={cx(
+                          'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition duration-300 active:scale-[0.98]',
+                          watching
+                            ? 'border border-mist-50/20 text-mist-100 hover:border-mist-50/40'
+                            : 'bg-mist-50 text-night-950 hover:bg-white',
+                        )}
+                      >
+                        {watching ? <CheckIcon width={16} height={16} /> : <BellIcon width={16} height={16} />}
+                        {watching ? 'Watching · tap to stop' : 'Watch this flight'}
+                      </button>
+                      {watching && alerts !== null && (
+                        <p
+                          role="status"
+                          className={cx('-mt-1 text-xs', alerts.on ? 'text-risk-low' : 'text-beacon')}
+                        >
+                          {alerts.on
+                            ? 'Alerts on, even with this page closed. A first notification was just sent.'
+                            : `Alerts are off: ${alerts.reason}.`}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Tell someone. */}
+                    <div className="flex flex-col gap-4 border-t border-mist-50/10 p-6 md:border-l md:border-t-0">
+                      <p className="eyebrow inline-flex items-center gap-2">
+                        <ShareIcon width={15} height={15} /> Send to someone
+                      </p>
+                      <div className="grid grid-cols-4 gap-2">
+                        {[
+                          { label: 'WhatsApp', href: links.whatsapp, icon: <ChatIcon width={18} height={18} />, external: true },
+                          { label: 'SMS', href: links.sms, icon: <PhoneIcon width={18} height={18} />, external: false },
+                          { label: 'Email', href: links.email, icon: <MailIcon width={18} height={18} />, external: false },
+                        ].map((item) => (
+                          <a
+                            key={item.label}
+                            href={item.href}
+                            target={item.external ? '_blank' : undefined}
+                            rel="noopener noreferrer"
+                            className="flex flex-col items-center gap-1.5 rounded-2xl border border-mist-50/10 py-3 text-xs text-mist-100 transition duration-300 hover:border-mist-50/35 hover:bg-mist-50/5"
+                          >
+                            {item.icon}
+                            {item.label}
+                          </a>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => void copy()}
+                          className="flex flex-col items-center gap-1.5 rounded-2xl border border-mist-50/10 py-3 text-xs text-mist-100 transition duration-300 hover:border-mist-50/35 hover:bg-mist-50/5"
+                        >
+                          {copied ? <CheckIcon width={18} height={18} /> : <CopyIcon width={18} height={18} />}
+                          {copied ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                      <a
+                        href={routeHref('assistant')}
+                        className="group mt-auto inline-flex items-center gap-2 self-start text-sm text-mist-200 transition-colors hover:text-mist-50"
+                      >
+                        <ChatIcon width={16} height={16} /> Ask the assistant about it
+                        <ArrowIcon width={14} height={14} className="transition-transform duration-300 group-hover:translate-x-1" />
+                      </a>
+                    </div>
                   </div>
                 </Card>
               )}
