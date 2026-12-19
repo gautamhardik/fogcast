@@ -31,6 +31,8 @@ _IATA = re.compile(r"[A-Z]{3}")
 GRACE = timedelta(hours=1)
 # Statuses of a flight that has not left yet; others (landed, active) are past for this purpose.
 NOT_LEFT = {"scheduled", "cancelled", "delayed", "incident", "diverted", None}
+# India has one time zone, so a leg with an end in any other zone crosses a border.
+INDIA_ZONES = {"Asia/Kolkata", "Asia/Calcutta"}
 
 
 def normalise(text: object) -> str | None:
@@ -78,6 +80,8 @@ def pick(rows: object, number: str, now: datetime) -> dict[str, Any] | None:
         if status not in NOT_LEFT:
             continue
         dep, arr = row.get("departure"), row.get("arrival")
+        if not isinstance(dep, dict) or not isinstance(arr, dict):
+            continue
         origin, destination = _iata(dep), _iata(arr)
         if origin is None or destination is None:
             continue
@@ -97,6 +101,7 @@ def pick(rows: object, number: str, now: datetime) -> dict[str, Any] | None:
                 "to": destination,
                 "departure": departs.isoformat(),
                 "arrival": arrives.isoformat() if arrives else None,
+                "international": not {dep.get("timezone"), arr.get("timezone")} <= INDIA_ZONES,
                 "from_station": AIRPORTS.get(origin),
                 "to_station": AIRPORTS.get(destination),
             }

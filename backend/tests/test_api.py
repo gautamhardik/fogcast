@@ -298,6 +298,7 @@ def test_flight_rows_are_read_defensively(api) -> None:
     found = flights.pick(rows, "6E2045", now)
     assert found is not None
     assert (found["from_station"], found["to_station"]) == ("VIDP", "VILK")
+    assert found["international"] is False
     assert flights.pick({"error": "x"}, "6E2045", now) is None
     # The feed's "+00:00" is local time: 07:40 in Delhi is 02:10 UTC.
     row = {
@@ -319,6 +320,7 @@ def test_flight_rows_are_read_defensively(api) -> None:
     assert leg is not None
     assert leg["departure"] == "2026-12-20T02:10:00+00:00"
     assert leg["arrival"] == "2026-12-20T06:25:00+00:00"
+    assert leg["international"] is True
     assert flights.pick([{**row, "flight_status": "landed"}], "6E1461", early) is None
     assert flights.normalise("ai-435") == "AI435"
     assert flights.normalise("6E 0045") == "6E45"
