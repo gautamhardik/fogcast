@@ -119,8 +119,9 @@ method were fixed beforehand, and the live "checked against reality" card is the
 does not depend on any of this.
 
 **Flight numbers (optional).** The trip check can fill itself from a flight number, using the
-[aviationstack](https://aviationstack.com) flights feed. Its free plan answers for the current
-day only and allows about 100 requests a month, so this covers a flight today, answers are kept
+[aviationstack](https://aviationstack.com) flights feed. Its free plan lists flights only a few
+hours before they leave (about 4–6 hours, as observed on 20 Dec) and allows about 100 requests a
+month, so this covers a flight leaving soon, answers are kept
 for three hours, and at most 4 new flight numbers are looked up a day; any other flight is
 entered by day and time. The feed writes local times with a `+00:00` tag, so times are read in
 the zone it names alongside. It is off by default. To switch it on, store the key as the SSM

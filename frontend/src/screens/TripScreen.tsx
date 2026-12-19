@@ -144,7 +144,7 @@ export function TripScreen() {
       const info = await api.flight(number)
       const fill = info ? fillFromFlight(info, airport.code) : null
       if (!info || !fill) {
-        setLookup({ state: 'failed', note: tr('No such flight at these airports today. Enter the time below.') })
+        setLookup({ state: 'failed', note: tr('No such flight at these airports in the next few hours. Enter the time below.') })
         return
       }
       if (fill.station !== airport.code) selectAirport(fill.station)
@@ -371,7 +371,7 @@ export function TripScreen() {
                 aria-live="polite"
                 className={cx('mt-2 text-xs', lookup.state === 'found' ? 'text-risk-low' : lookup.state === 'failed' ? 'text-beacon' : 'text-mist-300')}
               >
-                {lookup.note || tr("Today's flights only, and 4 new lookups a day across all visitors (free data plan). For any other flight, set the day and time.")}
+                {lookup.note || tr("Flights leaving in the next few hours, and 4 new lookups a day across all visitors (free data plan). For any other flight, set the day and time.")}
               </p>
             </div>
           )}
