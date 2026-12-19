@@ -1,0 +1,2 @@
+aws-lambda-powertools[tracer]==3.42.1
+cryptography==51.0.1
