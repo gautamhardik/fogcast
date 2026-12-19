@@ -13,7 +13,7 @@ import { BAND_ADVICE, BAND_COLOR, fmtPercent } from '../lib/risk'
 import { downloadTextFile, icsEvent, shareLinks } from '../lib/share'
 import { fmtDuration, fmtIst, fmtIstClock, fmtIstDay, HOUR_MS, istInputValue, parseIst } from '../lib/time'
 import { assess, leaveBy, saferWindows, type Direction, type HourRisk } from '../lib/trip'
-import { disablePush, enablePush, pushAvailable } from '../lib/push'
+import { disablePush, enablePush, pushAvailable, type PushResult } from '../lib/push'
 import { isOver, loadWatch, saveWatch, useWatch, type Watch } from '../lib/watch'
 import { setSceneFog, setSceneHours } from '../scene/store'
 
@@ -101,7 +101,7 @@ export function TripScreen() {
   const [travel, setTravel] = useState(saved?.travelMinutes ?? 60)
   const [copied, setCopied] = useState(false)
   /** Whether alerts with the page closed were switched on for the watched flight. */
-  const [alerts, setAlerts] = useState<boolean | null>(null)
+  const [alerts, setAlerts] = useState<PushResult | null>(null)
 
   const flightValue = flight || (hours.length ? defaultFlightTime(hours, now) : '')
   const result = useMemo(() => {
@@ -441,7 +441,9 @@ export function TripScreen() {
                     </button>
                     {watching && alerts !== null && (
                       <span className="text-xs text-mist-300" role="status">
-                        {alerts ? 'Alerts on, even with this page closed' : 'Alerts are off: notifications were not allowed'}
+                        {alerts.on
+                          ? 'Alerts on, even with this page closed. A first notification was just sent.'
+                          : `Alerts are off: ${alerts.reason}.`}
                       </span>
                     )}
                     <a className={linkButtonClass} href={routeHref('assistant')}>

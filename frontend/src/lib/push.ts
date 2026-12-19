@@ -36,22 +36,47 @@ async function post(path: string, body: unknown): Promise<boolean> {
   return response.ok
 }
 
+export type PushResult =
+  | { on: true }
+  | { on: false; reason: string }
+
+/** Which step failed, in words a visitor can act on. */
+const off = (reason: string): PushResult => ({ on: false, reason })
+
 /**
  * Ask for permission (call from a click), subscribe, and register the flight with the server.
- * Returns whether alerts are now on; watching in the page works either way.
+ * Says whether alerts are now on and, if not, which step stopped them; watching in the page
+ * works either way.
  */
-export async function enablePush(watch: Watch): Promise<boolean> {
-  if (!pushAvailable()) return false
+export async function enablePush(watch: Watch): Promise<PushResult> {
+  if (!pushAvailable()) return off('this browser cannot receive alerts with the page closed')
+  let permission: NotificationPermission
   try {
-    if ((await Notification.requestPermission()) !== 'granted') return false
-    const registration = await navigator.serviceWorker.register('/sw.js')
+    permission = await Notification.requestPermission()
+  } catch {
+    return off('the browser would not ask for notification permission')
+  }
+  if (permission === 'denied') return off('notifications are blocked for this site in the browser')
+  if (permission !== 'granted') return off('notification permission was not given')
+  let registration: ServiceWorkerRegistration
+  try {
+    registration = await navigator.serviceWorker.register('/sw.js')
     await navigator.serviceWorker.ready
-    const subscription =
+  } catch {
+    return off('the browser could not start the alert service')
+  }
+  let subscription: PushSubscription
+  try {
+    subscription =
       (await registration.pushManager.getSubscription()) ??
       (await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: keyBytes(config.vapidPublicKey),
       }))
+  } catch {
+    return off("the browser's push service refused to subscribe")
+  }
+  try {
     const stored = await post('/watch', {
       subscription: subscription.toJSON(),
       station: watch.station,
@@ -60,7 +85,8 @@ export async function enablePush(watch: Watch): Promise<boolean> {
       when: watch.when,
       seen_p: watch.seenProbability,
     })
-    if (stored) {
+    if (!stored) return off('the server did not accept the flight')
+    try {
       // An alert only comes when the risk changes, which can be hours away. This one, shown
       // straight away, proves that notifications reach the screen and shows what to expect.
       await registration.showNotification('Fogcast is watching your flight', {
@@ -68,10 +94,12 @@ export async function enablePush(watch: Watch): Promise<boolean> {
         tag: 'fogcast-watch',
         icon: '/favicon.svg',
       })
+    } catch {
+      return off('alerts are on, but the browser would not show a notification')
     }
-    return stored
+    return { on: true }
   } catch {
-    return false
+    return off('the server could not be reached')
   }
 }
 
