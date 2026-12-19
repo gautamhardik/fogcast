@@ -504,9 +504,11 @@ Resources:
               Effect: Allow
               Action: dynamodb:GetItem
               Resource: !GetAtt ForecastTable.Arn
+              # Any airport's forecast (four-letter ICAO codes starting with V, India's
+              # prefix) and the airport directory; never the quota or salt items.
               Condition:
-                ForAllValues:StringEquals:
-                  dynamodb:LeadingKeys: [VIDP]
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ["V???", AIRPORTS]
             - Sid: CountUserQuota
               Effect: Allow
               Action: dynamodb:UpdateItem
