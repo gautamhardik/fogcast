@@ -215,8 +215,15 @@ def handler(event: dict, context: LambdaContext) -> dict:
         metrics.add_metric(name="AgentQuotaExceeded", unit=MetricUnit.Count, value=1)
         return _response(429, {"error": limit_text})
 
-    airport = _airport(request.station)
-    item = airport and TABLE.get_item(Key={"pk": request.station, "sk": "LATEST"}).get("Item")
+    try:
+        airport = _airport(request.station)
+        item = airport and TABLE.get_item(Key={"pk": request.station, "sk": "LATEST"}).get("Item")
+    except ClientError as err:
+        # The forecast could not be read: answer cleanly and do not charge the user for it.
+        logger.error("forecast read failed", extra={"code": err.response["Error"]["Code"]})
+        metrics.add_metric(name="AgentFailures", unit=MetricUnit.Count, value=1)
+        give_back(spent, now)
+        return _response(503, {"error": "the forecast is unavailable, please try again shortly"})
     if not airport or item is None:
         give_back(spent, now)
         if request.station != STATION:

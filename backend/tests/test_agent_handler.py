@@ -218,3 +218,23 @@ def test_an_airport_without_a_forecast_is_refused_and_not_charged(agent_api) -> 
     # The daily quota is 2 in this fixture; both refusals above cost nothing.
     for _ in range(2):
         assert agent_api.handler(_event({"message": "Fog?"}), FakeContext())["statusCode"] == 200
+
+
+def test_a_failed_forecast_read_is_a_clean_503_and_costs_nothing(agent_api, monkeypatch) -> None:
+    from botocore.exceptions import ClientError
+
+    real, broken = agent_api._airport, [True]
+
+    def flaky(station):
+        if broken[0]:
+            error = {"Error": {"Code": "AccessDeniedException", "Message": "no"}}
+            raise ClientError(error, "GetItem")
+        return real(station)
+
+    monkeypatch.setattr(agent_api, "_airport", flaky)
+    response = agent_api.handler(_event({"message": "Fog?"}), FakeContext())
+    assert response["statusCode"] == 503
+    assert "unavailable" in json.loads(response["body"])["error"]
+    broken[0] = False
+    for _ in range(2):  # the full daily quota of 2 is still there
+        assert agent_api.handler(_event({"message": "Fog?"}), FakeContext())["statusCode"] == 200
