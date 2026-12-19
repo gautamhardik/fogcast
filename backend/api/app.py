@@ -14,13 +14,17 @@ import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.error import URLError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, urlopen
 
 import boto3
+import flights
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, Response, content_types
 from aws_lambda_powertools.utilities.typing import LambdaContext
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 
 logger = Logger()
 tracer = Tracer()
@@ -32,6 +36,13 @@ _CODE = re.compile(r"[A-Z]{4}")
 STALE_AFTER_MIN = 90
 LOOKBACK_HOURS = 24
 MAX_WATCHES = 500
+# Flight-number lookup. Off unless a key parameter is named; the provider's free plan is small,
+# so answers are kept for a while and outside requests are capped per day.
+FLIGHT_KEY_PARAMETER = os.environ.get("FLIGHT_KEY_PARAMETER", "")
+FLIGHT_DAILY_CAP = int(os.environ.get("FLIGHT_DAILY_CAP", "30"))
+FLIGHT_CACHE_MIN = 30
+FLIGHT_URL = "https://airlabs.co/api/v9/schedules"
+_flight_key: str | None = None
 PUSH_HOSTS = (
     "fcm.googleapis.com",
     "updates.push.services.mozilla.com",
@@ -254,6 +265,92 @@ def post_unwatch() -> Response:
         return _bad("endpoint missing")
     TABLE.delete_item(Key=_watch_key(endpoint))
     return Response(200, content_types.APPLICATION_JSON, {"watching": False})
+
+
+def _airlabs_key() -> str:
+    """The provider key, read once per container from an encrypted SSM parameter."""
+    global _flight_key
+    if _flight_key is None:
+        ssm = boto3.client("ssm")
+        _flight_key = ssm.get_parameter(Name=FLIGHT_KEY_PARAMETER, WithDecryption=True)[
+            "Parameter"
+        ]["Value"].strip()
+    return _flight_key
+
+
+def _fetch_schedule(number: str) -> object:
+    """The provider's rows for one flight number. Raises on any failure."""
+    query = urlencode({"api_key": _airlabs_key(), "flight_iata": number})
+    request = Request(f"{FLIGHT_URL}?{query}", headers={"Accept": "application/json"})  # noqa: S310
+    with urlopen(request, timeout=5) as reply:  # noqa: S310
+        body = json.loads(reply.read(2_000_000))
+    if not isinstance(body, dict) or "error" in body:
+        raise ValueError("provider refused the request")
+    return body.get("response")
+
+
+def _take_flight_slot(now: datetime) -> bool:
+    """Counts one outside request against today's cap; False when the cap is used up."""
+    try:
+        TABLE.update_item(
+            Key={"pk": "FLIGHT", "sk": f"COUNT#{now:%Y-%m-%d}"},
+            UpdateExpression="ADD n :one SET #ttl = :ttl",
+            ConditionExpression="attribute_not_exists(n) OR n < :cap",
+            ExpressionAttributeNames={"#ttl": "ttl"},
+            ExpressionAttributeValues={
+                ":one": 1,
+                ":cap": FLIGHT_DAILY_CAP,
+                ":ttl": int((now + timedelta(days=2)).timestamp()),
+            },
+        )
+    except ClientError as error:
+        if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return False
+        raise
+    return True
+
+
+@app.get("/flight")
+@tracer.capture_method
+def get_flight() -> Response:
+    """Scheduled times for a flight number, when it flies within about the next ten hours.
+
+    The answer, found or not, is kept for half an hour so repeated questions about one flight
+    cost one outside request.
+    """
+    if not FLIGHT_KEY_PARAMETER:
+        return _bad("flight lookup is not switched on", 503)
+    number = flights.normalise(app.current_event.get_query_string_value("number"))
+    if number is None:
+        return _bad("not a flight number")
+    now = datetime.now(UTC)
+    key = {"pk": "FLIGHT", "sk": number}
+    cached = TABLE.get_item(Key=key).get("Item")
+    if cached and cached.get("ttl", 0) > now.timestamp():
+        found = _plain(cached.get("flight"))
+    else:
+        if not _take_flight_slot(now):
+            return _bad("flight lookup has reached today's limit", 429)
+        try:
+            found = flights.pick(_fetch_schedule(number), number, now)
+        except (URLError, TimeoutError, ValueError, KeyError, ClientError):
+            logger.exception("flight lookup failed")
+            return _bad("flight lookup is unavailable right now", 502)
+        TABLE.put_item(
+            Item={
+                **key,
+                "flight": found,
+                "ttl": int((now + timedelta(minutes=FLIGHT_CACHE_MIN)).timestamp()),
+            }
+        )
+    if not found:
+        return _bad("no flight with that number at these airports in the next 10 hours", 404)
+    return Response(
+        200,
+        content_types.APPLICATION_JSON,
+        found,
+        headers={"Cache-Control": "public, max-age=300"},
+    )
 
 
 @app.get("/health")

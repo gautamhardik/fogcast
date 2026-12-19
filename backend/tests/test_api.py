@@ -203,3 +203,96 @@ def test_station_parameter_selects_the_airport(aws) -> None:
     listed = json.loads(get("/airports")["body"])
     assert listed["default"] == "VIDP"
     assert [a["code"] for a in listed["airports"]] == ["VIDP", "VIAR"]
+
+
+def _flight_event(number: str) -> dict:
+    event = _event("/flight")
+    event["rawQueryString"] = f"number={number}"
+    event["queryStringParameters"] = {"number": number}
+    return event
+
+
+def _schedule_row(
+    number: str, departs: datetime, origin: str = "DEL", destination: str = "BOM"
+) -> dict:
+    return {
+        "flight_iata": number,
+        "dep_iata": origin,
+        "arr_iata": destination,
+        "dep_time_utc": departs.strftime("%Y-%m-%d %H:%M"),
+        "arr_time_utc": (departs + timedelta(hours=2)).strftime("%Y-%m-%d %H:%M"),
+    }
+
+
+def test_flight_lookup_is_off_without_a_key(api) -> None:
+    out = api.handler(_flight_event("6E2045"), FakeContext())
+    assert out["statusCode"] == 503
+
+
+def test_flight_lookup_finds_caches_and_caps(api, monkeypatch) -> None:
+    monkeypatch.setattr(api, "FLIGHT_KEY_PARAMETER", "/fogcast/test/airlabs-key")
+    monkeypatch.setattr(api, "FLIGHT_DAILY_CAP", 2)
+    soon = datetime.now(UTC) + timedelta(hours=3)
+    asked: list[str] = []
+
+    def fake_fetch(number: str) -> object:
+        asked.append(number)
+        return [_schedule_row("6E2045", soon)] if number == "6E2045" else []
+
+    monkeypatch.setattr(api, "_fetch_schedule", fake_fetch)
+
+    out = api.handler(_flight_event("6e 2045"), FakeContext())
+    body = json.loads(out["body"])
+    assert out["statusCode"] == 200
+    assert (body["from"], body["to"], body["from_station"], body["to_station"]) == (
+        "DEL",
+        "BOM",
+        "VIDP",
+        None,
+    )
+    assert datetime.fromisoformat(body["departure"]) == soon.replace(second=0, microsecond=0)
+
+    # The second question about the same flight is answered from the table.
+    assert api.handler(_flight_event("6E2045"), FakeContext())["statusCode"] == 200
+    assert asked == ["6E2045"]
+
+    # An unknown flight is a 404, and that answer is kept too.
+    assert api.handler(_flight_event("AI999"), FakeContext())["statusCode"] == 404
+    assert api.handler(_flight_event("AI999"), FakeContext())["statusCode"] == 404
+    assert asked == ["6E2045", "AI999"]
+
+    # Two outside requests were the day's cap; a third new flight is refused.
+    assert api.handler(_flight_event("UK811"), FakeContext())["statusCode"] == 429
+    assert api.handler(_flight_event("not a flight"), FakeContext())["statusCode"] == 400
+
+
+def test_flight_lookup_survives_a_provider_failure(api, monkeypatch) -> None:
+    monkeypatch.setattr(api, "FLIGHT_KEY_PARAMETER", "/fogcast/test/airlabs-key")
+
+    def broken(number: str) -> object:
+        raise ValueError("provider refused the request")
+
+    monkeypatch.setattr(api, "_fetch_schedule", broken)
+    assert api.handler(_flight_event("6E2045"), FakeContext())["statusCode"] == 502
+
+
+def test_flight_rows_are_read_defensively(api) -> None:
+    import flights  # noqa: PLC0415
+
+    now = datetime(2026, 12, 20, 18, 0, tzinfo=UTC)
+    rows = [
+        "junk",
+        {"flight_iata": "6E2045"},
+        _schedule_row("6E2045", now - timedelta(hours=5)),  # already gone
+        _schedule_row("6E2045", now + timedelta(hours=6), "BOM", "BLR"),  # not our airports
+        _schedule_row("6E2045", now + timedelta(hours=8), "LKO", "DEL"),
+        _schedule_row("6E2045", now + timedelta(hours=4), "DEL", "LKO"),
+        _schedule_row("6E999", now + timedelta(hours=1)),
+    ]
+    found = flights.pick(rows, "6E2045", now)
+    assert found is not None
+    assert (found["from_station"], found["to_station"]) == ("VIDP", "VILK")
+    assert flights.pick({"error": "x"}, "6E2045", now) is None
+    assert flights.normalise("ai-435") == "AI435"
+    assert flights.normalise("6E 0045") == "6E45"
+    assert flights.normalise("DROP TABLE") is None
