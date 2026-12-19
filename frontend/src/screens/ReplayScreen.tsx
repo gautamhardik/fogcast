@@ -373,7 +373,7 @@ function Replay() {
             <span className="order-last w-full text-center sm:order-none sm:w-auto">
               Forecast {index + 1} of {count}
             </span>
-            <span>{fmtIst(new Date(night.issues[count - 1]?.issue_time ?? 0))}</span>
+            <span className="ml-auto text-right">{fmtIst(new Date(night.issues[count - 1]?.issue_time ?? 0))}</span>
           </div>
         </div>
       </div>
