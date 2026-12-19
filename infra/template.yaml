@@ -346,6 +346,12 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /observations
             Method: GET
+        Lookback:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /lookback
+            Method: GET
         Airports:
           Type: HttpApi
           Properties:

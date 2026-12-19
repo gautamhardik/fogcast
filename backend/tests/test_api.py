@@ -78,6 +78,34 @@ def test_observations_route(api) -> None:
     assert len(body["observations"]) == 1 and body["observations"][0]["vis_m"] == 300
 
 
+def test_lookback_returns_the_earliest_forecast_of_the_last_day(api) -> None:
+    table = boto3.resource("dynamodb").Table("fogcast-test")
+    now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    for hours_ago in (40, 23, 2):
+        issue = (now - timedelta(hours=hours_ago)).isoformat()
+        table.put_item(
+            Item={
+                "pk": "VIDP",
+                "sk": f"FORECAST#{issue}",
+                "issue_time": issue,
+                "generated_at": issue,
+                "model_version": "test",
+                "inputs": {"degraded": False},
+                "hours": [{"target_time": issue, "lead_h": 1, "p_low_vis": Decimal("0.4")}],
+            }
+        )
+    resp = api.handler(_event("/lookback"), FakeContext())
+    body = json.loads(resp["body"])
+    assert resp["statusCode"] == 200
+    assert body["issue_time"] == (now - timedelta(hours=23)).isoformat()
+    assert "inputs" not in body and "sk" not in body
+    assert body["hours"][0]["p_low_vis"] == 0.4
+
+
+def test_lookback_without_an_earlier_forecast(api) -> None:
+    assert api.handler(_event("/lookback"), FakeContext())["statusCode"] == 404
+
+
 def test_station_parameter_selects_the_airport(aws) -> None:
     table = boto3.resource("dynamodb").Table("fogcast-test")
     now = datetime.now(UTC).isoformat(timespec="seconds")

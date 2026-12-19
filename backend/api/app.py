@@ -27,6 +27,7 @@ TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 DEFAULT_STATION = "VIDP"
 _CODE = re.compile(r"[A-Z]{4}")
 STALE_AFTER_MIN = 90
+LOOKBACK_HOURS = 24
 
 
 def _plain(value: Any) -> Any:
@@ -111,6 +112,33 @@ def get_observations() -> Response:
         content_types.APPLICATION_JSON,
         _plain({"observations": items}),
         headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@app.get("/lookback")
+@tracer.capture_method
+def get_lookback() -> Response:
+    """The forecast issued about a day ago, for checking it against what was then observed.
+
+    Returns the earliest forecast issued in the last 24.5 hours, in the same shape as /forecast,
+    so a service that has run for less than a day still answers with the oldest one it has.
+    """
+    station = _station()
+    if station is None:
+        return _unknown()
+    now = datetime.now(UTC).replace(microsecond=0)
+    since = now - timedelta(hours=LOOKBACK_HOURS, minutes=30)
+    resp = TABLE.query(
+        KeyConditionExpression=Key("pk").eq(station)
+        & Key("sk").between(f"FORECAST#{since.isoformat()}", f"FORECAST#{now.isoformat()}"),
+        Limit=1,
+    )
+    items = resp.get("Items", [])
+    if not items:
+        return Response(404, content_types.APPLICATION_JSON, {"error": "no earlier forecast"})
+    body = _plain({k: v for k, v in items[0].items() if k not in ("pk", "sk", "ttl", "inputs")})
+    return Response(
+        200, content_types.APPLICATION_JSON, body, headers={"Cache-Control": "public, max-age=900"}
     )
 
 
