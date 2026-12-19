@@ -37,8 +37,38 @@ export function fogFromProbability(probability: number): number {
   return Math.min(0.88, 0.06 + 0.9 * Math.pow(p, 0.75))
 }
 
-export function setSceneFog(probability: number): void {
-  sceneTargets.fog = fogFromProbability(probability)
+/**
+ * Every section of the page is mounted at once, so each keeps its own fog and hours here and
+ * the scene shows those of the section on screen. A section with none of its own (the
+ * assistant, or the trip check before a flight is checked) shows the forecast's.
+ */
+const bySection: Partial<Record<SceneView, { fog?: number; hours?: number[] | null }>> = {}
+let shown: SceneView = 'forecast'
+
+function own(section: SceneView) {
+  return (bySection[section] ??= {})
+}
+
+function apply(): void {
+  const fog = bySection[shown]?.fog ?? bySection.forecast?.fog
+  if (fog !== undefined) sceneTargets.fog = fogFromProbability(fog)
+  const hours = bySection[shown]?.hours !== undefined ? bySection[shown]?.hours : bySection.forecast?.hours
+  if (hours !== undefined && hours !== sceneTargets.hours) {
+    sceneTargets.hours = hours
+    sceneTargets.hoursVersion += 1
+  }
+}
+
+/** The peak fog probability a section is showing; null when it has none of its own. */
+export function setSceneFog(section: SceneView, probability: number | null): void {
+  own(section).fog = probability ?? undefined
+  apply()
+}
+
+/** Called as the reader scrolls: the scene switches to that section's fog and hours. */
+export function setSceneSection(section: SceneView): void {
+  shown = section
+  apply()
 }
 
 export function setSceneView(view: SceneView): void {
@@ -49,9 +79,9 @@ export function setSceneScroll(progress: number): void {
   sceneTargets.scroll = Math.min(1, Math.max(0, progress))
 }
 
-export function setSceneHours(probabilities: number[] | null): void {
-  sceneTargets.hours = probabilities
-  sceneTargets.hoursVersion += 1
+export function setSceneHours(section: SceneView, probabilities: number[] | null): void {
+  own(section).hours = probabilities ?? undefined
+  apply()
 }
 
 export function setSceneActiveHour(index: number | null): void {

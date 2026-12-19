@@ -43,10 +43,10 @@ export function ForecastScreen() {
     [hours],
   )
   useEffect(() => {
-    if (peak) setSceneFog(peak.probability)
+    setSceneFog('forecast', peak ? peak.probability : null)
   }, [peak])
   useEffect(() => {
-    setSceneHours(hours.map((h) => h.probability))
+    setSceneHours('forecast', hours.map((h) => h.probability))
     return () => setSceneActiveHour(null)
   }, [hours])
 

@@ -1,6 +1,7 @@
+import { setSceneSection } from '../scene/store'
 import { lang, switchLang, tr } from '../lib/i18n'
 import { motion, useScroll, useSpring, useTransform } from 'motion/react'
-import type { ComponentType, ReactNode, SVGProps } from 'react'
+import { useEffect, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { config } from '../config'
 import { routeHref, useActiveSection, type Route } from '../hooks/useHashRoute'
 import { Logo } from './Logo'
@@ -66,6 +67,7 @@ function FlightLine() {
 
 export function Shell({ children }: { children: ReactNode }) {
   const route = useActiveSection()
+  useEffect(() => setSceneSection(route), [route])
   return (
     <div className="relative mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-5 pb-28 sm:px-8 md:pb-14">
       <a

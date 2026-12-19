@@ -196,10 +196,11 @@ export function TripScreen() {
 
   const covered = result?.assessment.covered ? result.assessment : null
   useEffect(() => {
-    if (covered) setSceneFog(covered.peakProbability)
+    // Before a flight is checked the trip check shows the forecast's fog.
+    setSceneFog('trip', covered ? covered.peakProbability : null)
   }, [covered])
   useEffect(() => {
-    setSceneHours(hours.map((h) => h.probability))
+    setSceneHours('trip', hours.map((h) => h.probability))
   }, [hours])
 
   if (loading && !forecast) return <div className="skeleton h-96 rounded-2xl" aria-busy="true" />

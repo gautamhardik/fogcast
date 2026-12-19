@@ -166,10 +166,10 @@ function Replay() {
   )
 
   useEffect(() => {
-    if (score?.peak) setSceneFog(score.peak.probability)
+    setSceneFog('replay', score?.peak ? score.peak.probability : null)
   }, [score])
   useEffect(() => {
-    if (hours.length) setSceneHours(hours.map((h) => h.probability))
+    setSceneHours('replay', hours.length ? hours.map((h) => h.probability) : null)
   }, [hours])
 
   if (error && !night) return <ErrorNote message={error} />
