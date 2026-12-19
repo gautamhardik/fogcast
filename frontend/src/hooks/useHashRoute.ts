@@ -1,30 +1,38 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import type { SceneView } from '../scene/store'
 
+/** The page is one continuous scroll; a "route" is the section currently in view. */
 export type Route = SceneView
 
-const ROUTES: Record<string, Route> = {
-  '': 'forecast',
-  forecast: 'forecast',
-  trip: 'trip',
-  assistant: 'assistant',
-  replay: 'replay',
-}
+export const ROUTES: Route[] = ['forecast', 'trip', 'assistant', 'replay']
 
 export function routeFromHash(hash: string): Route {
-  return ROUTES[hash.replace(/^#\/?/, '').split(/[/?]/)[0] ?? ''] ?? 'forecast'
+  const name = hash.replace(/^#\/?/, '').split(/[/?]/)[0] ?? ''
+  return (ROUTES as string[]).includes(name) ? (name as Route) : 'forecast'
 }
 
-export const routeHref = (route: Route): string => (route === 'forecast' ? '#/' : `#/${route}`)
+export const routeHref = (route: Route): string => `#${route}`
 
-/** Hash routing keeps the site a plain static bundle: no server rewrite rules are needed. */
-export function useHashRoute(): Route {
-  return useSyncExternalStore(
-    (notify) => {
-      window.addEventListener('hashchange', notify)
-      return () => window.removeEventListener('hashchange', notify)
-    },
-    () => routeFromHash(window.location.hash),
-    () => 'forecast' as Route,
-  )
+/** The section nearest the top of the viewport, for highlighting the navigation. */
+export function useActiveSection(): Route {
+  const [active, setActive] = useState<Route>('forecast')
+  useEffect(() => {
+    const measure = () => {
+      const line = window.innerHeight * 0.4
+      let current: Route = 'forecast'
+      for (const id of ROUTES) {
+        const top = document.getElementById(id)?.getBoundingClientRect().top
+        if (top !== undefined && top <= line) current = id
+      }
+      setActive(current)
+    }
+    measure()
+    window.addEventListener('scroll', measure, { passive: true })
+    window.addEventListener('resize', measure)
+    return () => {
+      window.removeEventListener('scroll', measure)
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
+  return active
 }

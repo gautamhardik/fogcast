@@ -1,7 +1,8 @@
-import { motion } from 'motion/react'
+import { motion, useScroll, useSpring, useTransform } from 'motion/react'
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 import { config } from '../config'
-import { routeHref, type Route } from '../hooks/useHashRoute'
+import { routeHref, useActiveSection, type Route } from '../hooks/useHashRoute'
+import { Logo } from './Logo'
 import { AirportPicker } from './AirportPicker'
 import { cx } from './cx'
 import { ChatIcon, FogIcon, PlaneIcon, ReplayIcon } from './icons'
@@ -47,7 +48,23 @@ function NavLinks({ route, id, compact }: { route: Route; id: string; compact: b
   )
 }
 
-export function Shell({ route, children }: { route: Route; children: ReactNode }) {
+/** A hairline under the header: a small plane flies along it as the page is read. */
+function FlightLine() {
+  const { scrollYProgress } = useScroll()
+  const progress = useSpring(scrollYProgress, { stiffness: 90, damping: 24, mass: 0.6 })
+  const x = useTransform(progress, (value) => `${value * 100}%`)
+  return (
+    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px]">
+      <motion.div className="absolute inset-y-0 left-0 w-full origin-left bg-gradient-to-r from-transparent via-runway/50 to-runway" style={{ scaleX: progress }} />
+      <motion.div className="absolute -top-[2px] left-0 w-full" style={{ x }}>
+        <PlaneIcon width={18} height={18} className="-ml-[9px] rotate-45 text-runway" />
+      </motion.div>
+    </div>
+  )
+}
+
+export function Shell({ children }: { children: ReactNode }) {
+  const route = useActiveSection()
   return (
     <div className="relative mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-5 pb-28 sm:px-8 md:pb-14">
       <a
@@ -56,12 +73,13 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 -mx-5 flex h-20 items-center justify-between gap-4 bg-gradient-to-b from-night-950 via-night-950/80 to-transparent px-5 sm:-mx-8 sm:px-8">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <a href="#/" className="group flex items-baseline" aria-label="Fogcast home">
-            <span className="display text-[1.9rem] text-mist-50">
-              Fog<em>cast</em>
-            </span>
+      <header className="sticky top-0 z-30 -mx-5 flex h-20 items-center justify-between gap-4 px-5 sm:-mx-8 sm:px-8">
+        {/* Frosting behind the header, on its own layer so the airport list is not blurred or cut. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 bg-night-950/40 backdrop-blur-xl [mask-image:linear-gradient(#000_55%,transparent)]" />
+        <FlightLine />
+        <div className="flex items-center gap-4 sm:gap-8">
+          <a href="#forecast" className="group flex items-center" aria-label="Fogcast, back to the top">
+            <Logo className="text-[1.9rem]" />
           </a>
           <AirportPicker />
         </div>
@@ -90,6 +108,19 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       <main id="main" className="flex-1">
         {children}
       </main>
+
+      <section aria-label="Back to the forecast" className="mt-28 text-center sm:mt-40">
+        <p className="display text-[min(13vw,7rem)] leading-[0.95] text-mist-50">
+          Fly when it is <em className="text-risk-low">clear</em>
+        </p>
+        <a
+          href="#forecast"
+          className="mt-8 inline-flex min-h-12 items-center gap-2.5 rounded-full bg-mist-50 px-6 text-sm font-medium text-night-800 shadow-lg shadow-mist-50/20 transition-transform duration-300 hover:-translate-y-0.5"
+        >
+          <PlaneIcon width={17} height={17} className="-rotate-45" />
+          Back to the forecast
+        </a>
+      </section>
 
       <footer className="mt-20 flex flex-wrap items-end justify-between gap-6 border-t border-mist-50/15 pt-8 text-sm text-mist-200">
         <p className="max-w-xl">

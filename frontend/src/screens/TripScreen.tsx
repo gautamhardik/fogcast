@@ -5,6 +5,7 @@ import { ArrowIcon, CalendarIcon, ChatIcon, CheckIcon, CopyIcon, PlaneIcon, Shar
 import { cx } from '../components/cx'
 import { Roll, Words } from '../components/kinetic'
 import { Card, ErrorNote, linkButtonClass, RiskPill, RiskRing, Segmented } from '../components/ui'
+import { routeHref } from '../hooks/useHashRoute'
 import { useNow } from '../hooks/useNow'
 import { useForecast } from '../lib/forecastStore'
 import { BAND_ADVICE, BAND_COLOR, fmtPercent } from '../lib/risk'
@@ -54,7 +55,7 @@ function Breakdown({ parts }: { parts: { label: string; minutes: number; color: 
           <PlaneIcon width={22} height={22} className="rotate-45" />
         </motion.span>
       </div>
-      <div className="flex h-3 overflow-hidden rounded-xl bg-white/10" aria-hidden="true">
+      <div className="flex h-3 overflow-hidden rounded-xl bg-mist-50/10" aria-hidden="true">
         {parts.map((part, i) => (
           <motion.div
             key={part.label}
@@ -160,12 +161,12 @@ export function TripScreen() {
               document.getElementById('trip-answer')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
             }}
           >
-            <div className="flex items-center gap-5">
+            <div className="flex items-center gap-3 sm:gap-5">
               <RiskRing value={covered.peakProbability} color={BAND_COLOR[covered.band]} size={64} />
               <div>
                 <p className="eyebrow">Fog risk</p>
                 <p
-                  className="figure mt-1.5 flex items-start text-6xl !font-light transition-colors duration-700"
+                  className="figure mt-1.5 flex items-start text-4xl xl:text-5xl !font-light transition-colors duration-700"
                   style={{ color: BAND_COLOR[covered.band] }}
                 >
                   <Roll value={String(Math.round(covered.peakProbability * 100))} />
@@ -173,9 +174,9 @@ export function TripScreen() {
                 </p>
               </div>
               {plan && (
-                <div className="ml-4">
+                <div className="ml-1 sm:ml-4">
                   <p className="eyebrow">Leave by</p>
-                  <p className="figure mt-1.5 flex text-6xl !font-light text-mist-50">
+                  <p className="figure mt-1.5 flex text-4xl xl:text-5xl !font-light text-mist-50">
                     <Roll value={fmtIstClock(plan.leaveAt)} />
                   </p>
                 </div>
@@ -387,7 +388,7 @@ export function TripScreen() {
                       {copied ? <CheckIcon width={16} height={16} /> : <CopyIcon width={16} height={16} />}
                       {copied ? 'Copied' : 'Copy'}
                     </button>
-                    <a className={cx(linkButtonClass, 'ml-auto')} href="#/assistant">
+                    <a className={cx(linkButtonClass, 'ml-auto')} href={routeHref('assistant')}>
                       <ChatIcon width={16} height={16} /> Ask the assistant <ArrowIcon width={14} height={14} />
                     </a>
                   </div>

@@ -179,7 +179,12 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
     }
   }, [messages, storageKey])
 
+  // Follow the conversation as it grows, but never pull the page here just because the
+  // section mounted (it is one part of a longer page).
+  const seen = useRef(messages.length)
   useEffect(() => {
+    if (messages.length === seen.current && !busy) return
+    seen.current = messages.length
     end.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
   }, [messages, busy])
 
@@ -382,7 +387,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
 
       <motion.form
         onSubmit={onSubmit}
-        className="sticky bottom-24 z-10 mt-8 md:bottom-6"
+        className="relative z-10 mt-8"
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.9, delay: 1.1, ease: [0.22, 1, 0.36, 1] }}

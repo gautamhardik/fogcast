@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { RiskChart } from '../components/charts/RiskChart'
 import { VisibilityChart } from '../components/charts/VisibilityChart'
-import { ArrowIcon, TableIcon } from '../components/icons'
-import { Roll, WordBand, Words } from '../components/kinetic'
+import {TableIcon } from '../components/icons'
+import { Roll, WordBand } from '../components/kinetic'
 import { Card, ErrorNote, linkButtonClass } from '../components/ui'
 import { useNow } from '../hooks/useNow'
 import { FogBelt } from '../components/FogBelt'
@@ -114,7 +114,7 @@ export function ForecastScreen() {
           <RiskChart hours={hours} label="Fog risk for the next 48 hours" height={320} marker={{ time: now, label: 'NOW' }} onActiveChange={setSceneActiveHour} />
         </div>
         {showTable && (
-          <div id="forecast-table" className="mt-4 max-h-80 overflow-auto rounded-2xl border border-white/10">
+          <div id="forecast-table" className="mt-4 max-h-80 overflow-auto rounded-2xl border border-mist-50/10">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Hourly fog risk for the next 48 hours, times in IST</caption>
               <thead className="sticky top-0 bg-night-800 text-mist-200">
@@ -126,7 +126,7 @@ export function ForecastScreen() {
               </thead>
               <tbody>
                 {hours.map((h) => (
-                  <tr key={h.time.getTime()} className="border-t border-white/5">
+                  <tr key={h.time.getTime()} className="border-t border-mist-50/5">
                     <th scope="row" className="px-4 py-2 font-normal text-mist-100">{fmtIst(h.time)}</th>
                     <td className="px-4 py-2">{fmtPercent(h.probability)}</td>
                     <td className="px-4 py-2" style={{ color: BAND_COLOR[riskBand(h.probability)] }}>
@@ -174,7 +174,7 @@ export function ForecastScreen() {
         </Card>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid gap-5">
         <Card index={5} aria-labelledby="observed-heading">
           <h2 id="observed-heading" className="text-xl font-semibold">
             What the airport reported
@@ -191,22 +191,10 @@ export function ForecastScreen() {
             )}
           </div>
         </Card>
-        <Card tilt index={6} className="flex flex-col justify-between">
-          <div>
-            <p className="eyebrow">Flying soon?</p>
-            <h2 className="display mt-2 text-3xl"><Words text="Check your flight and get a *leave-by time*" /></h2>
-            <p className="mt-3 text-mist-200">
-              Enter your flight time to see the risk around it and when to set off.
-            </p>
-          </div>
-          <a href="#/trip" className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-full bg-mist-50 px-6 text-sm font-medium text-night-950 transition duration-500 hover:bg-white">
-            Check a trip <ArrowIcon width={16} height={16} />
-          </a>
-          <p className="mt-6 text-xs text-mist-400">
-            Forecast issued {fmtIst(new Date(forecast.issue_time))} · model {forecast.model_version}
-          </p>
-        </Card>
       </div>
+      <p className="px-2 text-xs text-mist-400">
+        Forecast issued {fmtIst(new Date(forecast.issue_time))} · model {forecast.model_version}
+      </p>
     </div>
   )
 }

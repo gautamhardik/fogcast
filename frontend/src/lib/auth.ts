@@ -155,7 +155,7 @@ function cognitoAuth(cfg: AppConfig): AuthClient {
   // start the code exchange straight away.
   if (cfg.googleSignIn && returningFromOAuth() && sessionStorage.getItem(RETURN_KEY)) {
     sessionStorage.removeItem(RETURN_KEY)
-    window.location.hash = '#/assistant'
+    window.location.hash = '#assistant'
     void load()
   }
   return {
