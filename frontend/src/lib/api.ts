@@ -152,11 +152,24 @@ export const api: ApiClient = createApi(config)
 /** Replay files are static assets shipped with the site, in demo mode and live mode alike. */
 const dataUrl = (path: string): string => `${import.meta.env.BASE_URL}data/${path}`
 
-export async function fetchReplayIndex(): Promise<string[]> {
-  const index = await request<ReplayIndex>(dataUrl('replay/index.json'), {}, 15_000)
-  return Array.isArray(index.nights) ? index.nights.filter((n) => /^[\w-]+$/.test(n)) : []
+const nightNames = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((n): n is string => typeof n === 'string' && /^[\w-]+$/.test(n)) : []
+
+export interface ReplayList {
+  nights: string[]
+  /** The airport the nights belong to: the one asked for, or Delhi when it has none. */
+  station: string
 }
 
-export function fetchReplayNight(name: string): Promise<ReplayNight> {
-  return request<ReplayNight>(dataUrl(`replay/${encodeURIComponent(name)}.json`), {}, 15_000)
+/** Replay nights for an airport, falling back to Delhi's when it has none of its own. */
+export async function fetchReplayIndex(station: string = DEFAULT_AIRPORT): Promise<ReplayList> {
+  const index = await request<ReplayIndex>(dataUrl('replay/index.json'), {}, 15_000)
+  const own = /^[A-Z]{4}$/.test(station) ? nightNames(index.stations?.[station]) : []
+  if (station !== DEFAULT_AIRPORT && own.length > 0) return { nights: own, station }
+  return { nights: nightNames(index.nights), station: DEFAULT_AIRPORT }
+}
+
+export function fetchReplayNight(name: string, station: string = DEFAULT_AIRPORT): Promise<ReplayNight> {
+  const folder = station === DEFAULT_AIRPORT ? '' : `${station.toLowerCase()}/`
+  return request<ReplayNight>(dataUrl(`replay/${folder}${encodeURIComponent(name)}.json`), {}, 15_000)
 }

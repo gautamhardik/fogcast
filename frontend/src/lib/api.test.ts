@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readConfig } from '../config'
 import { demoAgentReply, demoForecast, demoObservations } from '../demo/fixtures'
-import { ApiError, createApi, trimHistory } from './api'
+import { ApiError, createApi, fetchReplayIndex, fetchReplayNight, trimHistory } from './api'
 import type { ChatTurn } from './types'
 
 const live = readConfig({
@@ -118,6 +118,19 @@ describe('live client', () => {
   it('unwraps the observations list', async () => {
     respond(200, { observations: [{ time: '2026-12-19T00:00:00+00:00', vis_m: 400, low_vis: true }, { time: 'not a time' }] })
     expect(await createApi(live).observations()).toHaveLength(1)
+  })
+})
+
+describe('replay files', () => {
+  it('uses an airport\'s own nights, and Delhi\'s when it has none', async () => {
+    const index = { nights: ['2025-01-03'], stations: { VIAR: ['2024-11-15', '../x'] } }
+    respond(200, index)
+    expect(await fetchReplayIndex('VIAR')).toEqual({ nights: ['2024-11-15'], station: 'VIAR' })
+    respond(200, index)
+    expect(await fetchReplayIndex('VEGT')).toEqual({ nights: ['2025-01-03'], station: 'VIDP' })
+    respond(200, { night: 'n', station: 'VIAR', issues: [], observations: [] })
+    await fetchReplayNight('2024-11-15', 'VIAR')
+    expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toMatch(/replay\/viar\/2024-11-15\.json$/)
   })
 })
 

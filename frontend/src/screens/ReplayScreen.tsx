@@ -7,6 +7,7 @@ import { PauseIcon, PlayIcon } from '../components/icons'
 import { Roll, Words } from '../components/kinetic'
 import { AnimatedNumber, Badge, Card, ErrorNote } from '../components/ui'
 import trackRecord from '../data/trackRecord.json'
+import { DEFAULT_AIRPORT } from '../lib/airports'
 import { useAirport } from '../lib/forecastStore'
 import { fetchReplayIndex, fetchReplayNight } from '../lib/api'
 import { replayHours, scoreIssue } from '../lib/replay'
@@ -56,6 +57,9 @@ function useGlide(target: HourRisk[], ms = 750): HourRisk[] {
 const STEP_MS = 1100
 
 function Replay() {
+  const airport = useAirport()
+  // The airport whose nights are playing: the selected one, or Delhi if it has none.
+  const [source, setSource] = useState(DEFAULT_AIRPORT)
   const [nights, setNights] = useState<string[] | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<{ name: string; data: ReplayNight } | null>(null)
@@ -65,9 +69,10 @@ function Replay() {
 
   useEffect(() => {
     let live = true
-    fetchReplayIndex()
-      .then((all) => {
+    fetchReplayIndex(airport.code)
+      .then(({ nights: all, station }) => {
         if (!live) return
+        setSource(station)
         // The synthetic sample is only a stand-in until real nights are published.
         const real = all.filter((name) => name !== SAMPLE)
         const list = real.length > 0 ? real : all
@@ -79,12 +84,12 @@ function Replay() {
     return () => {
       live = false
     }
-  }, [])
+  }, [airport.code])
 
   useEffect(() => {
     if (!selected) return
     let live = true
-    fetchReplayNight(selected)
+    fetchReplayNight(selected, source)
       .then((data) => {
         if (!live) return
         if (!Array.isArray(data.issues) || data.issues.length === 0 || !Array.isArray(data.observations)) {
@@ -99,7 +104,7 @@ function Replay() {
     return () => {
       live = false
     }
-  }, [selected])
+  }, [selected, source])
 
   const night = loaded && loaded.name === selected ? loaded.data : null
   const count = night?.issues.length ?? 0
@@ -173,7 +178,7 @@ function Replay() {
     <Card index={0} aria-labelledby="replay-heading">
       <div ref={root} className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="eyebrow">Replay · Delhi · forecast against reality</p>
+          <p className="eyebrow">Replay · {source === airport.code ? airport.city : 'Delhi'} · forecast against reality</p>
           <h1 id="replay-heading" className="display mt-2 text-4xl leading-[1.05] sm:text-5xl">
             <Words text="Watch a foggy night *unfold*" delay={0.9} />
           </h1>
@@ -555,9 +560,10 @@ function TrackRecord() {
 }
 
 export default function ReplayScreen() {
+  const airport = useAirport()
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      <Replay />
+      <Replay key={airport.code} />
       <TrackRecord />
     </div>
   )

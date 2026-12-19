@@ -92,5 +92,8 @@ export interface ReplayNight {
 }
 
 export interface ReplayIndex {
+  /** Delhi's nights. */
   nights: string[]
+  /** Nights for the other airports, by ICAO code; their files sit in a folder per airport. */
+  stations?: Record<string, string[]>
 }
