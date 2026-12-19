@@ -12,13 +12,25 @@ hours, the chance that visibility at an airport falls below 550 m (the level at 
 low-visibility procedures begin), and turns that into a decision for one trip: how risky your
 flight time is, when to leave, and which hours are clearer.
 
+The scale of the problem: on 30 December 2025, fog at Delhi airport alone cancelled at least 118
+flights, diverted 16 and delayed 130
+([Business Today](https://www.businesstoday.in/india/story/fog-disruptions-118-flights-cancelled-many-redirected-at-delhi-airport-508619-2025-12-30)).
+
 It covers eight airports from Punjab to Assam: Delhi, Amritsar, Lucknow, Jaipur, Varanasi,
 Patna, Kolkata and Guwahati.
 
 - **Forecast**: 48-hour risk timeline per airport, and a map of the whole fog belt.
-- **Trip check**: enter a flight time, get the risk around it and a leave-by time.
+- **Trip check**: enter a flight time, get the risk around it and a leave-by time, and what
+  dense fog means for landings at that airport (five of the eight have a Category III landing
+  system, per the Ministry of Civil Aviation's Lok Sabha reply of February 2024).
+- **Watch a flight**: the app remembers the flight in your browser and shows how its risk and
+  leave-by time have moved since you last looked, with a browser notification if the risk
+  rises a band while the page is open. Nothing is stored on the server.
 - **Assistant**: ask in plain words; it answers from the live forecast and drafts a message or
-  a calendar reminder for you to send or save. It never sends anything itself.
+  a calendar reminder for you to send or save. It never sends anything itself. It answers in
+  Hindi when asked in Hindi.
+- **Checked against reality**: the forecast from a day ago drawn over the fog the airport then
+  reported, on the forecast page, every day.
 - **Replay and track record**: past foggy nights played back hour by hour, and each airport's
   results on two winters the model never saw. Where the model rarely caught fog in testing
   (Patna, Kolkata, Guwahati), the forecast says so next to the number.
@@ -153,6 +165,7 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
 | `GET /airports` | public | Airports with a forecast, each with its peak risk for the next 24 h |
 | `GET /forecast?station=VIAR` | public | Latest 48 h fog-risk forecast with age and a stale flag (Delhi without `station`) |
 | `GET /observations?station=VIAR` | public | Observed visibility, last 48 h |
+| `GET /lookback?station=VIAR` | public | The forecast issued about a day ago, for checking against what was observed |
 | `GET /health` | public | 200 when a forecast is fresher than 90 min, else 503 |
 | `POST /agent` | Cognito JWT | Trip agent (20 questions per user per day) |
 | `POST /agent/guest` | public | Trip agent for visitors without an account (see limits below) |
