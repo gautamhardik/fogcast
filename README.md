@@ -32,7 +32,9 @@ Patna, Kolkata and Guwahati.
 - **Checked against reality**: the forecast from a day ago drawn over the fog the airport then
   reported, on the forecast page, every day.
 - **Replay and track record**: past foggy nights played back hour by hour, and each airport's
-  results on two winters the model never saw. Where the model rarely caught fog in testing
+  results on two winters the model never saw. One Delhi night is the eve of 30 December 2025,
+  when fog cancelled at least 118 flights: the forecast issued the evening of the 28th already
+  had 10 of that morning's 11 dense-fog hours at 30% or more (`frontend/public/data/replay/2025-12-29.json`). Where the model rarely caught fog in testing
   (Patna, Kolkata, Guwahati), the forecast says so next to the number.
 
 ## How it runs on AWS
@@ -109,6 +111,13 @@ Model `r20261218-2345`; source `ml/reports/regional_eval.json`.
   Delhi alone (`ml/reports/model_eval.json`): higher at 1-6 h and 25-48 h, slightly lower at
   7-24 h. The Delhi-only model stays deployed as the automatic fallback.
 
+**A limit of the evaluation.** Two choices were made by looking at scores on the test winters:
+keeping all training rows instead of thinning them, and serving Delhi from the shared model
+instead of its own. The differences were small (0.56 against 0.55 for Delhi), but it means the
+test scores are slightly optimistic for those choices. The baselines, features and calibration
+method were fixed beforehand, and the live "checked against reality" card is the check that
+does not depend on any of this.
+
 **What it does not do.** It forecasts fog, not airline decisions: it has no schedules or delay
 data, and a probability is not a guarantee.
 
@@ -171,9 +180,17 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
 | `POST /agent` | Cognito JWT | Trip agent (20 questions per user per day) |
 | `POST /agent/guest` | public | Trip agent for visitors without an account (see limits below) |
 
+The read routes need no key and send permissive caching headers, so anything can build on them:
+
+```bash
+curl "https://p3itvh3hn5.execute-api.ap-south-1.amazonaws.com/forecast?station=VEBN"
+# { "station": "VEBN", "issue_time": "...", "model_version": "r20261218-2345",
+#   "hours": [ { "target_time": "...", "lead_h": 1, "p_low_vis": 0.12 }, ... ] }
+```
+
 Guarding the Bedrock spend, since the guest route is open to anyone:
 
-- Daily quotas, counted atomically in DynamoDB: 5 questions per guest visitor (keyed by an HMAC of
+- Daily quotas, counted atomically in DynamoDB: 15 questions per guest visitor (keyed by an HMAC of
   the network address under a random key replaced every day, never the address itself), 400
   for all guests together, 20 per signed-in user and
   1,000 for all signed-in users together (accounts are free to create).
