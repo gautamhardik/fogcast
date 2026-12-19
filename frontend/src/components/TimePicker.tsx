@@ -56,7 +56,7 @@ export function TimePicker({ id, value, onChange, hourColor, describedBy }: Time
   }
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative" data-popover-open={open || undefined}>
       <button
         ref={trigger}
         id={id}

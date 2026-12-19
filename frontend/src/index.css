@@ -352,3 +352,10 @@ html[lang='hi'] #forecast-heading .display {
   font-size: min(13vw, 7rem);
   line-height: 1.25;
 }
+
+/* A card is its own layer (blur and motion), so a popover's z-index only counts inside it and
+   the next card would paint over the popover. While one is open, the card itself comes first. */
+.glass:has([data-popover-open]) {
+  position: relative;
+  z-index: 40;
+}
