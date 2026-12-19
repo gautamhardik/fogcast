@@ -332,7 +332,7 @@ export function createFinalShader(octaves: number) {
         float y = vUv.y - uHorizon;
         float up = max(y, 0.0);
         float reach = mix(0.08, 0.8, pow(uFog, 1.1));
-        float thick = 0.3 + 0.7 * uFog;
+        float thick = 0.12 + 0.88 * uFog;
         // The fog thins a little around the pointer, as if brushed aside.
         vec2 toPointer = vec2((vUv.x - uPointer.x) * uAspect, vUv.y - uPointer.y);
         float part = mix(0.45, 1.0, smoothstep(0.02, 0.24, length(toPointer)));
@@ -368,7 +368,7 @@ export function createFinalShader(octaves: number) {
           // Far banks lie along the horizon; near ones stand taller and reach over the ground.
           float profile = exp(-up / (reach * mix(0.55, 1.7, depth)))
             * (1.0 - mix(0.8, 0.42, depth) * smoothstep(0.0, 0.45, -y));
-          float a = min(cover * profile * (0.22 + 0.78 * uFog) * mix(0.62, 0.46, depth) * part * mix(1.0, gust, 0.35 + 0.65 * depth), 0.8);
+          float a = min(cover * profile * (0.06 + 0.94 * uFog) * mix(0.62, 0.46, depth) * part * mix(1.0, gust, 0.35 + 0.65 * depth), 0.8);
           vec3 c = base * mix(0.46, 1.16, lit) * mix(0.8, 1.0, depth);
           fogAcc += clear * a * c;
           clear *= 1.0 - a;
