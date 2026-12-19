@@ -91,6 +91,8 @@ export interface ApiClient {
   /** `station` is an ICAO code; Delhi when left out. */
   forecast(station?: string): Promise<Forecast>
   observations(station?: string): Promise<Observation[]>
+  /** The forecast issued about a day ago, for checking against what was observed since. */
+  lookback(station?: string): Promise<Forecast>
   /** Signed in with an id token, or as a guest (tighter limits) when idToken is null. */
   askAgent(
     message: string,
@@ -110,6 +112,7 @@ export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
       airports: async () => demoAirports(),
       forecast: async (station) => demoForecast(new Date(), station),
       observations: async (station) => demoObservations(new Date(), station),
+      lookback: async (station) => demoForecast(new Date(Date.now() - 24 * 3_600_000), station),
       askAgent: async (message, _history, _token, station) => {
         await delay(demoDelayMs)
         return demoAgentReply(message.slice(0, MAX_MESSAGE_CHARS), new Date(), station)
@@ -128,6 +131,13 @@ export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
       cleanObservations(
         await request<unknown>(`${cfg.apiUrl}/observations${forStation(station)}`, {}, 15_000),
       ),
+    lookback: async (station) => {
+      const forecast = cleanForecast(
+        await request<unknown>(`${cfg.apiUrl}/lookback${forStation(station)}`, {}, 15_000),
+      )
+      if (!forecast) throw new Error('The earlier forecast could not be read.')
+      return forecast
+    },
     askAgent: async (message, history, idToken, station) =>
       cleanAgentResponse(await request<unknown>(
         idToken ? `${cfg.apiUrl}/agent` : `${cfg.apiUrl}/agent/guest`,

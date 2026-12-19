@@ -6,6 +6,7 @@ import { Roll, WordBand } from '../components/kinetic'
 import { Card, ErrorNote, linkButtonClass } from '../components/ui'
 import { useNow } from '../hooks/useNow'
 import { FogBelt } from '../components/FogBelt'
+import { LookbackCard } from '../components/LookbackCard'
 import { forecastAgeMinutes, STALE_AFTER_MIN, useForecast } from '../lib/forecastStore'
 import { BAND_COLOR, BAND_LABEL, fmtPercent, LOW_VIS_M, riskBand } from '../lib/risk'
 import { fmtIst, fmtIstClock, fmtIstDay, relativeIstDay } from '../lib/time'
@@ -173,6 +174,8 @@ export function ForecastScreen() {
           )}
         </Card>
       </div>
+
+      <LookbackCard index={5} />
 
       <div className="grid gap-5">
         <Card index={5} aria-labelledby="observed-heading">
