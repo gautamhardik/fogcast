@@ -7,6 +7,7 @@ import type { Airport, Forecast, Observation } from './types'
 
 const REFRESH_MS = 5 * 60_000
 export const STALE_AFTER_MIN = 90
+const EMPTY: Observation[] = []
 
 export interface ForecastState {
   /** The airport every screen is showing. */
@@ -25,8 +26,9 @@ export interface ForecastState {
 const ForecastContext = createContext<ForecastState | null>(null)
 
 export function ForecastProvider({ children }: { children: ReactNode }) {
-  const [forecast, setForecast] = useState<Forecast | null>(null)
-  const [observations, setObservations] = useState<Observation[]>([])
+  // What was loaded, and for which airport: figures are shown only while they belong to the
+  // airport on screen.
+  const [loaded, setLoaded] = useState<{ station: string; forecast: Forecast; observations: Observation[] } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -47,8 +49,7 @@ export function ForecastProvider({ children }: { children: ReactNode }) {
       ])
         .then(([nextForecast, nextObservations, nextAirports]) => {
           if (!live) return
-          setForecast(nextForecast)
-          setObservations(nextObservations)
+          setLoaded({ station, forecast: nextForecast, observations: nextObservations })
           if (nextAirports.length > 0) setAirports(nextAirports)
           setError(null)
         })
@@ -79,6 +80,11 @@ export function ForecastProvider({ children }: { children: ReactNode }) {
     }
   }, [refreshKey, station])
 
+  // One airport's numbers never show under another's name, including on a return visit, when
+  // the saved airport is only confirmed once the airport list has arrived.
+  const current = loaded?.station === station ? loaded : null
+  const forecast = current?.forecast ?? null
+  const observations = current?.observations ?? EMPTY
   const value = useMemo<ForecastState>(
     () => ({
       airport,
@@ -86,23 +92,20 @@ export function ForecastProvider({ children }: { children: ReactNode }) {
       selectAirport: (next: string) => {
         if (next === station) return
         saveAirport(next)
-        // The old airport's numbers must not show under the new airport's name.
-        setForecast(null)
-        setObservations([])
         setLoading(true)
         setCode(next)
       },
       forecast,
       hours: forecast ? hoursFromItem(forecast) : [],
       observations,
-      loading,
+      loading: loading || (current === null && error === null),
       error,
       reload: () => {
         setLoading(true)
         setRefreshKey((key) => key + 1)
       },
     }),
-    [airport, airports, station, forecast, observations, loading, error],
+    [airport, airports, station, forecast, observations, loading, error, current],
   )
   return <ForecastContext.Provider value={value}>{children}</ForecastContext.Provider>
 }

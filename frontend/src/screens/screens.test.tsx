@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { routeFromHash } from '../hooks/useHashRoute'
 import { AirportPicker } from '../components/AirportPicker'
-import { ForecastProvider } from '../lib/forecastStore'
+import { ForecastProvider, useForecast } from '../lib/forecastStore'
 import AssistantScreen from './AssistantScreen'
 import { ForecastScreen } from './ForecastScreen'
 import ReplayScreen from './ReplayScreen'
@@ -50,6 +50,22 @@ describe('airports', () => {
     // Jaipur is the least foggy sample airport, so its headline differs from Delhi's.
     expect(await screen.findByRole('heading', { level: 1, name: /dense fog is/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /amritsar: \d+% highest fog risk/i })).toBeInTheDocument()
+    localStorage.clear()
+  })
+})
+
+describe('returning visitor', () => {
+  it('opens on the saved airport and never shows another airport\'s figures under its name', async () => {
+    localStorage.setItem('fogcast.airport', 'VIAR')
+    const seen: string[] = []
+    function Probe() {
+      const { airport, forecast } = useForecast()
+      if (forecast) seen.push(`${airport.code}:${forecast.station}`)
+      return <p>{forecast ? `${airport.city} ready` : 'loading'}</p>
+    }
+    render(<ForecastProvider><Probe /></ForecastProvider>)
+    expect(await screen.findByText('Amritsar ready')).toBeInTheDocument()
+    expect(seen.every((pair) => pair.split(':')[0] === pair.split(':')[1])).toBe(true)
     localStorage.clear()
   })
 })

@@ -4,6 +4,7 @@
  * next 24 hours. Picking one switches the whole app to that airport.
  */
 import { motion, useReducedMotion } from 'motion/react'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useForecast } from '../lib/forecastStore'
 import { BAND_COLOR, fmtPercent, riskBand } from '../lib/risk'
 import type { Airport } from '../lib/types'
@@ -29,6 +30,8 @@ function colorOf(airport: Airport): string {
 export function FogBelt({ index = 0 }: { index?: number }) {
   const { airport, airports, selectAirport } = useForecast()
   const reduced = useReducedMotion() ?? false
+  // On a phone the airports sit close together, so dots and halos are drawn smaller.
+  const compact = useMediaQuery('(max-width: 639px)')
   if (airports.length < 2) return null
 
   const byLon = [...airports].sort((a, b) => a.lon - b.lon)
@@ -49,7 +52,7 @@ export function FogBelt({ index = 0 }: { index?: number }) {
         </p>
       </div>
 
-      <div className="relative mt-6 aspect-[5/3] w-full sm:aspect-[5/2]">
+      <div className="relative mt-12 aspect-[1/1] w-full sm:mt-6 sm:aspect-[5/2]">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible">
           <defs>
             <linearGradient id="belt-line" x1="0" x2="1" y1="0" y2="0">
@@ -79,7 +82,8 @@ export function FogBelt({ index = 0 }: { index?: number }) {
           const active = item.code === airport.code
           const color = colorOf(item)
           const risk = item.peak_24h ?? 0
-          const size = 12 + 22 * risk
+          const size = compact ? 9 + 12 * risk : 12 + 22 * risk
+          const halo = size * (compact ? 1.9 : 2.4)
           const below = LABEL_BELOW.has(item.code)
           return (
             <motion.button
@@ -101,7 +105,7 @@ export function FogBelt({ index = 0 }: { index?: number }) {
               <span
                 aria-hidden="true"
                 className={cx('absolute rounded-full blur-md', risk >= 0.3 && !reduced && 'animate-pulse-soft')}
-                style={{ width: size * 2.4, height: size * 2.4, background: color, opacity: 0.16 + 0.3 * risk }}
+                style={{ width: halo, height: halo, background: color, opacity: 0.16 + 0.3 * risk }}
               />
               <span
                 aria-hidden="true"
@@ -116,7 +120,7 @@ export function FogBelt({ index = 0 }: { index?: number }) {
               <span
                 className={cx(
                   'pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col items-center whitespace-nowrap leading-tight',
-                  below ? 'top-[calc(50%+1.1rem)]' : 'bottom-[calc(50%+1.1rem)]',
+                  below ? 'top-[calc(50%+0.8rem)] sm:top-[calc(50%+1.1rem)]' : 'bottom-[calc(50%+0.8rem)] sm:bottom-[calc(50%+1.1rem)]',
                 )}
               >
                 <span className={cx('text-[11px] font-medium sm:text-xs', active ? 'text-mist-50' : 'text-mist-200 group-hover/dot:text-mist-50')}>
