@@ -10,6 +10,7 @@ import { Badge, RiskRing } from '../components/ui'
 import { routeHref } from '../hooks/useHashRoute'
 import { STALE_AFTER_MIN, useAirport } from '../lib/forecastStore'
 import { BAND_ADVICE, BAND_COLOR, type RiskBand } from '../lib/risk'
+import { catchRate, isLowConfidence } from '../lib/skill'
 import { fmtAge, fmtIstClock, relativeIstDay } from '../lib/time'
 import type { HourRisk } from '../lib/trip'
 
@@ -38,6 +39,7 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
   const fade = useTransform(scrollYProgress, [0, 0.75], [1, 0])
   const figureDrift = useTransform(scrollYProgress, [0, 1], [0, -40])
   const color = BAND_COLOR[band]
+  const lowConfidence = isLowConfidence(airport.code)
   const when = band === 'low' ? 'over the next 48 hours' : `${relativeIstDay(peak.time, now)}, around ${fmtIstClock(peak.time)} IST`
   const rise = (delay: number) => ({
     initial: reduced ? false : ({ opacity: 0, y: 26 } as const),
@@ -96,6 +98,16 @@ export function ForecastHero({ headline, peak, band, hours, now, issued, ageMinu
               <ClockIcon width={14} height={14} />
               Updated {fmtAge(ageMinutes)}
             </Badge>
+            {lowConfidence && (
+              // Where the model rarely caught fog in testing, say so next to the number, and
+              // lead to the airport's track record for the detail.
+              <a href={routeHref('replay')} className="rounded-full transition-opacity hover:opacity-80">
+                <Badge tone="warn">
+                  <AlertIcon width={14} height={14} />
+                  Low confidence here: caught {Math.round((catchRate(airport.code) ?? 0) * 100)}% of fog hours in testing
+                </Badge>
+              </a>
+            )}
             {stale && (
               <Badge tone="warn">
                 <AlertIcon width={14} height={14} />
