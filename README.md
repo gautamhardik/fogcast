@@ -28,7 +28,7 @@ Patna, Kolkata and Guwahati.
   Push) when the risk moves to another band or by 15 points, even with the page closed.
 - **Assistant**: ask in plain words; it answers from the live forecast and drafts a message or
   a calendar reminder for you to send or save. It never sends anything itself. It answers in
-  Hindi when asked in Hindi.
+  Hindi when asked in Hindi, and questions can be spoken (English or Hindi) instead of typed.
 - **Checked against reality**: the forecast from a day ago drawn over the fog the airport then
   reported, on the forecast page, every day.
 - **Replay and track record**: past foggy nights played back hour by hour, and each airport's
@@ -228,6 +228,7 @@ airport on the shared model) at build time.
 
 | What | Where it is kept | For how long |
 | --- | --- | --- |
+| Spoken questions (microphone) | Turned into text by the browser's own speech service (in Chrome, Google's); Fogcast receives only the text | Not kept by Fogcast |
 | Assistant conversations | Only in the browser tab (`sessionStorage`); the last 10 turns go with each question | Until the tab is closed or you sign out |
 | Question and answer text | Not stored or logged on the server: Bedrock invocation logging is off and traces do not capture responses | Not kept |
 | Account (Google) | Amazon Cognito: email, user id and the link to the Google account; no password | Until the account is deleted |

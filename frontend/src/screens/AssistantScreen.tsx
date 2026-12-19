@@ -1,5 +1,7 @@
 import { Words } from '../components/kinetic'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { replyBlocks } from '../lib/reply'
+import { useDictation, type DictationLang } from '../hooks/useDictation'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import {
   AlertIcon,
@@ -10,6 +12,7 @@ import {
   CopyIcon,
   FogIcon,
   PlaneIcon,
+  MicIcon,
   SendIcon,
   SignOutIcon,
 } from '../components/icons'
@@ -109,30 +112,40 @@ function Mark() {
   )
 }
 
-/** A reply that arrives word by word, the way it would be spoken. */
+/** A reply that arrives line by line, with its bullet points as a real list. */
 function Reply({ text }: { text: string }) {
   const reduced = useReducedMotion() ?? false
-  const tokens = text.split(/(\s+)/)
-  // Long answers speed up so the whole reply lands within about two seconds.
-  const step = Math.min(0.035, 2 / Math.max(1, tokens.length))
+  const blocks = replyBlocks(text)
+  let line = 0
+  const appear = () => {
+    const delay = 0.12 * line++
+    return reduced
+      ? {}
+      : {
+          initial: { opacity: 0, y: 6, filter: 'blur(4px)' },
+          animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
+          transition: { duration: 0.5, delay },
+        }
+  }
   return (
-    <p className="whitespace-pre-wrap text-[1.05rem] leading-relaxed text-mist-50">
-      {tokens.map((token, i) =>
-        token.trim() === '' ? (
-          token
+    <div className="space-y-3 text-[1.05rem] leading-relaxed text-mist-50">
+      {blocks.map((block, i) =>
+        block.kind === 'text' ? (
+          <motion.p key={i} {...appear()}>
+            {block.text}
+          </motion.p>
         ) : (
-          <motion.span
-            key={i}
-            className="inline-block"
-            initial={reduced ? false : { opacity: 0, y: 6, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            transition={{ duration: 0.5, delay: i * step }}
-          >
-            {token}
-          </motion.span>
+          <ul key={i} className="space-y-2">
+            {block.items.map((item, j) => (
+              <motion.li key={j} className="flex gap-3" {...appear()}>
+                <span className="mt-[0.7em] h-1.5 w-1.5 shrink-0 rounded-full bg-runway" aria-hidden="true" />
+                <span>{item}</span>
+              </motion.li>
+            ))}
+          </ul>
         ),
       )}
-    </p>
+    </div>
   )
 }
 
@@ -165,6 +178,17 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
   const storageKey = chatKey(user, airport.code)
   const [messages, setMessages] = useState<Message[]>(() => loadChat(storageKey))
   const [draft, setDraft] = useState('')
+  const [voiceLang, setVoiceLang] = useState<DictationLang>('en-IN')
+  // Speech fills the field after whatever was typed before the microphone was switched on.
+  const typedBefore = useRef('')
+  const dictation = useDictation((spoken) =>
+    setDraft(`${typedBefore.current}${typedBefore.current && spoken ? ' ' : ''}${spoken}`.slice(0, MAX_MESSAGE_CHARS)),
+  )
+  function toggleMic() {
+    if (dictation.listening) return dictation.stop()
+    typedBefore.current = draft.trim()
+    dictation.start(voiceLang)
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [limitReached, setLimitReached] = useState(false)
@@ -193,6 +217,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
   async function send(text: string) {
     const message = text.trim()
     if (!message || busy || limitReached) return
+    dictation.stop()
     const history: ChatTurn[] = messages.map(({ role, text: t }) => ({ role, text: t }))
     setMessages((list) => [...list, { id: nextId.current++, role: 'user', text: message }])
     setDraft('')
@@ -246,7 +271,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
 
   const started = messages.length > 0
   return (
-    <section aria-labelledby="assistant-heading" className="mx-auto flex min-h-[calc(100svh-12rem)] max-w-3xl flex-col">
+    <section aria-labelledby="assistant-heading" className="mx-auto flex min-h-[calc(100svh-22rem)] max-w-3xl flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="eyebrow flex items-center gap-2.5">
           <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-risk-low" />
@@ -349,8 +374,8 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
                 className="flex gap-4"
               >
                 <Mark />
-                <div className="min-w-0 flex-1">
-                  <p className="mb-1.5 text-xs text-mist-400">
+                <div className="glass min-w-0 flex-1 rounded-3xl rounded-tl-md px-5 py-4 sm:px-6 sm:py-5">
+                  <p className="mb-2 text-xs text-mist-400">
                     <span className="sr-only">Assistant: </span>
                     <span aria-hidden="true">Fogcast</span>
                   </p>
@@ -397,7 +422,12 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
         <label htmlFor={inputId} className="sr-only">
           Your question
         </label>
-        <div className="glass flex items-end gap-2 !rounded-[1.75rem] p-2 pl-5 focus-within:!border-mist-50/35">
+        <div
+          className={cx(
+            'glass flex items-end gap-2 !rounded-[1.75rem] p-2 pl-5 transition-shadow duration-500 focus-within:!border-mist-50/35',
+            dictation.listening && '!border-runway/60 shadow-[0_0_0_4px_rgb(245_194_101/0.12)]',
+          )}
+        >
           <textarea
             id={inputId}
             value={draft}
@@ -406,9 +436,49 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
             rows={1}
             maxLength={MAX_MESSAGE_CHARS}
             disabled={limitReached}
-            placeholder={limitReached ? 'Daily limit reached' : 'My flight leaves at 06:05 tomorrow…'}
+            placeholder={
+              limitReached
+                ? 'Daily limit reached'
+                : dictation.listening
+                  ? voiceLang === 'hi-IN'
+                    ? 'बोलिए…'
+                    : 'Listening…'
+                  : 'My flight leaves at 06:05 tomorrow…'
+            }
             className="max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-mist-50 [field-sizing:content] placeholder:text-mist-400 focus:outline-none"
           />
+          {dictation.supported && !limitReached && (
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setVoiceLang((l) => (l === 'en-IN' ? 'hi-IN' : 'en-IN'))}
+                disabled={dictation.listening}
+                aria-label={`Voice language: ${voiceLang === 'hi-IN' ? 'Hindi' : 'English'}. Switch`}
+                title="Language you will speak in"
+                className="h-9 rounded-full px-2.5 text-xs font-semibold tracking-wide text-mist-300 transition-colors hover:text-mist-50 disabled:opacity-50"
+              >
+                {voiceLang === 'hi-IN' ? 'हिं' : 'EN'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleMic}
+                aria-pressed={dictation.listening}
+                aria-label={dictation.listening ? 'Stop listening' : 'Speak your question'}
+                title={dictation.listening ? 'Stop listening' : 'Speak your question'}
+                className={cx(
+                  'relative grid h-11 w-11 place-items-center rounded-full transition duration-300',
+                  dictation.listening
+                    ? 'bg-runway text-night-950'
+                    : 'border border-mist-50/15 text-mist-100 hover:border-mist-50/40 hover:bg-mist-50/5',
+                )}
+              >
+                {dictation.listening && (
+                  <span className="absolute inset-0 animate-ping rounded-full bg-runway/40" aria-hidden="true" />
+                )}
+                <MicIcon width={18} height={18} className="relative" />
+              </button>
+            </div>
+          )}
           <button
             type="submit"
             disabled={busy || limitReached || draft.trim() === ''}
@@ -419,9 +489,9 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
           </button>
         </div>
         <div className="mt-2 flex justify-between px-2 text-xs text-mist-400">
-          <span>
-            {guest ? `As a guest, up to ${limit} questions a day.` : `Up to ${limit} questions a day.`} Enter to send,
-            Shift+Enter for a new line.
+          <span role={dictation.error ? 'alert' : undefined} className={cx(dictation.error && 'text-beacon')}>
+            {dictation.error ??
+              `${guest ? `As a guest, up to ${limit} questions a day.` : `Up to ${limit} questions a day.`} Type or tap the microphone to speak, in English or Hindi.`}
           </span>
           <span className={cx(draft.length > MAX_MESSAGE_CHARS - 100 && 'text-beacon')}>
             {draft.length}/{MAX_MESSAGE_CHARS}
