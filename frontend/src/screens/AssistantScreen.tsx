@@ -283,8 +283,8 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
       if (apiError?.kind === 'rate_limited') setLimitReached(true)
       setError(
         apiError?.kind === 'rate_limited' && guest
-          ? `Guest questions for today are used up. Sign in to ask up to ${DAILY_QUESTION_LIMIT} a day.`
-          : (apiError?.message ?? 'Something went wrong. Please try again.'),
+          ? trf('Guest questions for today are used up on this network. Sign in with Google for {limit} a day of your own.', { limit: DAILY_QUESTION_LIMIT })
+          : (apiError?.message ?? tr('Something went wrong. Please try again.')),
       )
       // Give the question back so it can be retried without retyping.
       setMessages((list) => list.slice(0, -1))
@@ -622,15 +622,18 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
     <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-2 md:items-center">
       <div>
         <p className="eyebrow">{tr('Trip assistant')}</p>
-        <h1 className="display mt-3 text-5xl leading-[1.03] sm:text-6xl"><Words text="Plan around the fog, *in plain words*" delay={0.9} /></h1>
+        <h1 className="display mt-3 text-5xl leading-[1.03] sm:text-6xl"><Words text={tr('Plan around the fog, *in plain words*')} delay={0.9} /></h1>
         <p className="mt-5 text-lg text-mist-100">
-          Ask {GUEST_QUESTION_LIMIT} questions a day as a guest, or sign in for {DAILY_QUESTION_LIMIT}.
+          {trf(
+            'As a guest you get {guest} questions a day, shared with everyone on your network. Sign in with Google for {limit} a day of your own.',
+            { guest: GUEST_QUESTION_LIMIT, limit: DAILY_QUESTION_LIMIT },
+          )}
         </p>
         <ul className="mt-7 grid gap-4">
           {[
-            { icon: ClockIcon, text: 'When to leave home for your flight' },
-            { icon: PlaneIcon, text: 'Whether a landing or pickup looks clear' },
-            { icon: CalendarIcon, text: 'A message or reminder, drafted but never sent for you' },
+            { icon: ClockIcon, text: tr('When to leave home for your flight') },
+            { icon: PlaneIcon, text: tr('Whether a landing or pickup looks clear') },
+            { icon: CalendarIcon, text: tr('A message or reminder, drafted but never sent for you') },
           ].map((item, i) => (
             <motion.li
               key={item.text}
@@ -649,20 +652,19 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
       </div>
       <Card index={0} aria-labelledby={`${id}-title`}>
         <h2 id={`${id}-title`} className="text-xl font-semibold">
-          {demo ? 'Demo sign-in' : view === 'confirm' ? 'Confirm your email' : view === 'signup' ? 'Create an account' : 'Sign in'}
+          {tr(demo ? 'Demo sign-in' : view === 'confirm' ? 'Confirm your email' : view === 'signup' ? 'Create an account' : 'Sign in')}
         </h2>
         {demo ? (
           <div className="mt-4 grid gap-4">
             <p className="text-mist-200">
-              This site is running on sample data, so sign-in is simulated and replies come from a
-              built-in stand-in for the assistant.
+              {tr('This site is running on sample data, so sign-in is simulated and replies come from a built-in stand-in for the assistant.')}
             </p>
             <Button onClick={() => void run(async () => { await auth.signIn('', ''); await finish() })} disabled={busy}>
-              Continue to the demo assistant
+              {tr('Continue to the demo assistant')}
             </Button>
           </div>
         ) : auth.mode === 'unconfigured' ? (
-          <p className="mt-4 text-mist-200">Sign-in is not configured for this site yet, so the assistant is unavailable.</p>
+          <p className="mt-4 text-mist-200">{tr('Sign-in is not configured for this site yet, so the assistant is unavailable.')}</p>
         ) : (
           <>
           {auth.google && view !== 'confirm' && (
@@ -673,17 +675,17 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
                 onClick={() => void run(() => auth.signInWithGoogle())}
                 className="flex min-h-12 items-center justify-center gap-3 rounded-full bg-mist-50 px-5 font-semibold text-night-950 transition duration-500 hover:bg-white disabled:opacity-60"
               >
-                <GoogleMark /> Continue with Google
+                <GoogleMark /> {tr('Continue with Google')}
               </button>
               {emailForm && (
                 <p className="flex items-center gap-3 text-xs text-mist-400" aria-hidden="true">
-                  <span className="h-px flex-1 bg-mist-50/15" /> or with email <span className="h-px flex-1 bg-mist-50/15" />
+                  <span className="h-px flex-1 bg-mist-50/15" /> {tr('or with email')} <span className="h-px flex-1 bg-mist-50/15" />
                 </p>
               )}
             </div>
           )}
           {!emailForm && !auth.google && (
-            <p className="mt-4 text-mist-200">Accounts are not available on this site. You can still ask as a guest.</p>
+            <p className="mt-4 text-mist-200">{tr('Accounts are not available on this site. You can still ask as a guest.')}</p>
           )}
           {emailForm && (
           <form className="mt-5 grid gap-4" onSubmit={onSubmit} noValidate={false}>
@@ -693,14 +695,14 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
                 value={view}
                 onChange={(next) => { setView(next); setError(null) }}
                 options={[
-                  { value: 'signin', label: 'Sign in' },
-                  { value: 'signup', label: 'Create account' },
+                  { value: 'signin', label: tr('Sign in') },
+                  { value: 'signup', label: tr('Create account') },
                 ]}
               />
             )}
             {view === 'confirm' ? (
               <div>
-                <label htmlFor={`${id}-code`} className="eyebrow mb-2 block">Confirmation code</label>
+                <label htmlFor={`${id}-code`} className="eyebrow mb-2 block">{tr('Confirmation code')}</label>
                 <input id={`${id}-code`} className={cx(field, 'text-center text-2xl tracking-[0.4em]')} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value)} />
               </div>
             ) : (
@@ -710,20 +712,20 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
                   <input id={`${id}-email`} className={field} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
                 <div>
-                  <label htmlFor={`${id}-password`} className="eyebrow mb-2 block">Password</label>
+                  <label htmlFor={`${id}-password`} className="eyebrow mb-2 block">{tr('Password')}</label>
                   <input id={`${id}-password`} className={field} type="password" autoComplete={view === 'signup' ? 'new-password' : 'current-password'} minLength={view === 'signup' ? PASSWORD_MIN_LENGTH : undefined} required value={password} onChange={(e) => setPassword(e.target.value)} aria-describedby={`${id}-password-help`} />
                   <p id={`${id}-password-help`} className="mt-2 text-xs text-mist-300">
-                    {view === 'signup' ? `At least ${PASSWORD_MIN_LENGTH} characters, with a lowercase letter and a number.` : 'Your password is checked without being sent over the network (SRP).'}
+                    {view === 'signup' ? trf('At least {n} characters, with a lowercase letter and a number.', { n: PASSWORD_MIN_LENGTH }) : tr('Your password is checked without being sent over the network (SRP).')}
                   </p>
                 </div>
               </>
             )}
             <Button type="submit" disabled={busy}>
-              {busy ? 'Please wait…' : view === 'confirm' ? 'Confirm and sign in' : view === 'signup' ? 'Create account' : 'Sign in'}
+              {tr(busy ? 'Please wait…' : view === 'confirm' ? 'Confirm and sign in' : view === 'signup' ? 'Create account' : 'Sign in')}
             </Button>
             {view === 'confirm' && (
               <button type="button" className="text-sm font-semibold text-runway underline-offset-4 hover:underline" onClick={() => void run(async () => { await auth.resendCode(email); setInfo('A new code is on its way.') })}>
-                Send a new code
+                {tr('Send a new code')}
               </button>
             )}
           </form>
@@ -731,7 +733,7 @@ function SignIn({ notice, onSignedIn, onGuest }: SignInProps) {
           </>
         )}
         <button type="button" className="mt-4 w-full text-sm font-semibold text-runway underline-offset-4 hover:underline" onClick={onGuest}>
-          Continue as a guest instead
+          {tr('Continue as a guest instead')}
         </button>
         {info && <p role="status" className="mt-4 text-sm text-risk-low">{info}</p>}
         {error && <p role="alert" className="mt-4 text-sm text-beacon">{error}</p>}

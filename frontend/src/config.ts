@@ -45,7 +45,7 @@ export function readConfig(env: Record<string, string | undefined>): AppConfig {
     userPoolClientId,
     authConfigured: demo || (userPoolId !== '' && userPoolClientId !== ''),
     authDomain,
-    dailyLimit: count(env.VITE_DAILY_LIMIT, 20),
+    dailyLimit: count(env.VITE_DAILY_LIMIT, 40),
     guestLimit: count(env.VITE_GUEST_LIMIT, 15),
     vapidPublicKey: clean(env.VITE_VAPID_PUBLIC_KEY),
     flightLookup: demo || clean(env.VITE_FLIGHT_LOOKUP) === 'true',

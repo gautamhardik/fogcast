@@ -186,7 +186,7 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
 | `POST /watch`, `POST /unwatch` | public | Start or stop alerts for one flight on one browser (push-service addresses only, 500 watches at most, 1 request/s) |
 | `GET /flight?number=6E2045` | public | Scheduled times for a flight today, to fill the trip check (optional; off unless a schedule key is configured; answers cached 3 h, 4 outside requests a day, 1 request/s) |
 | `GET /health` | public | 200 when a forecast is fresher than 90 min, else 503 |
-| `POST /agent` | Cognito JWT | Trip agent (20 questions per user per day) |
+| `POST /agent` | Cognito JWT | Trip agent (40 questions per user per day) |
 | `POST /agent/guest` | public | Trip agent for visitors without an account (see limits below) |
 
 The read routes need no key and send permissive caching headers, so anything can build on them:
@@ -201,7 +201,7 @@ Guarding the Bedrock spend, since the guest route is open to anyone:
 
 - Daily quotas, counted atomically in DynamoDB: 15 questions per guest visitor (keyed by an HMAC of
   the network address under a random key replaced every day, never the address itself), 400
-  for all guests together, 20 per signed-in user and
+  for all guests together, 40 per signed-in user and
   1,000 for all signed-in users together (accounts are free to create).
 - Route throttles: `/agent/guest` 1 request per 2 s (burst 2), `/agent` 1/s (burst 3), other
   routes 10/s. A question that fails on the server side is not counted against any quota.

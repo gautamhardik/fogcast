@@ -40,7 +40,7 @@ Parameters:
     Description: Foundation model behind the inference profile (for IAM).
   AgentDailyQuota:
     Type: Number
-    Default: 20
+    Default: 40
     MinValue: 1
     MaxValue: 500
     Description: Questions per signed-in user per day (IST).
