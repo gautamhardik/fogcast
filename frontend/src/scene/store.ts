@@ -31,8 +31,10 @@ export const sceneTargets: SceneTargets = {
 /** Map a fog probability to scene fog so that "high" (>= 30%) already looks dense. */
 export function fogFromProbability(probability: number): number {
   const p = Math.min(1, Math.max(0, probability))
-  // Capped below 1 so the nearest runway lights stay visible even at the highest risk.
-  return Math.min(0.88, 0.12 + 1.1 * Math.sqrt(p))
+  // Low risk reads as clear air (2% gives about 0.11, 10% about 0.22), high risk as thick
+  // fog (30% about 0.42, 60% about 0.67). Capped below 1 so the nearest runway lights stay
+  // visible even at the highest risk.
+  return Math.min(0.88, 0.06 + 0.9 * Math.pow(p, 0.75))
 }
 
 export function setSceneFog(probability: number): void {
