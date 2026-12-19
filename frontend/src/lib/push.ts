@@ -19,6 +19,17 @@ export function pushAvailable(): boolean {
   )
 }
 
+/**
+ * True on an iPhone or iPad when the site is open in the browser rather than from the Home
+ * Screen: there, iOS offers web alerts only to a site added to the Home Screen.
+ */
+export function needsHomeScreen(): boolean {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined') return false
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+  return apple && !standalone
+}
+
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   const padded = base64url.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(base64url.length / 4) * 4, '=')
   const raw = atob(padded)

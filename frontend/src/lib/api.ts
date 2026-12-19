@@ -121,7 +121,7 @@ export function createApi(cfg: AppConfig, demoDelayMs = 900): ApiClient {
         // A made-up morning departure from Delhi, on the half hour, a few hours from now.
         const departs = Math.ceil((Date.now() + 4 * 3_600_000) / 1_800_000) * 1_800_000
         return {
-          flight: number, status: 'scheduled', from: 'DEL', to: 'BOM', fromStation: 'VIDP', toStation: null,
+          flight: number, status: 'scheduled', international: false, from: 'DEL', to: 'BOM', fromStation: 'VIDP', toStation: null,
           departure: new Date(departs).toISOString(),
           arrival: new Date(departs + 2 * 3_600_000).toISOString(),
         }

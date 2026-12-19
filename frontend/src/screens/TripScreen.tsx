@@ -18,7 +18,7 @@ import { BAND_ADVICE, BAND_COLOR, fmtPercent, riskBand } from '../lib/risk'
 import { downloadTextFile, icsEvent, shareLinks } from '../lib/share'
 import { fmtDuration, fmtIst, fmtIstClock, fmtIstDay, fromIst, HOUR_MS, istInputValue, parseIst, relativeIstDay } from '../lib/time'
 import { assess, leaveBy, saferWindows, type Direction, type HourRisk } from '../lib/trip'
-import { disablePush, enablePush, pushAvailable, type PushResult } from '../lib/push'
+import { disablePush, enablePush, needsHomeScreen, pushAvailable, type PushResult } from '../lib/push'
 import { isOver, loadWatch, saveWatch, useWatch, type Watch } from '../lib/watch'
 import { setSceneFog, setSceneHours } from '../scene/store'
 
@@ -151,6 +151,7 @@ export function TripScreen() {
       setDay(fill.flight.slice(0, 10))
       setClock(fill.flight.slice(11, 16))
       setDirection(fill.direction)
+      setScope(fill.international ? 'international' : 'domestic')
       setLookup({
         state: 'found',
         note:
@@ -162,7 +163,7 @@ export function TripScreen() {
       const limit = error instanceof ApiError && error.status === 429
       setLookup({
         state: 'failed',
-        note: limit ? tr('Flight lookup has reached its limit for today. Enter the time below.') : tr('Flight lookup is unavailable right now. Enter the time below.'),
+        note: limit ? tr('Flight lookup has used its 4 lookups for today. Enter the time below.') : tr('Flight lookup is unavailable right now. Enter the time below.'),
       })
     }
   }
@@ -242,6 +243,11 @@ export function TripScreen() {
     // the risk changes, even with the page closed; without it the watch still shows here.
     if (pushAvailable()) {
       void enablePush(next).then(setAlerts)
+    } else if (needsHomeScreen()) {
+      setAlerts({
+        on: false,
+        reason: 'on iPhone, alerts need Fogcast on the Home Screen: tap Share, then Add to Home Screen, open it from there and press Watch again',
+      })
     } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
       void Notification.requestPermission().catch(() => undefined)
     }
@@ -365,7 +371,7 @@ export function TripScreen() {
                 aria-live="polite"
                 className={cx('mt-2 text-xs', lookup.state === 'found' ? 'text-risk-low' : lookup.state === 'failed' ? 'text-beacon' : 'text-mist-300')}
               >
-                {lookup.note || tr("For today's flights. For any other day, set the day and time.")}
+                {lookup.note || tr("Today's flights only, and 4 new lookups a day across all visitors (free data plan). For any other flight, set the day and time.")}
               </p>
             </div>
           )}
@@ -618,7 +624,7 @@ export function TripScreen() {
                         >
                           {alerts.on
                             ? tr('Alerts on, even with this page closed. A first notification was just sent.')
-                            : `Alerts are off: ${alerts.reason}.`}
+                            : trf('Alerts are off: {reason}.', { reason: tr(alerts.reason) })}
                         </p>
                       )}
                     </div>

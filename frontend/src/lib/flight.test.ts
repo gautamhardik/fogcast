@@ -4,6 +4,7 @@ import { cleanFlight, fillFromFlight, flightNumber, type FlightInfo } from './fl
 const base: FlightInfo = {
   flight: '6E2045',
   status: 'scheduled',
+  international: false,
   from: 'DEL',
   to: 'LKO',
   departure: '2026-12-20T01:00:00+00:00',
@@ -32,8 +33,9 @@ describe('flight lookup', () => {
 
   it('fills the form for the airport on screen when the flight touches it', () => {
     // 01:00 UTC is 06:30 IST; 02:10 UTC is 07:40 IST.
-    expect(fillFromFlight(base, 'VIDP')).toEqual({ station: 'VIDP', direction: 'departure', flight: '2026-12-20T06:30' })
-    expect(fillFromFlight(base, 'VILK')).toEqual({ station: 'VILK', direction: 'arrival', flight: '2026-12-20T07:40' })
+    expect(fillFromFlight(base, 'VIDP')).toEqual({ station: 'VIDP', direction: 'departure', international: false, flight: '2026-12-20T06:30' })
+    expect(fillFromFlight(base, 'VILK')).toEqual({ station: 'VILK', direction: 'arrival', international: false, flight: '2026-12-20T07:40' })
+    expect(fillFromFlight({ ...base, international: true }, 'VIDP')?.international).toBe(true)
   })
 
   it('otherwise moves to the departure end, then the arrival end', () => {

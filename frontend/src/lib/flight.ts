@@ -15,6 +15,8 @@ export interface FlightInfo {
   to: string
   departure: string
   arrival: string | null
+  /** True when one end is outside India. */
+  international: boolean
   /** ICAO code of each end that Fogcast forecasts, or null. */
   fromStation: string | null
   toStation: string | null
@@ -41,6 +43,7 @@ export function cleanFlight(value: unknown): FlightInfo | null {
     to,
     departure,
     arrival: time(body.arrival),
+    international: body.international === true,
     fromStation: text(body.from_station, /^[A-Z]{4}$/),
     toStation: text(body.to_station, /^[A-Z]{4}$/),
   }
@@ -55,6 +58,7 @@ export function flightNumber(input: string): string | null {
 export interface FlightFill {
   station: string
   direction: Direction
+  international: boolean
   /** IST "YYYY-MM-DDTHH:MM", as the trip form holds it. */
   flight: string
 }
@@ -67,11 +71,12 @@ export function fillFromFlight(info: FlightInfo, current: string): FlightFill | 
   const departing = (station: string): FlightFill => ({
     station,
     direction: 'departure',
+    international: info.international,
     flight: istInputValue(new Date(info.departure)),
   })
   const arriving = (station: string): FlightFill | null =>
     info.arrival
-      ? { station, direction: 'arrival', flight: istInputValue(new Date(info.arrival)) }
+      ? { station, direction: 'arrival', international: info.international, flight: istInputValue(new Date(info.arrival)) }
       : null
   if (info.fromStation === current) return departing(current)
   if (info.toStation === current) return arriving(current) ?? (info.fromStation ? departing(info.fromStation) : null)
