@@ -31,6 +31,8 @@ const SUGGESTIONS = [
   'My flight leaves at 06:05 tomorrow. When should I leave home?',
   'I land at 07:30. Will fog delay the pickup?',
   'What is the safest time to fly out in the next two days?',
+  // The assistant answers in the language of the question; this one shows it.
+  'कल सुबह 7 बजे की फ्लाइट है। कोहरे का कितना खतरा है?',
 ]
 
 function Actions({ actions }: { actions: AgentAction[] }) {
