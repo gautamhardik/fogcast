@@ -24,8 +24,10 @@ describe('data from outside the app', () => {
   })
 
   it('turns any agent response into something renderable', () => {
-    expect(cleanAgentResponse(null)).toEqual({ reply: '', actions: [], forecast: { issue_time: '', model_version: null } })
+    expect(cleanAgentResponse(null)).toEqual({ reply: '', actions: [], steps: [], forecast: { issue_time: '', model_version: null } })
     expect(cleanAgentResponse({ reply: 42, actions: 'x' }).actions).toEqual([])
+    // Only plain tool names are shown as steps.
+    expect(cleanAgentResponse({ steps: ['assess_flight', '<b>x</b>', 7] }).steps).toEqual(['assess_flight'])
   })
 
   it('rejects a response that is not a forecast and tidies one that is', () => {

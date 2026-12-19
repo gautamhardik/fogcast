@@ -205,5 +205,6 @@ export function demoAgentReply(
   }
   lines.push('I have drafted a message you can share and a reminder for your calendar.')
   actions.unshift({ type: 'message', ...shareLinks(shareText) })
-  return { reply: lines.join('\n\n'), actions, forecast: meta, stop_reason: 'end_turn', usage }
+  const steps = ['assess_flight', 'plan_leave_time', 'find_safer_times', 'prepare_message', 'add_reminder']
+  return { reply: lines.join('\n\n'), actions, steps, forecast: meta, stop_reason: 'end_turn', usage }
 }

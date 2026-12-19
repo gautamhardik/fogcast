@@ -103,6 +103,40 @@ function Actions({ actions }: { actions: AgentAction[] }) {
   )
 }
 
+const STEP_LABEL: Record<string, string> = {
+  get_fog_outlook: 'Read the fog forecast',
+  assess_flight: 'Checked the risk around your flight',
+  find_safer_times: 'Looked for clearer hours',
+  plan_leave_time: 'Worked out when to leave',
+  prepare_message: 'Drafted a message',
+  add_reminder: 'Prepared a reminder',
+}
+
+/** What the agent did to reach its answer: the tools it called, in order. */
+function Steps({ steps }: { steps: string[] }) {
+  const labels = steps.map((s) => STEP_LABEL[s]).filter((l): l is string => Boolean(l))
+  if (labels.length === 0) return null
+  return (
+    <ol className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-mist-300" aria-label="Steps the assistant took">
+      {labels.map((label, i) => (
+        <motion.li
+          key={label}
+          className="flex items-center gap-2"
+          initial={{ opacity: 0, x: -6 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.4, delay: 0.15 * i }}
+        >
+          {i > 0 && <span className="text-mist-400" aria-hidden="true">→</span>}
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-mist-50/12 px-2.5 py-1">
+            <CheckIcon width={12} height={12} className="text-risk-low" />
+            {label}
+          </span>
+        </motion.li>
+      ))}
+    </ol>
+  )
+}
+
 /** The assistant's mark, shown beside each of its replies. */
 function Mark() {
   return (
@@ -234,6 +268,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
           role: 'assistant',
           text: response.reply || 'I could not produce an answer. Please try rephrasing.',
           actions: response.actions ?? [],
+          steps: response.steps ?? [],
           forecast: response.forecast,
         },
       ])
@@ -379,6 +414,7 @@ function Chat({ user, onSignedOut, onSignInRequested }: ChatProps) {
                     <span className="sr-only">Assistant: </span>
                     <span aria-hidden="true">Fogcast</span>
                   </p>
+                  {message.steps && message.steps.length > 0 && <Steps steps={message.steps} />}
                   <Reply text={message.text} />
                   {message.actions && message.actions.length > 0 && <Actions actions={message.actions} />}
                   {message.forecast?.issue_time && (

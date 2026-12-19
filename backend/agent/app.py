@@ -278,6 +278,8 @@ def handler(event: dict, context: LambdaContext) -> dict:
         {
             "reply": reply,
             "actions": state["actions"],
+            # The tools the agent called, in order of first use, so the page can show its work.
+            "steps": tools_used,
             "forecast": {
                 "station": request.station,
                 "issue_time": item["issue_time"],

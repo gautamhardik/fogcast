@@ -39,6 +39,7 @@ export function cleanAgentResponse(value: unknown): AgentResponse {
   return {
     reply: isText(body.reply) ? body.reply : '',
     actions: cleanActions(body.actions),
+    steps: cleanSteps(body.steps),
     forecast: {
       issue_time: forecast ? (forecast.issue_time as string) : '',
       model_version: forecast && isText(forecast.model_version) ? forecast.model_version : null,
@@ -110,9 +111,16 @@ export function cleanObservations(value: unknown): Observation[] {
   return observations
 }
 
+/** Tool names are short identifiers; anything else is dropped. */
+function cleanSteps(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return (value as unknown[]).filter((s): s is string => typeof s === 'string' && /^[a-z_]{3,40}$/.test(s)).slice(0, 8)
+}
+
 export interface SavedMessage extends ChatTurn {
   id: number
   actions?: AgentAction[]
+  steps?: string[]
   forecast?: AgentResponse['forecast']
 }
 
@@ -129,6 +137,7 @@ export function cleanSavedChat(value: unknown, limit = 40): SavedMessage[] {
       role: item.role,
       text: item.text,
       actions: item.role === 'assistant' ? cleanActions(item.actions) : undefined,
+      steps: item.role === 'assistant' ? cleanSteps(item.steps) : undefined,
       forecast: forecast
         ? {
             issue_time: forecast.issue_time as string,

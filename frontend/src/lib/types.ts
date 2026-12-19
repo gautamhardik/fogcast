@@ -75,6 +75,8 @@ export interface AgentResponse {
   reply: string
   actions: AgentAction[]
   forecast: { issue_time: string; model_version?: string | null }
+  /** Names of the tools the agent called to produce the answer. */
+  steps?: string[]
   stop_reason?: string
   usage?: { inputTokens?: number | null; outputTokens?: number | null; totalTokens?: number | null }
 }
