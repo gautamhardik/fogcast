@@ -281,3 +281,15 @@ def test_without_a_regional_model_only_delhi_is_listed(job) -> None:
     table = boto3.resource("dynamodb").Table("fogcast-test")
     directory = table.get_item(Key={"pk": "AIRPORTS", "sk": "LATEST"})["Item"]["airports"]
     assert [a["code"] for a in directory] == ["VIDP"]
+
+
+def test_airports_are_skipped_when_the_run_is_nearly_out_of_time(regional_job) -> None:
+    context = FakeContext()
+    context.remaining_ms = 20_000
+    result = regional_job.handler({}, context)
+    # Delhi is published before the others are attempted; they wait for the next run.
+    assert result["airports"] == 1
+    assert result["airports_failed"] == ["VIAR", "VEPT"]
+    table = boto3.resource("dynamodb").Table("fogcast-test")
+    assert "Item" in table.get_item(Key={"pk": "VIDP", "sk": "LATEST"})
+    assert "Item" not in table.get_item(Key={"pk": "VIAR", "sk": "LATEST"})

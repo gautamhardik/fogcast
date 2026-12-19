@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -210,9 +211,17 @@ def _airport_entry(airport: Airport, issue: pd.Timestamp, prob: np.ndarray, vers
     }
 
 
+# An airport is started only with this much of the run left, so a slow feed late in the run
+# costs the remaining airports this run's forecast rather than timing out the whole job (which
+# would also lose the directory update).
+MIN_MS_PER_AIRPORT = 45_000
+
+
 @tracer.capture_method
 def forecast_regional(
-    issue: pd.Timestamp, known: dict[str, pd.DataFrame]
+    issue: pd.Timestamp,
+    known: dict[str, pd.DataFrame],
+    remaining_ms: Callable[[], int] = lambda: 10**9,
 ) -> tuple[list[dict], list[str]]:
     """Forecast every airport the shared model is released for, apart from Delhi.
 
@@ -241,11 +250,13 @@ def forecast_regional(
     for code in served:
         airport = AIRPORTS[code]
         try:
+            if remaining_ms() < MIN_MS_PER_AIRPORT:
+                raise RuntimeError("not enough time left in this run")
             if code not in hourly:
                 raise RuntimeError("no METAR reports received")
             last_obs = hourly[code].dropna(subset=["vis_m"]).index.max()
             age_min = (issue - last_obs).total_seconds() / 60
-            wx = fetch_forecast(lat=airport.lat, lon=airport.lon)
+            wx = fetch_forecast(lat=airport.lat, lon=airport.lon, retries=2)
             near = [hourly.get(n) for n in nearest.get(code, [])]
             rows = add_static(
                 build_inference_rows(hourly[code], wx, issue, neighbours=near), airport
@@ -346,7 +357,7 @@ def handler(event: dict, context: LambdaContext) -> dict:
     archive_raw(issue, obs, wx, station_raw)
 
     known = {STATION: hourly, **stations}
-    entries, failed = forecast_regional(issue, known)
+    entries, failed = forecast_regional(issue, known, context.get_remaining_time_in_millis)
     publish_directory(
         [_airport_entry(AIRPORTS[STATION], issue, prob, manifest["version"]), *entries], failed
     )

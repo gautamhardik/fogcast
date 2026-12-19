@@ -63,3 +63,7 @@ class FakeContext:
     memory_limit_in_mb = 128
     invoked_function_arn = "arn:aws:lambda:ap-south-1:123456789012:function:test"
     aws_request_id = "req-1"
+    remaining_ms = 300_000
+
+    def get_remaining_time_in_millis(self) -> int:
+        return self.remaining_ms

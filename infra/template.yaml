@@ -580,6 +580,27 @@ Resources:
       AlarmActions: [!Ref AlarmTopic]
       OKActions: [!Ref AlarmTopic]
 
+  AirportsFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: >-
+        One or more airports had no forecast in three runs out of four (a feed is down or the
+        shared model is failing). Delhi is covered by ForecastNotPublishedAlarm.
+      Namespace: fogcast
+      MetricName: AirportsFailed
+      Dimensions:
+        - Name: service
+          Value: forecast
+      Statistic: Maximum
+      Period: 1800
+      EvaluationPeriods: 4
+      DatapointsToAlarm: 3
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
+
   ForecastErrorsAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
