@@ -1,9 +1,11 @@
+import base64
 import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import boto3
 import pytest
+from boto3.dynamodb.conditions import Key
 from conftest import FakeContext, import_handler
 
 
@@ -104,6 +106,72 @@ def test_lookback_returns_the_earliest_forecast_of_the_last_day(api) -> None:
 
 def test_lookback_without_an_earlier_forecast(api) -> None:
     assert api.handler(_event("/lookback"), FakeContext())["statusCode"] == 404
+
+
+def _post(path: str, body: dict) -> dict:
+    return {
+        **_event(path),
+        "routeKey": f"POST {path}",
+        "body": json.dumps(body),
+        "requestContext": {"http": {"method": "POST", "path": path}, "stage": "$default"},
+    }
+
+
+def _b64(size: int) -> str:
+    return base64.urlsafe_b64encode(b"k" * size).rstrip(b"=").decode()
+
+
+def _watch_body(**changes) -> dict:
+    when = datetime.now(UTC).replace(microsecond=0) + timedelta(hours=12)
+    return {
+        "subscription": {
+            "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+            "keys": {"p256dh": _b64(65), "auth": _b64(16)},
+        },
+        "station": "VIDP",
+        "city": "Delhi",
+        "direction": "departure",
+        "when": when.isoformat(),
+        "seen_p": 0.2,
+        **changes,
+    }
+
+
+def test_watch_is_stored_once_per_browser_and_can_be_removed(api) -> None:
+    _put_latest(5)
+    table = boto3.resource("dynamodb").Table("fogcast-test")
+    for _ in range(2):
+        assert api.handler(_post("/watch", _watch_body()), FakeContext())["statusCode"] == 200
+    items = table.query(KeyConditionExpression=Key("pk").eq("WATCH"))["Items"]
+    assert len(items) == 1
+    assert items[0]["last_p"] == Decimal("0.2") and items[0]["ttl"] > 0
+
+    gone = _post("/unwatch", {"endpoint": "https://fcm.googleapis.com/fcm/send/abc"})
+    assert api.handler(gone, FakeContext())["statusCode"] == 200
+    assert table.query(KeyConditionExpression=Key("pk").eq("WATCH"))["Count"] == 0
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"subscription": {"endpoint": "https://evil.test/x", "keys": {}}},
+        {"subscription": {"endpoint": "https://fcm.googleapis.com/x", "keys": {"p256dh": "a"}}},
+        {"direction": "sideways"},
+        {"seen_p": 7},
+        {"when": "2020-01-01T00:00:00+00:00"},
+        {"when": "soon"},
+    ],
+)
+def test_watch_refuses_bad_input(api, changes: dict) -> None:
+    _put_latest(5)
+    resp = api.handler(_post("/watch", _watch_body(**changes)), FakeContext())
+    assert resp["statusCode"] == 400
+
+
+def test_watch_needs_an_airport_with_a_forecast(api) -> None:
+    _put_latest(5)
+    resp = api.handler(_post("/watch", _watch_body(station="VOBL")), FakeContext())
+    assert resp["statusCode"] == 404
 
 
 def test_station_parameter_selects_the_airport(aws) -> None:

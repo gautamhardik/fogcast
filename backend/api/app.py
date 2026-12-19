@@ -6,12 +6,15 @@ the default airport is used. GET /airports lists the airports that have a foreca
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from urllib.parse import urlsplit
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
@@ -28,6 +31,13 @@ DEFAULT_STATION = "VIDP"
 _CODE = re.compile(r"[A-Z]{4}")
 STALE_AFTER_MIN = 90
 LOOKBACK_HOURS = 24
+MAX_WATCHES = 500
+PUSH_HOSTS = (
+    "fcm.googleapis.com",
+    "updates.push.services.mozilla.com",
+    ".notify.windows.com",
+    ".push.apple.com",
+)
 
 
 def _plain(value: Any) -> Any:
@@ -140,6 +150,110 @@ def get_lookback() -> Response:
     return Response(
         200, content_types.APPLICATION_JSON, body, headers={"Cache-Control": "public, max-age=900"}
     )
+
+
+def _push_endpoint_ok(endpoint: str) -> bool:
+    """True for an https address at a browser push service (same list as backend/notify)."""
+    parts = urlsplit(endpoint)
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or parts.port not in (None, 443) or not host:
+        return False
+    return any(host == h or (h.startswith(".") and host.endswith(h)) for h in PUSH_HOSTS)
+
+
+def _b64url_len(value: object) -> int:
+    """Decoded length of a base64url string, or -1 when it is not one."""
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,200}", value):
+        return -1
+    try:
+        return len(base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)))
+    except ValueError:
+        return -1
+
+
+def _watch_key(endpoint: str) -> dict[str, str]:
+    return {"pk": "WATCH", "sk": hashlib.sha256(endpoint.encode()).hexdigest()[:40]}
+
+
+def _bad(reason: str, status: int = 400) -> Response:
+    return Response(status, content_types.APPLICATION_JSON, {"error": reason})
+
+
+@app.post("/watch")
+@tracer.capture_method
+def post_watch() -> Response:
+    """Remember a browser's push subscription and the flight it wants to hear about.
+
+    Open to anyone, so everything is checked: the address must belong to a browser push
+    service, the airport must have a forecast, the flight must be within reach of one, and
+    the table holds a bounded number of watches. One watch per browser; it expires by itself.
+    """
+    try:
+        body = app.current_event.json_body
+    except ValueError:
+        return _bad("not JSON")
+    sub = body.get("subscription") if isinstance(body, dict) else None
+    keys = sub.get("keys") if isinstance(sub, dict) else None
+    if not isinstance(sub, dict) or not isinstance(keys, dict):
+        return _bad("subscription missing")
+    endpoint = sub.get("endpoint")
+    if not isinstance(endpoint, str) or len(endpoint) > 1000 or not _push_endpoint_ok(endpoint):
+        return _bad("not a push service address")
+    if _b64url_len(keys.get("p256dh")) != 65 or _b64url_len(keys.get("auth")) != 16:
+        return _bad("subscription keys are not valid")
+
+    station = str(body.get("station", "")).upper()
+    direction = body.get("direction")
+    seen = body.get("seen_p")
+    city = body.get("city")
+    if not _CODE.fullmatch(station) or _latest(station) is None:
+        return _unknown()
+    if direction not in ("departure", "arrival"):
+        return _bad("direction must be departure or arrival")
+    if isinstance(seen, bool) or not isinstance(seen, int | float) or not 0 <= seen <= 1:
+        return _bad("seen_p must be between 0 and 1")
+    try:
+        when = datetime.fromisoformat(str(body.get("when")).replace("Z", "+00:00"))
+    except ValueError:
+        return _bad("when is not a time")
+    now = datetime.now(UTC)
+    if when.tzinfo is None or not now - timedelta(hours=1) <= when <= now + timedelta(hours=72):
+        return _bad("the flight must be within the next 72 hours")
+
+    key = _watch_key(endpoint)
+    if TABLE.get_item(Key=key).get("Item") is None:
+        count = TABLE.query(KeyConditionExpression=Key("pk").eq("WATCH"), Select="COUNT")["Count"]
+        if count >= MAX_WATCHES:
+            return _bad("too many flights are being watched right now", 429)
+    TABLE.put_item(
+        Item={
+            **key,
+            "endpoint": endpoint,
+            "p256dh": keys["p256dh"],
+            "auth": keys["auth"],
+            "station": station,
+            "city": city[:60] if isinstance(city, str) else station,
+            "direction": direction,
+            "when": when.astimezone(UTC).isoformat(),
+            "last_p": Decimal(str(round(float(seen), 4))),
+            "ttl": int((when + timedelta(hours=2)).timestamp()),
+        }
+    )
+    return Response(200, content_types.APPLICATION_JSON, {"watching": True})
+
+
+@app.post("/unwatch")
+@tracer.capture_method
+def post_unwatch() -> Response:
+    try:
+        body = app.current_event.json_body
+    except ValueError:
+        return _bad("not JSON")
+    endpoint = body.get("endpoint") if isinstance(body, dict) else None
+    if not isinstance(endpoint, str) or len(endpoint) > 1000:
+        return _bad("endpoint missing")
+    TABLE.delete_item(Key=_watch_key(endpoint))
+    return Response(200, content_types.APPLICATION_JSON, {"watching": False})
 
 
 @app.get("/health")

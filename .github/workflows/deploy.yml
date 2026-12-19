@@ -129,6 +129,7 @@ jobs:
           VITE_DAILY_LIMIT="$(out AgentDailyQuota)" \
           VITE_GUEST_LIMIT="$(out GuestVisitorQuota)" \
           VITE_SITE_URL="$(out WebUrl)" \
+          VITE_VAPID_PUBLIC_KEY="$(out VapidPublicKey)" \
             npm run build
           (cd dist && zip -qr ../site.zip .)
 
