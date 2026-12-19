@@ -52,7 +52,7 @@ export async function enablePush(watch: Watch): Promise<boolean> {
         userVisibleOnly: true,
         applicationServerKey: keyBytes(config.vapidPublicKey),
       }))
-    return await post('/watch', {
+    const stored = await post('/watch', {
       subscription: subscription.toJSON(),
       station: watch.station,
       city: watch.city,
@@ -60,6 +60,16 @@ export async function enablePush(watch: Watch): Promise<boolean> {
       when: watch.when,
       seen_p: watch.seenProbability,
     })
+    if (stored) {
+      // An alert only comes when the risk changes, which can be hours away. This one, shown
+      // straight away, proves that notifications reach the screen and shows what to expect.
+      await registration.showNotification('Fogcast is watching your flight', {
+        body: `${watch.city}: you will get an alert here when the fog risk changes.`,
+        tag: 'fogcast-watch',
+        icon: '/favicon.svg',
+      })
+    }
+    return stored
   } catch {
     return false
   }
