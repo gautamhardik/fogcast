@@ -94,6 +94,24 @@ const BARS = [
 const RUNWAY = runway()
 const SURFACE = quad(-1, 1, THRESHOLD, FAR_END)
 
+const SEEN_KEY = 'fogcast.intro'
+
+function seenThisSession(): boolean {
+  try {
+    return window.sessionStorage.getItem(SEEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markSeen(): void {
+  try {
+    window.sessionStorage.setItem(SEEN_KEY, '1')
+  } catch {
+    // Storage can be refused; the opening then plays on each load.
+  }
+}
+
 /**
  * The opening: a night approach into fog. Approach lights come on along the runway, the
  * wordmark swings up letter by letter, a readout counts the
@@ -102,12 +120,18 @@ const SURFACE = quad(-1, 1, THRESHOLD, FAR_END)
  */
 export function Intro() {
   const reduced = useReducedMotion() ?? false
-  const [show, setShow] = useState(!reduced)
+  // Once per browser session: a reload or a second look goes straight to the forecast.
+  const [show, setShow] = useState(() => !reduced && !seenThisSession())
   const [visibility, setVisibility] = useState(5000)
 
   useEffect(() => {
     if (!show) return
     const id = setTimeout(() => setShow(false), HOLD_MS)
+    markSeen()
+    // Any click or key press skips it.
+    const skip = () => setShow(false)
+    window.addEventListener('pointerdown', skip)
+    window.addEventListener('keydown', skip)
     // The visibility readout falls from 5 km to the dense-fog line, easing out.
     const start = performance.now()
     let frame = 0
@@ -121,6 +145,8 @@ export function Intro() {
     return () => {
       clearTimeout(id)
       cancelAnimationFrame(frame)
+      window.removeEventListener('pointerdown', skip)
+      window.removeEventListener('keydown', skip)
     }
   }, [show])
 
