@@ -117,9 +117,10 @@ def main(model_dir: str, data_dir: str, out_dir: str, *nights: str) -> None:
 
     index = out / "index.json"
     # The index also lists the other airports' nights (scripts/make_replay_regional.py): keep them.
-    data = json.loads(index.read_text()) if index.exists() else {}
-    data["nights"] = sorted(set(data.get("nights", [])) | set(written))
-    index.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+    listing: dict[str, object] = json.loads(index.read_text()) if index.exists() else {}
+    known = listing.get("nights")
+    listing["nights"] = sorted(set(known if isinstance(known, list) else []) | set(written))
+    index.write_text(json.dumps(listing, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
