@@ -98,9 +98,9 @@ void main() {
   float h = d.y;
   float up = max(h, 0.0);
   float east = eastward(d.xz);
-  vec3 top = vec3(0.012, 0.030, 0.115);
-  vec3 mid = vec3(0.045, 0.125, 0.360);
-  vec3 low = mix(vec3(0.170, 0.290, 0.540), vec3(0.400, 0.430, 0.580), east);
+  vec3 top = vec3(0.008, 0.018, 0.070);
+  vec3 mid = vec3(0.028, 0.070, 0.210);
+  vec3 low = mix(vec3(0.100, 0.170, 0.340), vec3(0.300, 0.310, 0.420), east);
   vec3 glow = mix(low, vec3(1.000, 0.640, 0.330), east);
   vec3 col = mix(mid, top, smoothstep(0.04, 0.7, h));
   col = mix(col, low, exp(-up * 6.5));
@@ -204,7 +204,7 @@ void main() {
   float d = max(-mv.z, 0.5);
   // Point lights punch through fog further than surfaces do. They also fade out as the
   // camera reaches them, so none can swell into a bright blob on its way past.
-  vAlpha = exp(-pow(uDensity * d * 0.62, 2.0)) * smoothstep(2.0, 11.0, d);
+  vAlpha = exp(-pow(uDensity * d * 0.5, 2.0)) * smoothstep(2.0, 11.0, d);
   float grow = 1.0;
   float gain = 1.0;
   if (aHour >= 0.0 && abs(aHour - uActive) < 0.5) {
@@ -228,9 +228,9 @@ varying float vHalo;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
   // In fog each light is dimmer at its core and spread into a wide, faint halo.
-  float core = exp(-r * r * mix(34.0, 120.0, vHalo)) * mix(2.2, 1.35, vHalo);
+  float core = exp(-r * r * mix(30.0, 80.0, vHalo)) * mix(3.0, 2.3, vHalo);
   // The halo is what makes a light look like it is standing in fog.
-  float glow = exp(-r * mix(7.0, 3.4, vHalo)) * mix(0.11, 0.26, vHalo);
+  float glow = exp(-r * mix(7.0, 3.4, vHalo)) * mix(0.17, 0.4, vHalo);
   float intensity = (core + glow) * vAlpha * smoothstep(1.0, 0.65, r);
   gl_FragColor = vec4(vColor * intensity, 1.0);
 }
@@ -256,6 +256,8 @@ export function createFinalShader(octaves: number) {
       uSway: { value: 0 },
       uPointer: { value: null as unknown },
       uRipple: { value: null as unknown },
+      uPlane: { value: null as unknown },
+      uAim: { value: null as unknown },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -267,6 +269,7 @@ export function createFinalShader(octaves: number) {
     fragmentShader: /* glsl */ `
       precision highp float;
       #define OCTAVES ${octaves}
+      #define LAYERS ${octaves > 3 ? 5 : 3}
       uniform sampler2D tDiffuse;
       uniform float uTime;
       uniform float uFog;
@@ -278,6 +281,8 @@ export function createFinalShader(octaves: number) {
       uniform float uSway;
       uniform vec2 uPointer;
       uniform vec3 uRipple;
+      uniform vec3 uPlane;
+      uniform vec2 uAim;
       varying vec2 vUv;
       ${NOISE}
       float grain(vec2 p) {
@@ -285,16 +290,23 @@ export function createFinalShader(octaves: number) {
         p += dot(p, p.yx + 19.19);
         return fract((p.x + p.y) * p.x);
       }
-      // One sheet of fog. Nearer sheets (higher depth) drift faster, shift more with the
-      // camera and grow as the camera advances, which reads as flying into them.
-      float sheet(float scale, float speed, float seed, float depth) {
-        float zoom = scale / (1.0 + uAdvance * depth);
+      // Where one layer of fog is sampled. Layers stand at different distances (depth 0 is
+      // far, 1 is near): nearer ones have larger shapes, are carried faster by the wind, shift
+      // more as the camera moves, and swell as the camera advances into them.
+      vec2 layerPoint(float depth, float seed) {
+        float zoom = mix(2.7, 0.8, depth) / (1.0 + uAdvance * (0.3 + 1.3 * depth));
+        float wind = uTime * mix(0.02, 0.15, depth) + 0.14 * sin(uTime * 0.11 + seed);
         vec2 p = vec2(
-          (vUv.x - 0.5) * uAspect * zoom + uTime * speed + uSway * depth + seed,
-          (vUv.y - uHorizon) * zoom * 1.9 + seed * 1.7
+          (vUv.x - 0.5) * uAspect * zoom + wind + uSway * (0.3 + 1.4 * depth) + seed,
+          (vUv.y - uHorizon) * zoom * 1.8 - uTime * 0.006 * depth + seed * 1.7
         );
-        vec2 warp = vec2(cloud(p * 0.6 + vec2(uTime * 0.016, 0.0)), cloud(p * 0.8 - vec2(0.0, uTime * 0.012)));
-        return cloud(p + 1.1 * (warp - 0.5));
+        // The wind does not move fog as a block: it rolls and shears it.
+        vec2 roll = vec2(cloud(p * 0.55 + vec2(uTime * 0.05, 0.0)), cloud(p * 0.7 - vec2(uTime * 0.02, uTime * 0.035)));
+        return p + 1.25 * (roll - 0.5);
+      }
+      float density(vec2 p) {
+        // Smooth noise keeps close to its mean, so stretch it: distinct banks with gaps.
+        return clamp((cloud(p) - 0.5) * 2.6 + 0.5, 0.0, 1.0);
       }
       // Thin streaks torn off the bank: long, flat, and quicker than the bank itself.
       float wisp(float speed, float seed) {
@@ -319,47 +331,75 @@ export function createFinalShader(octaves: number) {
         // the near ground so the closest runway lights stay sharp.
         float y = vUv.y - uHorizon;
         float up = max(y, 0.0);
-        float reach = mix(0.06, 0.7, pow(uFog, 1.2));
-        float profile = exp(-up / reach) * (1.0 - 0.72 * smoothstep(0.0, 0.42, -y));
-        float n = 0.5 * sheet(1.1, 0.010, 3.1, 0.35) + 0.3 * sheet(2.1, -0.016, 11.7, 0.8);
-        #if OCTAVES > 3
-        n += 0.2 * sheet(3.1, 0.026, 23.3, 1.5);
-        #else
-        n *= 1.25;
-        #endif
-        // Smooth noise keeps close to its mean, so stretch it: distinct banks with gaps.
-        n = clamp((n - 0.5) * 2.6 + 0.5, 0.0, 1.0);
-        float cover = smoothstep(0.7 - 0.6 * uFog, 1.05 - 0.4 * uFog, n);
-        float amount = cover * profile * (0.25 + 0.75 * uFog);
-        // Real fog is not one sheet. Streaks drift past in front of the bank, a low mist lies
-        // over the far end of the runway, and the whole mass slowly thickens and thins.
+        float reach = mix(0.08, 0.8, pow(uFog, 1.1));
         float thick = 0.3 + 0.7 * uFog;
-        amount += smoothstep(0.55, 0.9, wisp(0.045, 41.3)) * exp(-up / (reach * 1.6)) * 0.22 * thick
-          * (1.0 - smoothstep(0.0, 0.3, -y));
-        amount += exp(-pow((y + 0.05) / 0.06, 2.0)) * smoothstep(0.35, 0.8, sheet(1.7, 0.024, 7.7, 1.3)) * 0.3 * thick;
-        amount *= 0.93 + 0.07 * sin(uTime * 0.19 + n * 4.0);
         // The fog thins a little around the pointer, as if brushed aside.
         vec2 toPointer = vec2((vUv.x - uPointer.x) * uAspect, vUv.y - uPointer.y);
-        amount *= mix(0.45, 1.0, smoothstep(0.02, 0.24, length(toPointer)));
+        float part = mix(0.45, 1.0, smoothstep(0.02, 0.24, length(toPointer)));
         // A click or tap sends a ring through the fog, parting it as it spreads and fades.
         vec2 toRipple = vec2((vUv.x - uRipple.x) * uAspect, vUv.y - uRipple.y);
         float age = uTime - uRipple.z;
-        float ring = exp(-pow((length(toRipple) - age * 0.38) / 0.09, 2.0)) * exp(-age * 1.1) * step(0.0, age);
-        amount *= 1.0 - 0.65 * ring;
-        amount = min(amount, 0.7);
+        // Squared by multiplying: pow() of a negative number is not defined on every GPU.
+        float ringOffset = (length(toRipple) - age * 0.38) / 0.09;
+        float ring = exp(-ringOffset * ringOffset) * exp(-max(age, 0.0) * 1.1) * step(0.0, age);
+        part *= 1.0 - 0.65 * ring;
+        // The aircraft is nearer than most of the fog, so less of it lies in front: the
+        // banks thin around it and it stays a clear shape, not a smudge.
+        vec2 fromPlane = vec2((vUv.x - uPlane.x) * uAspect, vUv.y - uPlane.y);
+        part *= 1.0 - 0.55 * uPlane.z * exp(-dot(fromPlane * vec2(0.55, 1.0), fromPlane * vec2(0.55, 1.0)) / 0.03);
+
+        // Fog as a volume: banks at several distances, drawn far to near. Each is lit from
+        // the side of the dawn, so its billows have a bright face and a shadowed one, and
+        // each hides part of what is behind it.
+        vec3 base = dawnFog(uFogColor, uEast, up * 1.4) * (1.0 + 0.2 * exp(-up * 6.0));
+        // Gusts: broad waves of thicker and thinner fog that travel across with the wind.
+        float gust = cloud(vec2((vUv.x - 0.5) * uAspect * 0.55 + uTime * 0.085, y * 0.8 + uTime * 0.012));
+        gust = 0.68 + 0.64 * smoothstep(0.3, 0.7, gust);
+        vec3 fogAcc = vec3(0.0);
+        float clear = 1.0;
+        float n = 0.0;
+        for (int i = 0; i < LAYERS; i++) {
+          float depth = float(i) / float(LAYERS - 1);
+          vec2 p = layerPoint(depth, 3.1 + 8.6 * float(i));
+          float d = density(p);
+          // The same bank sampled a step towards the light: denser there means in shadow.
+          float lit = clamp(0.5 + (d - density(p + vec2(0.11, 0.17))) * 2.2, 0.0, 1.0);
+          float cover = smoothstep(0.66 - 0.6 * uFog, 1.0 - 0.42 * uFog, d);
+          // Far banks lie along the horizon; near ones stand taller and reach over the ground.
+          float profile = exp(-up / (reach * mix(0.55, 1.7, depth)))
+            * (1.0 - mix(0.8, 0.42, depth) * smoothstep(0.0, 0.45, -y));
+          float a = min(cover * profile * (0.22 + 0.78 * uFog) * mix(0.62, 0.46, depth) * part * mix(1.0, gust, 0.35 + 0.65 * depth), 0.8);
+          vec3 c = base * mix(0.46, 1.16, lit) * mix(0.8, 1.0, depth);
+          fogAcc += clear * a * c;
+          clear *= 1.0 - a;
+          n += d / float(LAYERS);
+        }
+        // Streaks torn off the banks race past in front, and a low mist lies over the far end
+        // of the runway.
+        float streak = smoothstep(0.5, 0.88, wisp(0.17, 41.3)) * exp(-up / (reach * 1.8)) * 0.34 * thick * gust
+          * (1.0 - 0.7 * smoothstep(0.0, 0.4, -y)) * part;
+        streak += smoothstep(0.58, 0.92, wisp(-0.02, 77.9)) * exp(-up / reach) * 0.14 * thick * part;
+        float lowMist = (y + 0.05) / 0.06;
+        streak += exp(-lowMist * lowMist) * 0.22 * thick * part;
+        fogAcc += clear * streak * base * 1.04;
+        clear *= 1.0 - streak;
+        float amount = min(1.0 - clear, 0.86);
+        vec3 fogColor = fogAcc / max(1.0 - clear, 1e-3);
         // Light scatters in fog: where it is thick, bright points spread into a soft glow.
         vec3 spread = vec3(0.0);
+        float jitter = grain(vUv * 913.0);
+        float jitter2 = grain(vUv * 577.0 + 3.7);
         for (int i = 0; i < 8; i++) {
-          float a = float(i) * 0.7854;
+          // Each pixel samples at its own angle and distance, so a light spreads into an even
+          // glow, not into eight copies of itself.
+          float a = (float(i) + jitter) * 0.7854;
           vec2 o = vec2(cos(a) / uAspect, sin(a));
-          spread += max(texture2D(tDiffuse, vUv + o * 0.014).rgb - 0.45, 0.0);
-          spread += max(texture2D(tDiffuse, vUv + o * 0.034).rgb - 0.45, 0.0) * 0.6;
+          spread += min(max(texture2D(tDiffuse, vUv + o * 0.014 * (0.4 + jitter2)).rgb - 0.45, 0.0), 0.6);
+          spread += min(max(texture2D(tDiffuse, vUv + o * 0.034 * (0.5 + jitter2)).rgb - 0.45, 0.0), 0.6) * 0.6;
         }
         col += spread * (0.05 * amount);
-        // Brighter where the sheet is thick and towards the horizon, where light gathers.
-        vec3 fogColor = dawnFog(uFogColor * 1.1, uEast, up * 1.4) * (0.74 + 0.52 * n) * (1.0 + 0.25 * exp(-up * 6.0));
         // Lights behind the fog still glow through it.
-        col = mix(col, fogColor, amount) + col * amount * 0.22;
+        col = mix(col, fogColor, amount) + col * amount * 0.4;
 
         // Roll highlights off gently instead of clipping them.
         vec3 over = max(col - 0.8, 0.0);
@@ -368,16 +408,57 @@ export function createFinalShader(octaves: number) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         // A constant gain and richer colour: the same picture, lifted. Nothing here varies with
         // time, so it cannot introduce a change in brightness.
-        col = clamp(mix(vec3(lum), col, 1.18) * 1.1, 0.0, 1.0);
+        col = clamp(mix(vec3(lum), col, 1.06) * 0.94, 0.0, 1.0);
         col = mix(col * vec3(0.93, 1.0, 1.07), col * vec3(1.015, 1.0, 0.985), smoothstep(0.0, 0.6, lum));
         col = col * col * (3.0 - 2.0 * col) * 0.35 + col * 0.65;
         // Type is ivory and sits straight on this picture, so the picture may not approach
         // white: brightness above a mid grey is compressed towards a ceiling. Small bright
         // points (the runway lights) are restored afterwards, so they keep their sparkle.
         float graded = dot(col, vec3(0.299, 0.587, 0.114));
-        float ceiling = 0.47 + 0.15 * (1.0 - exp(-max(graded - 0.47, 0.0) * 3.0));
-        col *= graded > 0.47 ? ceiling / graded : 1.0;
+        float ceiling = 0.27 + 0.11 * (1.0 - exp(-max(graded - 0.27, 0.0) * 3.0));
+        // The cap is for broad areas. A lamp is a small, very bright point in the picture
+        // before the fog was added, and is let through most of the way so it still shines.
+        float lampLight = smoothstep(0.42, 0.85, dot(texture2D(tDiffuse, vUv).rgb, vec3(0.299, 0.587, 0.114)));
+        col *= graded > 0.27 ? mix(ceiling / graded, 1.0, 0.85 * lampLight) : 1.0;
         col += spread * (0.035 * amount);
+
+        // The aircraft's landing lights: two beams reaching ahead of it. Light is only seen
+        // from the side where there is something to scatter it, so the beams show in the fog
+        // and all but vanish in clear air.
+        vec2 toAim = vec2((uAim.x - uPlane.x) * uAspect, uAim.y - uPlane.y);
+        float beamLength = max(length(toAim), 1e-3);
+        vec2 beamDir = toAim / beamLength;
+        float along = dot(fromPlane, beamDir);
+        float across = abs(fromPlane.x * beamDir.y - fromPlane.y * beamDir.x);
+        float width = 0.006 + 0.2 * max(along, 0.0);
+        // Behind the aircraft the distance along the beam is negative. Left as it is, the falloff below would grow
+        // without limit there and, multiplied by the zero in front of it, give no number at
+        // all, which the screen shows as black. So the distance is held at zero or more.
+        float ahead = max(along, 0.0);
+        float spreadAcross = across / width;
+        float beam = smoothstep(0.0, 0.03, along) * exp(-ahead / (beamLength * 0.75)) * exp(-spreadAcross * spreadAcross);
+        // Fog drifting through the beam shows as moving light and shade inside it.
+        beam *= (0.2 + 0.8 * amount) * (0.65 + 0.7 * n);
+        float lamp = exp(-dot(fromPlane, fromPlane) / 0.00016);
+        col += vec3(1.0, 0.93, 0.80) * (beam * 0.26 + lamp * 0.2) * uPlane.z;
+
+        // Fine droplets carried past on the wind, nearest fastest: what makes the air look
+        // as if it is moving even where the fog is thin.
+        float motes = 0.0;
+        for (int i = 0; i < 2; i++) {
+          float k = float(i);
+          float cells = mix(13.0, 24.0, k);
+          vec2 q = vec2(
+            (vUv.x - 0.5) * uAspect * cells + uTime * mix(1.5, 0.9, k) + uSway * 6.0,
+            vUv.y * cells + uTime * mix(0.16, 0.1, k) + 0.5 * sin(uTime * 0.3 + vUv.x * 5.0)
+          );
+          vec2 cell = floor(q);
+          float pick = hash21(cell + 31.0 * k);
+          vec2 at = fract(q) - 0.5 - (vec2(hash21(cell + 5.3), hash21(cell + 9.1)) - 0.5) * 0.6;
+          // Drawn slightly stretched along the wind, as a moving drop is.
+          motes += step(0.6, pick) * (pick - 0.6) * 2.5 * exp(-(at.x * at.x * 26.0 + at.y * at.y * 240.0)) * mix(1.0, 0.6, k);
+        }
+        col += uFogColor * motes * 0.2 * thick * gust;
         col *= 1.0 - 0.42 * smoothstep(0.12, 0.66, r2);
         col += (grain(vUv * 1000.0 + fract(uTime) * 91.7) - 0.5) * 0.02;
         gl_FragColor = vec4(max(col, 0.0), 1.0);

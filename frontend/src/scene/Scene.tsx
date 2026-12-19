@@ -24,8 +24,8 @@ import {
 import { sceneTargets, type SceneView } from './store'
 
 // Clear air is the deep blue of the hour before sunrise; dense fog is a luminous periwinkle.
-const CLEAR_FOG = new THREE.Color('#10224f')
-const DENSE_FOG = new THREE.Color('#9bb4e6')
+const CLEAR_FOG = new THREE.Color('#0c1a3e')
+const DENSE_FOG = new THREE.Color('#8494bd')
 const HOUR_COUNT = 48
 const HOUR_SPACING = 6.5
 const HOUR_START_Z = -6
@@ -193,13 +193,19 @@ function Driver({ uniforms, still }: { uniforms: Uniforms; still: boolean }) {
   return null
 }
 
+// Where the aircraft and the ground its landing lights point at fall on screen (0..1), and
+// in z how visible the aircraft is. The fog pass draws the light beams between the two.
+const PLANE_SCREEN = new THREE.Vector3(-9, -9, 0)
+const PLANE_AIM = new THREE.Vector2(-9, -9)
+const PROJECTED = new THREE.Vector3()
+
 /** Bloom on the brightest lights, then the fog and grade pass. Replaces the default render. */
 function Effects({ uniforms, lite }: { uniforms: Uniforms; lite: boolean }) {
   const { gl, scene, camera, size } = useThree()
   const stack = useMemo(() => {
     const composer = new EffectComposer(gl)
     composer.addPass(new RenderPass(scene, camera))
-    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.24, 0.5, 1.0)
+    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.36, 0.5, 0.9)
     composer.addPass(bloom)
     const shader = createFinalShader(lite ? 3 : 4)
     const pass = new ShaderPass(shader)
@@ -209,6 +215,8 @@ function Effects({ uniforms, lite }: { uniforms: Uniforms; lite: boolean }) {
     passUniforms.uFogColor.value = uniforms.uFogColor.value
     passUniforms.uPointer.value = uniforms.uPointer.value
     passUniforms.uRipple.value = uniforms.uRipple.value
+    passUniforms.uPlane.value = PLANE_SCREEN
+    passUniforms.uAim.value = PLANE_AIM
     composer.addPass(pass)
     return { composer, numbers: passUniforms as Record<keyof typeof shader.uniforms, { value: number }> }
   }, [gl, scene, camera, lite, uniforms])
@@ -479,7 +487,9 @@ function aircraftPose(view: SceneView, s: number, t: number) {
     // Just ahead of the camera on the approach; it settles onto the centreline and touches
     // down as the page reaches the bottom.
     const flare = Math.max(0, 1 - s * 1.15)
-    return { x: 3.2 * flare, y: 0.86 + 3.4 * flare + bob * flare, z: 58 - 150 * s - leadAhead(s), pitch: 0.035 + 0.05 * (1 - flare), free: flare }
+    // At the top of the page it flies high and to the right, in the open sky above the
+    // figure card, so nothing on the page covers it.
+    return { x: 4.1 * flare, y: 0.86 + 5.1 * flare + bob * flare, z: 58 - 150 * s - leadAhead(s), pitch: 0.035 + 0.05 * (1 - flare), free: flare }
   }
   if (view === 'replay') {
     // On final, coming towards the camera that looks back up the approach.
@@ -539,6 +549,11 @@ function Aircraft({ uniforms, still }: { uniforms: Uniforms; still: boolean }) {
     const near = smooth(7, 13, group.position.distanceTo(state.camera.position))
     group.scale.setScalar(1.3 * Math.max(near, 0.001))
     group.visible = near > 0.01
+    PROJECTED.copy(group.position).project(state.camera)
+    PLANE_SCREEN.set(PROJECTED.x * 0.5 + 0.5, PROJECTED.y * 0.5 + 0.5, PROJECTED.z < 1 ? near : 0)
+    // The lights point down the approach, at the ground well ahead of the nose.
+    PROJECTED.set(group.position.x, Math.max(0, group.position.y - 4), group.position.z - 42).project(state.camera)
+    PLANE_AIM.set(PROJECTED.x * 0.5 + 0.5, PROJECTED.y * 0.5 + 0.5)
   })
 
   return (
