@@ -23,9 +23,9 @@ Patna, Kolkata and Guwahati.
 - **Trip check**: enter a flight time, get the risk around it and a leave-by time, and what
   dense fog means for landings at that airport (five of the eight have a Category III landing
   system, per the Ministry of Civil Aviation's Lok Sabha reply of February 2024).
-- **Watch a flight**: the app remembers the flight in your browser and shows how its risk and
-  leave-by time have moved since you last looked, with a browser notification if the risk
-  rises a band while the page is open. Nothing is stored on the server.
+- **Watch a flight**: the app remembers the flight and shows how its risk and leave-by time
+  have moved since you last looked. If you allow notifications it also sends an alert (Web
+  Push) when the risk moves to another band or by 15 points, even with the page closed.
 - **Assistant**: ask in plain words; it answers from the live forecast and drafts a message or
   a calendar reminder for you to send or save. It never sends anything itself. It answers in
   Hindi when asked in Hindi.
@@ -55,8 +55,8 @@ flowchart LR
 
 | Service | What it does here |
 | --- | --- |
-| EventBridge Scheduler | Runs the forecast job every 30 minutes |
-| Lambda (2 container images, 2 zip functions) | Forecast job, read API, trip agent, sign-up gate |
+| EventBridge Scheduler | Runs the forecast job every 30 minutes and the flight-watch check every 15 |
+| Lambda (2 container images, 3 zip functions) | Forecast job, read API, trip agent, flight-watch alerts, sign-up gate |
 | S3 + Systems Manager Parameter Store | Versioned model registry; the live model version is one parameter, so rollback is one write |
 | DynamoDB | Forecasts, observations, the airport directory and daily question quotas (single table, TTL) |
 | API Gateway (HTTP API) | Public read routes, the guest and signed-in assistant routes, per-route throttles |
@@ -166,6 +166,7 @@ All infrastructure is code. Deploys run from GitHub Actions with OIDC, so no AWS
 | `GET /forecast?station=VIAR` | public | Latest 48 h fog-risk forecast with age and a stale flag (Delhi without `station`) |
 | `GET /observations?station=VIAR` | public | Observed visibility, last 48 h |
 | `GET /lookback?station=VIAR` | public | The forecast issued about a day ago, for checking against what was observed |
+| `POST /watch`, `POST /unwatch` | public | Start or stop alerts for one flight on one browser (push-service addresses only, 500 watches at most, 1 request/s) |
 | `GET /health` | public | 200 when a forecast is fresher than 90 min, else 503 |
 | `POST /agent` | Cognito JWT | Trip agent (20 questions per user per day) |
 | `POST /agent/guest` | public | Trip agent for visitors without an account (see limits below) |
@@ -230,6 +231,7 @@ airport on the shared model) at build time.
 | Assistant conversations | Only in the browser tab (`sessionStorage`); the last 10 turns go with each question | Until the tab is closed or you sign out |
 | Question and answer text | Not stored or logged on the server: Bedrock invocation logging is off and traces do not capture responses | Not kept |
 | Account (Google) | Amazon Cognito: email, user id and the link to the Google account; no password | Until the account is deleted |
+| Flight-watch alerts | DynamoDB: the browser's push subscription, the airport and the flight time; no name, account or address | Until you stop watching, or 2 hours after the flight |
 | Daily question counters | DynamoDB, keyed by user id, or for guests by a keyed hash of the address whose key is deleted after 2 days | 2 days |
 | Agent logs | CloudWatch: question length, token count, tools used; no message text | 14 days |
 | API access logs | CloudWatch: source IP, route, status, latency | 14 days |
