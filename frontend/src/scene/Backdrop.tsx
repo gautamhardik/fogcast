@@ -1,3 +1,4 @@
+import { useFrameBudget } from './useFrameBudget'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useReducedMotion } from 'motion/react'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -23,7 +24,10 @@ export function Backdrop() {
   const [lost, setLost] = useState(false)
   const [hidden, setHidden] = useState(false)
   const reducedMotion = useReducedMotion() ?? false
-  const lite = useMediaQuery('(max-width: 768px), (pointer: coarse)')
+  const small = useMediaQuery('(max-width: 768px), (pointer: coarse)')
+  // Measured once the scene is on screen and past the opening; see useFrameBudget.
+  const budget = useFrameBudget(ready && !hidden && !reducedMotion)
+  const lite = small || budget >= 1
 
   useEffect(() => {
     const onVisibility = () => setHidden(document.hidden)
@@ -44,7 +48,7 @@ export function Backdrop() {
           <Suspense fallback={null}>
             <Scene
               lite={lite}
-              still={reducedMotion}
+              still={reducedMotion || budget === 2}
               paused={hidden}
               onReady={() => setReady(true)}
               onLost={() => setLost(true)}
