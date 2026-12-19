@@ -22,7 +22,7 @@ const SAMPLE = 'sample'
 function nightLabel(name: string): string {
   if (name === SAMPLE) return 'Sample night'
   const date = new Date(`${name}T00:00:00+05:30`)
-  return Number.isNaN(date.getTime()) ? name : fmtIstDay(date)
+  return Number.isNaN(date.getTime()) ? name : `${fmtIstDay(date)} ${name.slice(0, 4)}`
 }
 
 /**
