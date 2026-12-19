@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { routeHref } from '../hooks/useHashRoute'
 import { useNow } from '../hooks/useNow'
 import { useForecast } from '../lib/forecastStore'
 import { BAND_COLOR, BAND_LABEL, fmtPercent } from '../lib/risk'
 import { disablePush, pushAvailable } from '../lib/push'
 import { fmtDuration, fmtIst, fmtIstClock } from '../lib/time'
-import { isOver, markSeen, saveWatch, useWatch, watchStatus } from '../lib/watch'
+import { isOver, loadWatch, markSeen, saveWatch, useWatch, watchStatus } from '../lib/watch'
 import { linkButtonClass } from './ui'
 
 /**
@@ -18,6 +18,10 @@ export function WatchBanner() {
   const { airport, hours, forecast, selectAirport } = useForecast()
   const now = useNow()
   const notified = useRef<string | null>(null)
+  // Shown for a flight that was already watched when the page opened. A watch started on this
+  // page is confirmed in the trip check itself; adding the banner here, above it, would push
+  // the whole page down under the visitor's pointer.
+  const [atLoad] = useState(() => loadWatch() !== null)
 
   const here = watch !== null && watch.station === airport.code
   const status = watch && here && hours.length ? watchStatus(watch, hours) : null
@@ -41,7 +45,7 @@ export function WatchBanner() {
     }
   }, [watch, status, issue])
 
-  if (!watch || isOver(watch, now)) return null
+  if (!atLoad || !watch || isOver(watch, now)) return null
   const when = new Date(watch.when)
   const title = `${watch.direction === 'departure' ? 'Leaving' : 'Landing at'} ${watch.city}, ${fmtIst(when)}`
 
