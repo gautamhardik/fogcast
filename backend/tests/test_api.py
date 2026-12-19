@@ -296,3 +296,21 @@ def test_flight_rows_are_read_defensively(api) -> None:
     assert flights.normalise("ai-435") == "AI435"
     assert flights.normalise("6E 0045") == "6E45"
     assert flights.normalise("DROP TABLE") is None
+
+
+def test_a_rejected_key_is_read_again(api, monkeypatch) -> None:
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def read(self, limit: int) -> bytes:
+            return json.dumps({"error": {"code": "unknown_api_key"}}).encode()
+
+    monkeypatch.setattr(api, "_flight_key", "old")
+    monkeypatch.setattr(api, "urlopen", lambda request, timeout: Reply())
+    with pytest.raises(ValueError, match="unknown_api_key"):
+        api._fetch_schedule("6E2045")
+    assert api._flight_key is None

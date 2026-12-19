@@ -293,6 +293,10 @@ def _fetch_schedule(number: str) -> object:
         # The provider's own code (for example unknown_api_key) says what to fix; never the key.
         error = body["error"]
         code = error.get("code") if isinstance(error, dict) else None
+        if code in ("unknown_api_key", "wrong_api_key", "expired_api_key"):
+            # Read the key again next time: it may have been replaced in SSM since.
+            global _flight_key
+            _flight_key = None
         raise ValueError(
             f"provider refused the request: {code if isinstance(code, str) else 'unknown'}"
         )
