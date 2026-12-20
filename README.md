@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3.13-cfd0da?labelColor=0e132b&logo=python&logoColor=white)](backend)
 [![React](https://img.shields.io/badge/React-three.js-cfd0da?labelColor=0e132b&logo=react&logoColor=white)](frontend)
 
-**[Open the live app](https://main.d255qpvhff3obw.amplifyapp.com)** (no account needed) ·
+**[Watch the 3-minute demo](https://www.youtube.com/watch?v=kiQp0WnE4rQ)** · **[Open the live app](https://main.d255qpvhff3obw.amplifyapp.com)** (no account needed) ·
 [How it runs on AWS](#how-it-runs-on-aws) · [The model](#the-model) · [Deploy it yourself](#deployment-aws-ap-south-1)
 
 </div>
