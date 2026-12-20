@@ -1,10 +1,32 @@
-# Fogcast: dense-fog forecasts for north India's airports
+<div align="center">
+
+<a href="https://main.d255qpvhff3obw.amplifyapp.com"><img src=".github/readme/banner.jpg" alt="Fogcast: fog grounds flights, know 48 hours ahead" width="100%"></a>
+
+# Fogcast
+
+**Dense-fog forecasts for north India's airports: hour by hour, 48 hours ahead.**
 
 [![CI](https://github.com/gautamhardik/fogcast/actions/workflows/ci.yml/badge.svg)](https://github.com/gautamhardik/fogcast/actions/workflows/ci.yml)
+[![Live](https://img.shields.io/badge/live-amplifyapp.com-7fe3d0?labelColor=0e132b)](https://main.d255qpvhff3obw.amplifyapp.com)
+[![AWS](https://img.shields.io/badge/AWS-ap--south--1-f3b27c?labelColor=0e132b&logo=amazonwebservices&logoColor=white)](#how-it-runs-on-aws)
+[![Python](https://img.shields.io/badge/Python-3.13-cfd0da?labelColor=0e132b&logo=python&logoColor=white)](backend)
+[![React](https://img.shields.io/badge/React-three.js-cfd0da?labelColor=0e132b&logo=react&logoColor=white)](frontend)
 
-**Live: [main.d255qpvhff3obw.amplifyapp.com](https://main.d255qpvhff3obw.amplifyapp.com)**, no account needed. Forecasts refresh every 30 minutes.
+**[Open the live app](https://main.d255qpvhff3obw.amplifyapp.com)** (no account needed) ·
+[How it runs on AWS](#how-it-runs-on-aws) · [The model](#the-model) · [Deploy it yourself](#deployment-aws-ap-south-1)
 
-![The forecast for Varanasi: "Dense fog is likely" on Monday around 06:30, a 71% peak chance, and the hour-by-hour risk, over a 3D runway in fog](.github/readme/forecast.jpg)
+</div>
+
+<table>
+<tr>
+<td align="center"><b>8</b><br><sub>airports, Punjab to Assam</sub></td>
+<td align="center"><b>48 h</b><br><sub>hourly forecast horizon</sub></td>
+<td align="center"><b>30 min</b><br><sub>between forecast runs</sub></td>
+<td align="center"><b>10 of 11</b><br><sub>fog hours flagged a day before<br>the 30 Dec 2025 cancellations</sub></td>
+<td align="center"><b>2 winters</b><br><sub>held out for testing</sub></td>
+<td align="center"><b>EN · हिंदी</b><br><sub>whole site and assistant</sub></td>
+</tr>
+</table>
 
 Every winter, dense fog over the north Indian plain delays, diverts and cancels flights, and
 travellers usually find out at the airport. Fogcast forecasts, hour by hour for the next 48
@@ -37,7 +59,29 @@ Patna, Kolkata and Guwahati.
   had 10 of that morning's 11 dense-fog hours at 30% or more (`frontend/public/data/replay/2025-12-29.json`). Where the model rarely caught fog in testing
   (Patna, Kolkata, Guwahati), the forecast says so next to the number.
 
+
+<table>
+<tr>
+<td width="50%"><img src=".github/readme/forecast.jpg" alt="Forecast for Varanasi: dense fog is likely, 71% peak"><br><sub><b>Forecast.</b> The whole scene follows the risk at the airport you pick.</sub></td>
+<td width="50%"><img src=".github/readme/trip-check.jpg" alt="Trip check for flight 6E 5375 Delhi to Lucknow: 5% fog risk, leave by 03:15"><br><sub><b>Trip check.</b> Type a flight number; get the risk and a leave-by time.</sub></td>
+</tr>
+<tr>
+<td><img src=".github/readme/hour-by-hour.jpg" alt="Hour-by-hour chart and the fog belt map"><br><sub><b>Hour by hour.</b> 48 hours of risk, and the whole fog belt at a glance.</sub></td>
+<td><img src=".github/readme/assistant-hindi.jpg" alt="The assistant answering a Hindi question with its steps and a message draft"><br><sub><b>Assistant (Amazon Bedrock).</b> Answers in Hindi, shows its steps, drafts a message.</sub></td>
+</tr>
+<tr>
+<td><img src=".github/readme/replay.jpg" alt="Replay of a foggy night in Delhi, forecasts against observed fog"><br><sub><b>Replay.</b> Past foggy nights, forecast against what the airport reported.</sub></td>
+<td><img src=".github/readme/track-record.jpg" alt="Track record: Fogcast against the two simple baselines at every lead time"><br><sub><b>Track record.</b> Scored on two winters the model never saw.</sub></td>
+</tr>
+</table>
+
 ## How it runs on AWS
+
+<img src=".github/readme/architecture.jpg" alt="Architecture: EventBridge Scheduler runs a Lambda forecast job that reads airport reports, weather forecasts and the LightGBM model from S3, writes to DynamoDB; API Gateway serves the Amplify site; Bedrock powers the assistant; Cognito handles sign-in; CloudWatch alarms watch it all" width="100%">
+
+<details>
+<summary>The same diagram as code (Mermaid)</summary>
+
 
 ```mermaid
 flowchart LR
@@ -54,6 +98,8 @@ flowchart LR
   COG["Cognito<br/>Google sign-in"] -.-> API
   CW["CloudWatch alarms"] --> SNS["SNS email"]
 ```
+
+</details>
 
 | Service | What it does here |
 | --- | --- |
