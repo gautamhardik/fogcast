@@ -34,6 +34,11 @@ hours, the chance that visibility at an airport falls below 550 m (the level at 
 low-visibility procedures begin), and turns that into a decision for one trip: how risky your
 flight time is, when to leave, and which hours are clearer.
 
+Fog information already exists, but not in a traveller's terms: airport weather reports and
+forecasts (METAR, TAF) are written in code for pilots and airlines, and public fog warnings
+cover a region for a day. Fogcast answers the traveller's question: my airport, my flight's
+hour, up to two days ahead.
+
 The scale of the problem: on 30 December 2025, fog at Delhi airport alone cancelled at least 118
 flights, diverted 16 and delayed 130
 ([Business Today](https://www.businesstoday.in/india/story/fog-disruptions-118-flights-cancelled-many-redirected-at-delhi-airport-508619-2025-12-30)).
@@ -56,7 +61,7 @@ Patna, Kolkata and Guwahati.
 - **Replay and track record**: past foggy nights played back hour by hour, and each airport's
   results on two winters the model never saw. One Delhi night is the eve of 30 December 2025,
   when fog cancelled at least 118 flights: the forecast issued the evening of the 28th already
-  had 10 of that morning's 11 dense-fog hours at 30% or more (`frontend/public/data/replay/2025-12-29.json`). Where the model rarely caught fog in testing
+  had 10 of that morning's 11 dense-fog hours at 30% or more, and none of the 22 clear hours in its 48-hour window (`frontend/public/data/replay/2025-12-29.json`). Where the model rarely caught fog in testing
   (Patna, Kolkata, Guwahati), the forecast says so next to the number.
 
 
